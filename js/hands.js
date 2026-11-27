@@ -6,7 +6,8 @@ import { PaintingFist } from './generated.js';
 import { countHands, classifyHands, fingerStates, fingerDebug, TUNING } from './gestures.js';
 import { statesFromCount, annotate, FINGERS, TIP_ID, drawBones } from './avatars.js';
 import { viewOf } from './logic.js';
-import { drawPuppet, handBack, drawPlan, rigPlan } from './puppet.js';
+import { CHAIN, drawPuppet, handBack, drawPuppetHand } from './puppet.js';
+import { nailNormals,renderLandmarks,smoothRenderHand } from './hand-pose.js';
 import { HandDynamics } from './dynamics.js';
 import { skinIdOf } from './skins.js';
 import { resolveLoadout, stackToWire, genWire, gen, rerollPainting } from './cosmetics.js';
@@ -20,6 +21,11 @@ const CONN = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5
 const SAMPLES = 15;         // frames kept for the snap (TUNING.frames of them vote)
 const PHOTO_WIDTH = 240;
 const MAX_BAD_FRAMES = 40;    // consecutive failing frames before the tracking loop gives up and says so
+
+function imagePoints(hand,w,h,mirror=false){
+  return hand.map(p=>({x:(mirror?1-p.x:p.x)*w,y:p.y*h,
+    ...(Number.isFinite(p.z)?{z:p.z*w}:{})}));
+}
 
 /** Most common value; ties go to the most recent. */
 function mode_(values) {
@@ -108,9 +114,11 @@ export class HandCam {
     }
     this.video.srcObject = this.stream;
     try { await this.video.play(); } catch (e) {
+      if (gen !== this.gen) return 'cancelled';
       this.stopCamera();
       return 'The camera opened but the video would not start (' + (e?.name || 'Error') + (e?.message ? ': ' + e.message : '') + ').';
     }
+    if (gen !== this.gen) return 'cancelled';
     const real = stream.getVideoTracks?.()[0]?.getSettings?.().facingMode;     // what the browser really gave us
     if (real === 'user' || real === 'environment') this.facing = real;
     const mirror = this.facing === 'user';
@@ -175,19 +183,20 @@ export class HandCam {
           throw e;
         }
         const t1 = performance.now();
-        let hands = res.landmarks || [];
+        let hands = res.landmarks || [],worlds=res.worldLandmarks||[];
         const handed = res.handednesses || res.handedness || [];
         // the model's own confidence for each detected hand (the "raw landmark confidence"), and which hand it thinks it is
         let scores = hands.map((_, i) => ({ score: handed[i]?.[0]?.score ?? null, side: handed[i]?.[0]?.categoryName ?? '?' }));
         if (TUNING.minScore > 0) {                       // drop hands the model is not sure about
           const keep = hands.map((_, i) => scores[i].score === null || scores[i].score >= TUNING.minScore);
           hands = hands.filter((_, i) => keep[i]); scores = scores.filter((_, i) => keep[i]);
+          worlds=worlds.filter((_,i)=>keep[i]);
         }
         const aspect = v.videoWidth / v.videoHeight;
         const now = performance.now();
         this.frameTimes.push(now); if (this.frameTimes.length > 20) this.frameTimes.shift();
         if (this.frameTimes.length > 1) this.fps = (this.frameTimes.length - 1) * 1000 / (now - this.frameTimes[0]);
-        const s = { has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, fps: this.fps };
+        const s = { has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
         if (this.overlay.skin === 'painting') {
           const dt = this.lastPaint ? (now - this.lastPaint) / 1000 : 0;
           this.lastPaint = now;
@@ -200,7 +209,7 @@ export class HandCam {
         this.samples.push(s);
         if (this.samples.length > SAMPLES) this.samples.shift();
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        this.#drawOverlay(hands, scores, s.count);
+        s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds);
         const t2 = performance.now();
         this.timing = { detect: this.timing.detect * 0.8 + (t1 - t0) * 0.2, draw: this.timing.draw * 0.8 + (t2 - t1) * 0.2 };
         s.timing = this.timing;
@@ -248,9 +257,9 @@ export class HandCam {
     this.video.classList?.toggle('feed-hidden', !v.startsWith('photo-'));   // Only explicitly selected photo views show camera pixels.
   }
 
-  #drawOverlay(hands, scores = [], count = 0) {
+  #drawOverlay(hands, scores = [], count = 0, worlds = []) {
     const w = this.canvas.width, h = this.canvas.height;
-    if(!hands.length)this.particles.update(0,[]);
+    if(!hands.length){this.particles.update(0,[]);this.hd=[];}
     if(!hands.length&&this.overlay.rec?.skin.id==='comic')this.comic.clear();
     let cloakPts = null;
     if (this.overlay.cloak) {
@@ -259,21 +268,44 @@ export class HandCam {
     }
     if (this.overlay.puppet && hands.length) {
       try {
-        const pts = cloakPts || hands.map(lm => lm.map(p => ({ x: p.x * w, y: p.y * h })));
+        const image=hands.map(hand=>imagePoints(hand,w,h));
         const rec = this.overlay.rec;
         const now = performance.now(), dt = this.lastDraw ? (now - this.lastDraw) / 1000 : 0;
-        this.lastDraw = now; this.lastPts = pts;
-        this.hd.length = hands.length;
-        const hs = hands.map((lm, i) => (this.hd[i] ??= new HandDynamics()).update(pts[i], dt, rec.skin, rec.layers, handBack(lm, scores[i]?.side)));
+        this.lastDraw=now;
+        const histories=this.hd;
+        const used=new Set();
+        const pts=[],normals=[],nails=[];
+        this.hd=image.map((hand,i)=>{
+          const side=scores[i]?.side;
+          const width=Math.max(1,Math.hypot(hand[5].x-hand[17].x,hand[5].y-hand[17].y));
+          const closest=histories.filter(d=>d&&!used.has(d)&&d.pose)
+            .sort((a,b)=>Math.hypot(hand[0].x-a.pose[0].x,hand[0].y-a.pose[0].y)-Math.hypot(hand[0].x-b.pose[0].x,hand[0].y-b.pose[0].y))[0];
+          const nearby=closest&&Math.hypot(hand[0].x-closest.pose[0].x,hand[0].y-closest.pose[0].y)<width*.6;
+          const d=nearby?closest:new HandDynamics();
+          used.add(d);
+          if(side==='Left'||side==='Right'){
+            d.sideFrames=d.observedSide===side?(d.sideFrames??0)+1:1;
+            d.observedSide=side;
+            if(!d.poseSide||d.sideFrames>=3)d.poseSide=side;
+          }
+          d.pose=smoothRenderHand(d.pose,renderLandmarks(hand,worlds[i]),dt,width);
+          d.update(d.pose,dt,rec.skin,rec.layers,handBack(d.pose,d.poseSide));
+          const frames=nailNormals(d.pose,d.poseSide,CHAIN);
+          pts.push(d.pose);
+          normals.push(frames);
+          nails.push(d.visibleNails(frames?.map((frame,j)=>!!frame&&frame.z<(d.nailFrames[j]===2?-.07:-.16))));
+          return d;
+        });
+        this.lastPts=pts;
         if (this.particles.active) this.particles.update(dt, pts);
         if (this.overlay.cloak) this.cloak.draw(this.ctx, w, h);
         this.particles.drawBackdrop(this.ctx);
-        this.#drawStyled(this.ctx, pts, rec, hs.map(h => h.back), hs);   // nails only when the back of that hand faces the camera (held steady); a crumbling sand hand fades
+        this.#drawStyled(this.ctx,pts,rec,this.hd.map(d=>d.back),this.hd,this.overlay.cloak,nails,normals);
         if (rec.skin.id === 'comic') { this.comic.update(pts, count, dt, w, h); this.comic.draw(this.ctx, w, h, { mirrorGlyphs: this.facing === 'user' }); }
         if (this.particles.active) {                       // effects ride the same frame: no second loop, capped, off under reduced motion
           this.particles.draw(this.ctx);
         }
-        return;
+        return this.hd.map(d=>({points:d.pose,height:h,side:d.poseSide}));
       }
       catch (e) {                            // a puppet that cannot be drawn must not take the camera down: show the skeleton and say why, once
         this.puppetBroken = true; this.overlay.puppet = false;
@@ -283,11 +315,11 @@ export class HandCam {
     drawSkeleton(this.ctx, hands, w, h, 3, this.skel, this.skelStyle);       // the same landmarks the tracker just produced: no second pass over the frame
   }
 
-  #drawStyled(ctx, pts, rec, backs, dynamics = null, cloak = this.overlay.cloak) {
+  #drawStyled(ctx, pts, rec, backs, dynamics = null, cloak = this.overlay.cloak, nails = null, normals = null) {
     const elemental=['elemental','sand'].includes(rec.skin.id)&&this.particles.drawBody(ctx,pts);
-    if (!elemental && (!cloak || !CLOAK_SKINS.includes(rec.skin.id))) return drawPuppet(ctx, this.particles.visualHands(pts), rec.skin, rec.layers, backs, this.particles.bodyAlphas(), dynamics, this.particles.partAlphas());
+    if (!elemental && (!cloak || !CLOAK_SKINS.includes(rec.skin.id))) return drawPuppet(ctx, this.particles.visualHands(pts), rec.skin, rec.layers, backs, this.particles.bodyAlphas(), dynamics, this.particles.partAlphas(), nails, normals);
     // Cloak is real local camera compositing. Never repaint a cartoon hand over it.
-    pts.forEach((lm,i) => drawPlan(ctx, rigPlan(lm, rec.skin, rec.layers, backs?.[i], dynamics?.[i]).filter(s => s.part.includes('@')), 1, dynamics?.[i]?.animTime ?? null));
+    pts.forEach((lm,i)=>drawPuppetHand(ctx,lm,rec.skin,rec.layers,backs?.[i],dynamics?.[i],nails?.[i],normals?.[i],{overlayOnly:true}));
   }
 
   pause() {
@@ -326,27 +358,40 @@ export class HandCam {
     const seen = recent.filter(s => s.has);
     const noHand = recent.length === 0 || seen.length * 2 < recent.length;
     const count = noHand ? 0 : mode_(seen.map(s => s.count)).value;
-    const g = mode_(seen.map(s => s.gesture).filter(Boolean));
-    const gesture = !noHand && g.n >= 3 ? g.value : null;
-
     const v = this.video;
     const ar = v.videoWidth && v.videoHeight ? Math.min(3, Math.max(0.3, v.videoWidth / v.videoHeight)) : 1.333;
     // the frame whose finger count matches the answer, so the picture agrees with the number
     const best = noHand ? null : ([...seen].reverse().find(s => s.count === count) || seen[seen.length - 1]);
     const hands = best ? best.hands.slice(0, 2) : [];
+    // Classify the exact frame that will be shown, including its depth information.
+    const gesture = best?.gesture || null;
     const states = hands.map(lm => fingerStates(lm, ar));
-    const backs = hands.map((lm, i) => this.hd[i]?.back ?? handBack(lm, best?.scores?.[i]?.side));       // from the raw landmarks, before any mirroring
+    const points=hands.map((hand,i)=>{
+      const sampled=best?.renderPose?.[i];
+      if(!sampled)return renderLandmarks(imagePoints(hand,ar,1),best?.worlds?.[i]);
+      return sampled.points.map(p=>({x:p.x/sampled.height,y:p.y/sampled.height,
+        ...(Number.isFinite(p.z)?{z:p.z/sampled.height}:{})}));
+    });
+    const side=i=>best?.renderPose?.[i]?.side??best?.scores?.[i]?.side;
+    const backs=points.map((hand,i)=>handBack(hand,side(i)));
+    const normals=points.map((hand,i)=>nailNormals(hand,side(i),CHAIN));
+    const nails = normals.map(frame=>frame?.map(normal=>!!normal&&normal.z<-.12)??null);
+    const renderDepth=points.map(hand=>hand.every(p=>Number.isFinite(p.z))?
+      hand.map(p=>Math.max(-1500,Math.min(1500,Math.round((p.z-hand[0].z)*1000/ar)))):null);
+    const depths = hands.map(hand=>hand.every(p=>Number.isFinite(p.z))?
+      hand.map(p=>Math.max(-1500,Math.min(1500,Math.round((p.z-hand[0].z)*1000)))):null);       // from the raw landmarks, before any mirroring
     const mirror = this.facing === 'user';
+    const screenNormals=normals.map(frame=>frame?.map(normal=>normal&&({...normal,x:mirror?-normal.x:normal.x}))??null);
     const q = x => Math.max(0, Math.min(1000, Math.round(x * 1000)));
-    const lm = hands.length ? hands.map(h => h.map(p => [q(mirror ? 1 - p.x : p.x), q(p.y)])) : null;
+    const lm=points.length?points.map(hand=>hand.map(p=>[q(mirror?1-p.x/ar:p.x/ar),q(p.y)])):null;
     const photoMode = mode.startsWith('photo-');
-    const photo = photoMode && hands.length ? this.#photo(hands, states, mode, ar, skinIdOf(style.skin), style.stack, style.baseColor, style.skel, backs, style.skelStyle) : '';
+    const photo = photoMode && hands.length ? this.#photo(hands, states, mode, ar, skinIdOf(style.skin), style.stack, style.baseColor, style.skel, backs, style.skelStyle, nails, points, screenNormals) : '';
     // photo-based views without a photo (no hand) are shown as a cartoon by the receiver
     if (this.lastPts) this.particles.trigger('snap', this.lastPts);   // the snap effect of an equipped item (the live view is about to switch off; the reveal shows a still of it)
-    return { count, gesture, noHand, photo, view: mode, skin: skinIdOf(style.skin), ...genWire(skinIdOf(style.skin)), ...(style.skin === 'comic' && this.comic.snapshot().length ? { cb: this.comic.snapshot(mirror) } : {}), lay: stackToWire(style.stack), bc: cleanColor(style.baseColor), sk: cleanColor(style.skel) || undefined, ss: cleanSkelStyle(style.skelStyle) || undefined, bk: backs.some(x => x !== undefined) ? backs.map(x => (x === undefined ? null : x)) : undefined, hands: states, lm, ar };
+    return { count, gesture, noHand, photo, view: mode, skin: skinIdOf(style.skin), ...genWire(skinIdOf(style.skin)), ...(style.skin === 'comic' && this.comic.snapshot().length ? { cb: this.comic.snapshot(mirror) } : {}), lay: stackToWire(style.stack), bc: cleanColor(style.baseColor), sk: cleanColor(style.skel) || undefined, ss: cleanSkelStyle(style.skelStyle) || undefined, bk: backs.some(x => x !== undefined) ? backs.map(x => (x === undefined ? null : x)) : undefined, hands: states, lm, ar, dz: depths.some(Boolean)?depths:undefined, nv:nails.some(Boolean)?nails:undefined, pd:renderDepth.some(Boolean)?renderDepth:undefined, nf:screenNormals.some(Boolean)?screenNormals.map(frame=>frame?.map(n=>n&&[n.x,n.y,n.z].map(v=>Math.round(v*100)))??null):undefined };
   }
 
-  #photo(hands, states, mode, ar, skinId, stack, baseColor, skel = null, backs = [], skelStyle = null) {
+  #photo(hands, states, mode, ar, skinId, stack, baseColor, skel = null, backs = [], skelStyle = null, nails = null, points = null, normals = null) {
     const v = this.video;
     if (!v.videoWidth) return '';
     const w = PHOTO_WIDTH, h = Math.round((w * v.videoHeight) / v.videoWidth);
@@ -362,7 +407,7 @@ export class HandCam {
     if (mode === 'photo-puppet') {                // the puppet sets its own transform, so the mirroring is done on the points
       const rec = resolveLoadout(skinId, stack, baseColor);
       if (CLOAK_SKINS.includes(skinId)) this.cloak.draw(ctx, w, h, mirror);
-      this.#drawStyled(ctx, hands.map(lm => lm.map(p => ({ x: (mirror ? 1 - p.x : p.x) * w, y: p.y * h }))), rec, backs, null, true);
+      this.#drawStyled(ctx,points.map(hand=>hand.map(p=>({x:(mirror?w-p.x*h:p.x*h),y:p.y*h,z:Number.isFinite(p.z)?p.z*h:undefined}))),rec,backs,null,true,nails,normals);
       if (skinId === 'comic') this.comic.draw(ctx, w, h, { mirrorPositions: mirror });
     }
     const tips = [];

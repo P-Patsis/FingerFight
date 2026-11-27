@@ -1,3 +1,5 @@
+import { SEGMENTS } from './puppet.js';
+import { segmentsBehindPalm } from './hand-pose.js';
 import { fitFactors, fitPalm, fitTips } from './fit.js';
 // Procedural drawing geometry only. No tracked point is changed and no extra particles are allocated.
 const chains=[[0,1,2,3,4],[0,5,6,7,8],[0,9,10,11,12],[0,13,14,15,16],[0,17,18,19,20]];
@@ -29,16 +31,29 @@ function ribbon(ctx,points,width,time,phase,fill,alpha,wave=1){
  const contour=[...edges[0],...edges[1].reverse()];ctx.beginPath();ctx.moveTo((contour[0].x+contour.at(-1).x)/2,(contour[0].y+contour.at(-1).y)/2);
  for(let i=0;i<contour.length;i++){const p=contour[i],q=contour[(i+1)%contour.length];ctx.quadraticCurveTo(p.x,p.y,(p.x+q.x)/2,(p.y+q.y)/2);}ctx.closePath();ctx.globalAlpha=alpha;ctx.fillStyle=fill;ctx.fill();
 }
+function visibleRuns(line, finger, hidden) {
+ const parts=['base','mid','tip'];
+ const runs=[];
+ let run=null;
+ for(let i=0;i<3;i++){
+  if(hidden.has(names[finger]+'_'+parts[i])){run=null;continue;}
+  if(!run){run=[line[i]];runs.push(run);}
+  run.push(line[i+1]);
+ }
+ return runs;
+}
 export function drawElementBody(ctx,hands,mode,{time=0,states=[],particles=[],reduced=false,fit:fitValue,partAlphas=null,sand=null,tiles=[]}={}){
  if(!mode)return false;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.lineCap='round';ctx.lineJoin='round';
  hands.forEach((h,index)=>{
-  const original=h;
+  const original=h,hidden=segmentsBehindPalm(h,SEGMENTS);
   if(!['earth','sand'].includes(mode))h=fitTips(h,fitValue);
   const fit=fitFactors(fitValue),w=palm(h),state=states[index],speed=reduced?0:state?.speed||0,v=reduced?{x:0,y:0}:state?.v||{x:0,y:0},t=reduced?0:time;
   const power=reduced?0:state?.charge||0;
   if(mode==='earth'||mode==='sand'){
    const colors=mode==='sand'?[sand?.color||'#e2bf7e',sand?.color2||'#f7e6b8',shade(sand?.color||'#e2bf7e',.72),shade(sand?.color||'#e2bf7e',1.07)]:['#806348','#b29260','#69523a','#c2a67b'];
-   for(const tile of tiles[index]||earthTiles(h,fitValue)){
+   const bodyTiles=tiles[index]||earthTiles(h,fitValue);
+   const layers=hidden.size?[...bodyTiles].sort((a,b)=>Number(hidden.has(b.part))-Number(hidden.has(a.part))):bodyTiles;
+   for(const tile of layers){
     const detached=particles.find(p=>p.kind==='stone'&&p.hand===index&&p.tile===tile.id),age=detached?detached.age/detached.life:0;
     const alpha=(mode==='sand'?(.3+.7*(partAlphas?.[index]?.[tile.part]??1)):1)*(detached?1-Math.min(1,Math.sin(Math.PI*age)*2):1);
     if(alpha<=.01)continue;
@@ -51,7 +66,7 @@ export function drawElementBody(ctx,hands,mode,{time=0,states=[],particles=[],re
   }
   if(mode==='water'){
    const outline=palmOutline(h,fitValue);ctx.globalAlpha=.85;ctx.fillStyle='#087aaf';smoothPoly(ctx,outline);ctx.fill();ctx.fillStyle='#23bfd0';ctx.globalAlpha=.5;smoothPoly(ctx,outline.map(p=>mix(p,mix(h[0],h[9],.5),.18)));ctx.fill();
-   for(let f=0;f<5;f++){const line=chains[f].slice(1).map(i=>h[i]);ribbon(ctx,line,w*((f===0?.145:.13)*fit.finger+fit.margin),t,f,'#0e94c4',.78,1+speed*.2);ribbon(ctx,line.map(p=>({x:p.x-w*.025,y:p.y})),w*(.08*fit.finger+fit.margin*.5),t,f+1,'#5ee4ed',.65);ribbon(ctx,line.map(p=>({x:p.x+w*.025,y:p.y})),w*.018,t,f+2,'#edffff',.85);}
+   for(let f=0;f<5;f++)for(const line of visibleRuns(chains[f].slice(1).map(i=>h[i]),f,hidden)){ribbon(ctx,line,w*((f===0?.145:.13)*fit.finger+fit.margin),t,f,'#0e94c4',.78,1+speed*.2);ribbon(ctx,line.map(p=>({x:p.x-w*.025,y:p.y})),w*(.08*fit.finger+fit.margin*.5),t,f+1,'#5ee4ed',.65);ribbon(ctx,line.map(p=>({x:p.x+w*.025,y:p.y})),w*.018,t,f+2,'#edffff',.85);}
    // Nested moving caustics wrap the palm instead of drawing straight bone lines.
    for(let k=0;k<4;k++){const a=mix(h[0],h[5],.25+k*.17),b=mix(h[0],h[17],.25+k*.17),c=mix(h[0],h[9],.5);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(c.x+Math.sin(t*3+k)*w*.18,c.y+Math.cos(t*2+k)*w*.12,b.x,b.y);ctx.strokeStyle=k%2?'#c2ffff':'#08689d';ctx.globalAlpha=.6;ctx.lineWidth=w*(k%2?.018:.045);ctx.stroke();}
    if(power>.25){
@@ -64,17 +79,17 @@ export function drawElementBody(ctx,hands,mode,{time=0,states=[],particles=[],re
    ctx.globalAlpha=.9;ctx.fillStyle='#f46a0b';smoothPoly(ctx,palmOutline(h,fitValue));ctx.fill();
    for(let k=0;k<4;k++){const p=mix(h[0],mix(h[5],h[17],(k+.5)/4),.35),r=w*.17,tip=mix(h[0],h[9],.9);ctx.beginPath();ctx.moveTo(p.x-r,p.y);ctx.quadraticCurveTo(p.x-r*.8,p.y-w*.3,tip.x-v.x*.06+Math.sin(t*7+k)*w*.15,tip.y-w*.18);ctx.quadraticCurveTo(p.x+r,p.y-w*.2,p.x+r,p.y);ctx.closePath();ctx.globalAlpha=.55;ctx.fillStyle=power>.6?'#fff4c8':k%2?'#ffdd5a':'#ff9c18';ctx.fill();}
    // Overlapping tapered tongues form the hand itself, with white-hot interiors and trailing tips.
-   for(let f=0;f<5;f++){
-    const line=chains[f].slice(1).map(i=>h[i]);ribbon(ctx,line,w*(.14*fit.finger+fit.margin),t,f,'#f34f0b',.85);ribbon(ctx,line,w*.065,t,f+2,power>.5?'#fffce3':'#ffcb35',.95);
-    for(let k=0;k<4;k++)for(let layer=0;layer<2;layer++){
+   for(let f=0;f<5;f++)for(const line of visibleRuns(chains[f].slice(1).map(i=>h[i]),f,hidden)){
+    ribbon(ctx,line,w*(.14*fit.finger+fit.margin),t,f,'#f34f0b',.85);ribbon(ctx,line,w*.065,t,f+2,power>.5?'#fffce3':'#ffcb35',.95);
+    for(let k=0;k<line.length;k++)for(let layer=0;layer<2;layer++){
      const p=line[k],r=w*(layer?.055:.115),length=w*(.35+hash(f*13+k)*.45)*(1+Math.min(2,speed)*.3+power*1.6),side=Math.sin(t*9+f+k)*w*.08;
      const tip={x:p.x-v.x*.09+side,y:p.y-length-v.y*.045};ctx.beginPath();ctx.moveTo(p.x-r,p.y+r*.5);ctx.quadraticCurveTo(p.x-r+side,p.y-length*.45,tip.x,tip.y);ctx.quadraticCurveTo(p.x+r+side,p.y-length*.4,p.x+r,p.y+r*.5);ctx.closePath();ctx.globalAlpha=layer?.9:.7;ctx.fillStyle=layer?(power>.6?'#fffde7':'#fff0a1'):(power>.6?'#ffc337':'#ff7b13');ctx.fill();
     }
    }return;
   }
   // Air has no painted glove: thin interrupted streamlines define its volume.
-  for(let f=0;f<5;f++)for(let lane=0;lane<2;lane++){
-   const line=chains[f].slice(1).map(i=>h[i]);ctx.beginPath();
+  for(let f=0;f<5;f++)for(const line of visibleRuns(chains[f].slice(1).map(i=>h[i]),f,hidden))for(let lane=0;lane<2;lane++){
+   ctx.beginPath();
    line.forEach((p,k)=>{const off=Math.sin(t*3-k+f+lane*2)*w*.05+(lane-.5)*w*.11; k?ctx.lineTo(p.x+off,p.y):ctx.moveTo(p.x+off,p.y);});ctx.globalAlpha=(lane?.55:.25)+power*.22;ctx.strokeStyle=lane?'#e1fcff':'#8dbfd5';ctx.lineWidth=w*((lane?.018:.05)*fit.finger+fit.margin);ctx.stroke();
   }
  });ctx.restore();return true;

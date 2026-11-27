@@ -10,8 +10,9 @@ const FINGER_IDS = { index: [5, 6, 8], middle: [9, 10, 12], ring: [13, 14, 16], 
 // Points carry depth (z, in MediaPipe the same scale as x) so a finger pointing at the camera is not mistaken for a folded one.
 const P = (lm, i, aspect) => ({ x: lm[i].x * aspect, y: lm[i].y, z: (lm[i].z || 0) * aspect });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
-const unit = (a, b) => { const d = dist(a, b) || 1; return { x: (b.x - a.x) / d, y: (b.y - a.y) / d }; };
-const angleBetween = (u, v) => (Math.acos(Math.max(-1, Math.min(1, u.x * v.x + u.y * v.y))) * 180) / Math.PI;
+const unit = (a, b) => { const d = dist(a, b) || 1; return { x: (b.x - a.x) / d, y: (b.y - a.y) / d, z: (b.z - a.z) / d }; };
+const directionDot = (u,v) => u.x*v.x + u.y*v.y + u.z*v.z;
+const angleBetween = (u, v) => (Math.acos(Math.max(-1, Math.min(1, directionDot(u,v)))) * 180) / Math.PI;
 
 // ---- TUNING: every threshold that decides a finger count or a gesture lives here, so it can be adjusted live (debug panel)
 // and saved on the phone. The defaults are guesses from geometry, not tuned on real hands.
@@ -43,24 +44,36 @@ export function resetTuning() { Object.assign(TUNING, DEFAULT_TUNING); try { loc
 export function saveTuning() { try { localStorage.setItem(TUNE_KEY, JSON.stringify(TUNING)); } catch { /* private mode */ } }
 export function loadTuning() { try { const j = JSON.parse(localStorage.getItem(TUNE_KEY) || 'null'); if (j && typeof j === 'object') setTuning(j); } catch { /* ignore */ } return TUNING; }
 
-/** Which fingers are up: {thumb, index, middle, ring, pinky}. */
-export function fingerStates(lm, aspect = 1) {
-  const wrist = P(lm, 0, aspect);
-  const s = { thumb: dist(P(lm, 4, aspect), P(lm, 17, aspect)) > dist(P(lm, 3, aspect), P(lm, 17, aspect)) * TUNING.thumb };
-  for (const [name, [, pip, tip]] of Object.entries(FINGER_IDS)) {
-    s[name] = dist(P(lm, tip, aspect), wrist) > dist(P(lm, pip, aspect), wrist) * TUNING.extend;
-  }
-  return s;
+// A curled digit can be farther from the wrist in perspective. With depth,
+// also require the chain to extend rather than double back at a joint.
+function extendedChain(lm,a,aspect,minStraightness){
+  const [base,pip,dip,tip]=[0,1,2,3].map(offset=>P(lm,a+offset,aspect));
+  const length=dist(base,pip)+dist(pip,dip)+dist(dip,tip);
+  if(length<1e-6||dist(base,tip)<length*minStraightness)return false;
+  return directionDot(unit(base,pip),unit(dip,tip))>.035;
 }
 
-/** The raw numbers behind fingerStates, for the debug panel: per finger the measured ratio, the threshold, and the verdict. */
-export function fingerDebug(lm, aspect = 1) {
-  const wrist = P(lm, 0, aspect);
-  const out = { thumb: { ratio: dist(P(lm, 4, aspect), P(lm, 17, aspect)) / (dist(P(lm, 3, aspect), P(lm, 17, aspect)) || 1), threshold: TUNING.thumb } };
-  for (const [name, [, pip, tip]] of Object.entries(FINGER_IDS)) {
-    out[name] = { ratio: dist(P(lm, tip, aspect), wrist) / (dist(P(lm, pip, aspect), wrist) || 1), threshold: TUNING.extend };
+/** Which fingers are up: {thumb, index, middle, ring, pinky}. */
+export function fingerStates(lm, aspect = 1) {
+  const wrist=P(lm,0,aspect),pinky=P(lm,17,aspect);
+  const hasDepth=lm.some(p=>Number.isFinite(p.z)&&Math.abs(p.z-(lm[0].z||0))>1e-4);
+  const thumbOut=dist(P(lm,4,aspect),pinky)>dist(P(lm,3,aspect),pinky)*TUNING.thumb;
+  const states={thumb:thumbOut&&(!hasDepth||extendedChain(lm,1,aspect,.66))};
+  for(const [name,[base,pip,tip]] of Object.entries(FINGER_IDS)){
+    const radial=dist(P(lm,tip,aspect),wrist)>dist(P(lm,pip,aspect),wrist)*TUNING.extend;
+    states[name]=radial&&(!hasDepth||extendedChain(lm,base,aspect,.79));
   }
-  for (const v of Object.values(out)) v.up = v.ratio > v.threshold;
+  return states;
+}
+
+/** The raw ratios and actual verdict used by the tuning panel. */
+export function fingerDebug(lm, aspect = 1) {
+  const wrist=P(lm,0,aspect),states=fingerStates(lm,aspect);
+  const out={thumb:{ratio:dist(P(lm,4,aspect),P(lm,17,aspect))/(dist(P(lm,3,aspect),P(lm,17,aspect))||1),threshold:TUNING.thumb}};
+  for(const [name,[,pip,tip]] of Object.entries(FINGER_IDS)){
+    out[name]={ratio:dist(P(lm,tip,aspect),wrist)/(dist(P(lm,pip,aspect),wrist)||1),threshold:TUNING.extend};
+  }
+  for(const [name,value] of Object.entries(out))value.up=states[name];
   return out;
 }
 
@@ -83,10 +96,11 @@ export function classify(lm, aspect = 1) {
 
   if (f.middle && others.length >= 2) {
     const m = dirOf(lm, 'middle', aspect);
-    const mean = others.map(n => dirOf(lm, n, aspect)).reduce((a, v) => ({ x: a.x + v.x, y: a.y + v.y }), { x: 0, y: 0 });
-    const len = Math.hypot(mean.x, mean.y) || 1;
-    const a = angleBetween(m, { x: mean.x / len, y: mean.y / len });
-    if (a >= TUNING.sideMin && a <= TUNING.sideMax) return 'sideways';
+    const zero = { x: 0, y: 0, z: 0 };
+    const mean = others.map(n => dirOf(lm, n, aspect))
+      .reduce((a, v) => ({ x: a.x + v.x, y: a.y + v.y, z: a.z + v.z }), zero);
+    const a = angleBetween(m, unit(zero, mean));
+    if (dist(zero, mean) > 0 && a >= TUNING.sideMin && a <= TUNING.sideMax) return 'sideways';
   }
   if (f.middle && !f.index && !f.ring && !f.pinky) return 'middle';
   return null;
@@ -112,7 +126,7 @@ export function isRudeMessage(msg) {
   if (RUDE_GESTURES.includes(msg.gesture)) return true;
   if (Array.isArray(msg.hands) && msg.hands.some(h => h.middle && !h.index && !h.ring && !h.pinky)) return true;   // only the middle finger up
   if (Array.isArray(msg.lm) && msg.lm.length) {
-    const hands = msg.lm.map(h => h.map(([x, y]) => ({ x: x / 1000, y: y / 1000 })));
+    const hands = msg.lm.map((hand,i)=>hand.map(([x,y],j)=>({x:x/1000,y:y/1000,z:(msg.dz?.[i]?.[j]||0)/1000})));
     if (classifyHands(hands, msg.ar || 1)) return true;
   }
   return false;

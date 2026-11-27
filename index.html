@@ -19,9 +19,21 @@
 
   <!-- ===== Menu ===== -->
   <section id="menu" class="screen">
-    <h1 class="logo">FINGER<br>FIGHT</h1>
+    <h1 class="menu-logo"><img src="assets/title.svg" alt="Finger Fight" width="276" height="129"></h1>
     <p class="tag">Guess how many fingers. Land the hit.</p>
     <p class="who">Playing as <b id="whoAmI">Fighter</b></p>
+    <div id="menuInvite" class="card menu-invite" hidden><span id="menuInviteText" role="status"></span><button id="menuInviteReview" class="btn small">Review invitations</button></div>
+    <div id="joinOverlay" hidden>
+      <section id="joinPanel" role="dialog" aria-modal="true" aria-labelledby="joinTitle">
+        <h2 id="joinTitle">Join private match</h2>
+        <p id="joinDetail"></p>
+        <p id="joinStatus" class="msg" role="status"></p>
+        <div class="row wrap">
+          <button id="joinConfirm" class="btn small">Join match</button>
+          <button id="joinDismiss" class="btn small ghost">Close</button>
+        </div>
+      </section>
+    </div>
     <button id="createBtn" class="btn big">Create private match</button>
     <div class="or">got a friend's code?</div>
     <div class="row">
@@ -29,25 +41,32 @@
       <button id="joinBtn" class="btn">Join</button>
     </div>
     <div class="or">or</div>
-    <button id="rejoinBtn" class="btn" hidden>Rejoin your last match</button>
     <button id="computerBtn" class="btn">Play against computer</button>
     <button id="randomBtn" class="btn">Find a random opponent</button>
+    <button id="rejoinBtn" class="btn small ghost" hidden>Rejoin your last match</button>
     <button id="cancelBtn" class="btn ghost" hidden>Cancel search</button>
     <p id="menuMsg" class="msg" role="status"></p>
-    <button id="accountBtn" class="btn ghost" hidden>Friends</button>
-    <button id="profileBtn" class="btn ghost">Profile &amp; settings</button>
+    <div id="firstRun" class="modal-cover" hidden>
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="firstRunTitle">
+        <h2 id="firstRunTitle">Make Finger Fight yours?</h2>
+        <p>Choose your name, fighter, puppet and preferences.</p>
+        <div class="row wrap"><button id="firstProfile" class="btn">Set up</button><button id="firstDismiss" class="btn ghost">Later</button></div>
+      </section>
+    </div>
+    <button id="profileBtn" class="btn ghost">Profile &amp; Settings</button>
+    <div id="menuSocial" class="row center" hidden>
+      <button id="friendsBtn" class="btn ghost">Friends <span id="friendsBadge" class="invite-badge" hidden></span></button>
+    </div>
     <div class="row center">
       <button id="storeBtn" class="btn ghost">Store</button>
       <button id="statsBtn" class="btn ghost">Stats</button>
     </div>
-    <button id="calibBtn" class="link">Camera test &amp; finger calibration</button>
-    <p class="fine">Uses your camera to count your fingers.</p>
   </section>
 
   <!-- ===== Profile & settings ===== -->
   <section id="profile" class="screen" hidden>
-    <div class="topbar"><button id="profileBack" class="btn small">← Back</button></div>
-    <h2 class="logo small">PROFILE</h2>
+    <div class="topbar"><button id="profileBack" class="btn small">← Back</button><button id="setupDone" class="btn small" hidden>Done</button></div>
+    <h2 id="profileTitle" class="logo small">PROFILE</h2>
     <div class="card">
       <div class="idrow">
         <label class="namerow"><span class="lab">Name</span><input id="nameInput" maxlength="40" autocomplete="off" placeholder="type a name" aria-label="Your name"></label>
@@ -58,36 +77,54 @@
       </div>
       <p id="nameNote" class="fine"></p>
     </div>
+    <details id="fighterOptions" class="card"><summary><span id="fighterMini" aria-hidden="true"></span><span>Customise Fighter</span></summary><div class="fighter-preview-layout"><div id="fighterPreview" aria-label="Fighter preview"></div><button id="randomFighter" class="btn small ghost" type="button">Randomise fighter</button><div id="fighterTabs" class="fighter-tabs" aria-label="Fighter categories"></div></div><div id="fighterPalettes"></div></details>
     <div id="styleSlotProfile"></div>
-    <div id="appSlotProfile"></div>
     <div class="card" id="favCard">
       <h3 class="card-h">Favourites</h3>
-      <div class="set col"><span>Favourite background</span><div id="favBgPicker" class="hrow fav-row" aria-label="Favourite background"></div></div>
+      <div class="set col"><div class="set"><span>Favourite background</span><button id="randomFavArena" class="btn small ghost arena-dice" type="button" aria-label="Randomise favourite arena" title="Randomise favourite arena">⚄</button></div><div id="favBgPicker" class="hrow fav-row" aria-label="Favourite background"></div></div>
       <div class="set col"><span>Favourite song</span><div id="favSongPicker" class="hrow fav-row" aria-label="Favourite song"></div></div>
     </div>
+    <details class="card" id="profileAppSettings"><summary>App settings</summary>
+      <div id="appSlotProfile"></div><button id="firstCamera" class="btn small ghost" hidden>Allow camera</button><p id="firstStatus" class="msg" role="status" hidden></p>
+      <div id="profileNotifySlot" hidden></div>
+      <div id="profileAccountSlot" hidden></div>
+    </details>
     <button id="profileStore" class="btn ghost">Open the Store</button>
-    <p class="fine">Your IP address is always hidden from strangers (random matches go through a relay). Your name, hand style, hand choice and sound are saved on this phone and used in every match.</p>
   </section>
 
   <section id="social" class="screen" hidden>
-    <button id="socialBack" class="btn ghost">Back</button><h2>Friends</h2>
-    <p id="socialIdentity"></p><button id="accountCopyCode" class="btn small ghost" hidden>Copy friend code</button>
-    <div id="socialMembers" hidden>
-      <h3>Invitations</h3><div id="socialInvites"></div>
-      <h3>Friends</h3><div id="socialFriends"></div>
-      <div id="inviteNotifyRow" class="set"><span>Invitation notifications</span><button id="inviteNotify" class="toggle" role="switch" aria-checked="false">Off</button></div>
-      <details><summary>Add using a friend code</summary><div class="row"><input id="friendCode" maxlength="12" aria-label="Friend code" placeholder="Friend code"><button id="friendAdd" class="btn small">Add friend</button></div></details>
-      <button id="socialRefresh" class="btn small ghost">Refresh</button>
-      <h3 id="socialBoardTitle">Friend leaderboard</h3><div id="socialBoard"></div>
-      <details><summary>Blocked players</summary><div id="socialBlocks"></div></details>
+    <div class="topbar"><button id="socialBack" class="btn small">← Back</button></div>
+    <h2 id="socialTitle">Friends</h2>
+    <div id="friendsContent">
+      <div class="row wrap" id="friendIdentity"><p id="socialIdentity"></p><button id="accountCopyCode" class="btn small ghost" hidden>Copy</button></div><button id="friendShare" class="btn" hidden>Invite a friend</button>
+      <div id="socialMembers" hidden>
+        <details><summary>Add using a friend code</summary><div class="row"><input id="friendCode" maxlength="12" aria-label="Friend code" placeholder="Friend code"><button id="friendAdd" class="btn small">Add friend</button></div></details>
+        <details id="invitationSection"><summary>Invitations <span id="invitationBadge" class="invite-badge" hidden></span></summary><div id="socialInvites"></div></details>
+        <details id="friendsListSection"><summary>Friends list <span id="friendRequestBadge" class="invite-badge" hidden></span></summary><div id="socialFriends"></div></details>
+        <div hidden><div id="pushPreferences"><div id="inviteNotifyRow" class="set"><span>Friend and match notifications</span><button id="inviteNotify" class="toggle" role="switch" aria-checked="false">Off</button></div><p id="inviteNotifyStatus" class="hint" role="status" hidden></p></div></div>
+        <button id="socialRefresh" class="btn small ghost" hidden>Refresh</button>
+        <details id="savedTurns"><summary>Turn-based matches</summary><div id="asyncMatchList"></div></details>
+        <details><summary>Blocked players</summary><div id="socialBlocks"></div></details>
+      </div>
+      <p id="socialMsg" class="msg" role="status"></p>
     </div>
-    <details id="accountOptions" class="card"><summary>Account &amp; sync</summary>
-      <p id="socialAccountInfo" class="hint">Sign-in is optional. Keep your friends when switching devices.</p>
-      <button id="accountGoogle" class="btn" hidden>Continue with Google</button>
-      <details id="passkeyOptions"><summary>Other sign-in options</summary><div class="row center"><button id="accountCreate" class="btn small">Create a passkey</button><button id="accountLogin" class="btn small ghost">Use a passkey</button></div></details>
-      <div class="row center"><button id="accountLogout" class="btn small ghost" hidden>Sign out</button><button id="accountDelete" class="btn small ghost" hidden>Delete account</button></div>
-    </details>
-    <p id="socialMsg" class="msg" role="status"></p>
+    <div id="socialAccountSlot">
+      <details id="accountOptions" class="card"><summary>Account &amp; sync<span id="accountStatus" role="status"></span></summary>
+        <p id="socialAccountInfo" class="hint">Sign-in is optional. Keep your friends when switching devices.</p>
+        <button id="accountGoogle" class="btn" hidden>Continue with Google</button>
+        <details id="passkeyOptions"><summary>Other sign-in options</summary><div class="row wrap"><button id="accountCreate" class="btn small">Create a passkey</button><button id="accountLogin" class="btn small ghost">Use a passkey</button></div></details>
+        <div class="row wrap"><button id="accountLogout" class="btn small ghost" hidden>Sign out</button><button id="accountDelete" class="btn small ghost" hidden>Delete account</button></div>
+        <p id="accountMsg" class="msg" role="status"></p>
+      </details>
+    </div>
+  </section>
+
+  <section id="asyncMatch" class="screen" hidden>
+    <div class="topbar"><button id="asyncMatchBack" class="btn small">← Back</button></div>
+    <h2>Turn-based match</h2>
+    <div id="asyncMatchCard" class="card"></div>
+    <button id="asyncRefresh" class="btn small ghost">Refresh</button>
+    <p id="asyncStatus" class="msg" role="status"></p>
   </section>
 
   <!-- ===== Store (cosmetics: browse, preview, unlock, equip) ===== -->
@@ -118,9 +155,9 @@
       <div class="set"><span>Win rate</span><b id="stRate">-</b></div>
       <div class="set"><span>Favourite number <em class="fine-inline">(shown most)</em></span><b id="stFavShown">-</b></div>
       <div class="set"><span>Favourite guess <em class="fine-inline">(guessed most)</em></span><b id="stFavGuess">-</b></div>
+      <p id="practiceStats"></p>
     </div>
-    <p class="fine">Saved on this phone only. Nothing is sent to anyone.</p>
-    <p id="practiceStats" class="fine"></p>
+    <details class="card"><summary id="socialBoardTitle">Friend leaderboard</summary><div id="socialBoard"></div></details>
     <button id="statsReset" class="btn small ghost">Reset stats</button>
   </section>
 
@@ -144,33 +181,38 @@
       <div class="row center"><button id="acceptBtn" class="btn small">Accept</button><button id="rejectBtn" class="btn small ghost">Decline</button></div>
     </div>
     <div class="players">
-      <div class="pl"><span class="dot" id="dotHost"></span><span id="nameHost">-</span><em id="stHost"></em></div>
-      <div class="pl"><span class="dot" id="dotGuest"></span><span id="nameGuest">Waiting…</span><em id="stGuest"></em></div>
+      <div id="hostPlayerRow" class="pl"><span class="dot" id="dotHost"></span><span id="nameHost">-</span><em id="stHost"></em></div>
+      <div id="guestPlayerRow" class="pl"><span class="dot" id="dotGuest"></span><span id="nameGuest">Waiting…</span><em id="stGuest"></em></div>
+      <div id="playerActions" class="row wrap"><button id="camBtn" class="btn small">Enable camera</button><button id="startBtn" class="btn small" disabled>Ready</button></div>
     </div>
     <details class="card match-settings" id="settingsCard"><summary>Match settings</summary>
-      <div class="set"><span>Seconds to guess</span>
+      <div id="turnDurationRow" class="set"><span id="turnDurationLabel">Turn duration</span><button id="turnDuration" class="toggle" type="button" aria-label="Turn-based play" aria-pressed="false"><span>Live</span><span>Turn-based</span></button></div>
+      <div id="secondsToGuess" class="set"><span>Seconds to guess</span>
         <div class="stepper"><button data-step="seconds:-1" class="step">−</button><b id="valSeconds">5</b><button data-step="seconds:1" class="step">+</button></div></div>
+      <div id="privateStart" class="set col" hidden><p id="createPrivateStatus" class="msg" role="status"></p></div>
       <div class="set"><span>Hits to win</span>
         <div class="stepper"><button data-step="hits:-1" class="step">−</button><b id="valHits">2</b><button data-step="hits:1" class="step">+</button></div></div>
       <div class="set"><span>Max fingers <em class="fine-inline">(5 = one hand)</em></span>
         <div class="stepper"><button data-step="maxFingers:-1" class="step">−</button><b id="valMax">5</b><button data-step="maxFingers:1" class="step">+</button></div></div>
-      <div class="set"><span>Fewer fingers as the match goes on <em class="fine-inline">(every two turns after round 4)</em></span><button id="shrinkBtn" class="toggle on">On</button></div>
-      <div class="set col"><span>Arena</span><div id="bgPicker" class="bg-picker hrow"></div></div>
+      <div class="set"><span>Fewer fingers as the match goes on</span><button id="shrinkBtn" class="toggle on">On</button></div>
+      <div class="set" id="continueTurnRow" hidden><span>Continue by turns if disconnected</span><button id="continueTurnToggle" class="toggle">Off</button></div>
+      <div class="set col"><div class="set"><span>Arena</span><button id="randomArena" class="btn small ghost arena-dice" type="button" aria-label="Randomise arena" title="Randomise arena">⚄</button></div><div id="bgPicker" class="bg-picker hrow"></div></div>
       <div class="set col"><span>Music</span><div id="musicPicker" class="chips hrow"></div></div>
     </details>
     <div id="styleSlot"><div class="card" id="styleCard">
       <h3 class="card-h">How my opponent sees my hand</h3>
       <div id="modePicker" class="mode-picker"></div>
       <div id="stickyTop" class="sticky-top">
-        <div id="previewZone" class="preview-zone">
+        <div id="previewZone" class="preview-zone"><p id="styleNote" class="fine"></p>
           <div id="pzRow" class="pz-row">
             <div class="view-preview" id="viewPreviewBox"><canvas id="viewPreview" width="240" height="180" aria-label="Preview of how your hand looks to your opponent"></canvas><span id="viewPreviewLabel" class="fine"></span></div>
             <div id="liveBox" class="wear-box live-box" hidden></div>
             <div id="cWearTop" hidden></div>
           <div id="custOnly" class="cust-only preview-actions viewer-actions">
-            <button id="custBtn" class="btn ghost" type="button" aria-label="Customise" title="Customise">✎</button>
-            <button id="tryBtn" class="btn" type="button" aria-label="Try on with camera" title="Try on with camera">📷</button>
-            <button id="tryNow" class="btn" type="button" aria-label="Try on with camera" title="Try on with camera" hidden>📷</button>
+            <button id="randomPuppet" class="btn ghost" type="button" aria-label="Randomise puppet" title="Randomise puppet">⚄</button>
+            <button id="custBtn" class="viewer-label btn ghost" type="button" aria-label="Customise" title="Customise"><span aria-hidden="true">✎</span> Customise</button>
+            <button id="tryBtn" class="viewer-label btn" type="button" aria-label="Try on with camera" title="Try on with camera">📷 Try on</button>
+            <button id="tryNow" class="viewer-label btn" type="button" aria-label="Try on with camera" title="Try on with camera" hidden>📷 Try on</button>
             <button id="saveLookBtn" class="btn ghost" type="button" aria-label="Save look" title="Save look" hidden>💾</button>
             <button id="custDone" class="btn ghost" type="button" aria-label="Done customising and stop camera" title="Done" hidden>✓</button>
           </div>
@@ -185,7 +227,7 @@
         <div id="cCat" hidden></div>
         <div id="profileLayers" class="chips two-rows" aria-label="Item type" hidden></div>
       </div>
-      <p id="styleNote" class="fine"></p>
+
       <div id="custArea" class="cust-area" hidden>
         <div id="profileGrid" class="hrow items-row"></div>
         <div id="cWearList"></div>
@@ -198,8 +240,6 @@
       <div class="set" id="photoRow"><span>Show my opponent's photos</span><button id="photoBtn" class="toggle on">On</button></div>
     </div></div>
     <p id="camStatus" class="msg" role="status"></p>
-    <button id="camBtn" class="btn">Enable camera</button>
-    <button id="startBtn" class="btn big" disabled>Start fight</button>
     <p id="lobbyMsg" class="msg" role="status"></p>
   </section>
 
@@ -226,26 +266,21 @@
     <div id="fx"></div>
   </section>
 
-  <!-- ===== Camera test / calibration (not part of a match) ===== -->
-  <section id="calib" class="screen" hidden>
-    <h2 class="logo small">CAMERA TEST</h2>
-    <p id="calibMsg" class="msg" role="status"></p>
-    <div id="calibBox" class="calib-box"></div>
-    <button id="calibDone" class="btn">Done (camera off)</button>
-  </section>
-
   <!-- ===== Game over ===== -->
   <section id="over" class="screen" hidden>
     <div class="topbar"><button id="overLeave" class="btn small danger">← Leave room</button></div>
     <h2 id="overTitle" class="logo small">K.O.</h2>
     <p id="matchRecordStatus" class="msg" role="status" hidden></p><p id="overText" class="tag"></p>
     <div id="collage" class="collage" hidden></div>
-    <div id="adSlot" class="ad-slot" data-slot="end-banner" aria-label="Advertisement space">Advertisement</div>
+    <div id="adSlot" class="ad-slot" hidden data-slot="end-banner" aria-label="Advertisement space">Advertisement</div>
     <div id="overStyleSlot" hidden></div>
-    <button id="overAddFriend" class="btn ghost" hidden>Add friend</button><p id="overFriendMsg" class="msg" role="status"></p>
-    <button id="overCustomise" class="btn ghost">Customise puppet</button>
-    <button id="againBtn" class="btn big">Play again</button>
-    <button id="settingsBtn" class="btn">Back to lobby (change settings)</button>
+    <div id="overActions">
+      <button id="againBtn" class="btn big">Play again</button>
+      <button id="settingsBtn" class="btn">Back to lobby</button>
+      <button id="overAddFriend" class="btn ghost" hidden>Add friend</button>
+      <button id="overCustomise" class="btn ghost">Customise puppet</button>
+    </div>
+    <p id="overFriendMsg" class="msg" role="status"></p>
     <p id="overMsg" class="msg"></p>
   </section>
 
@@ -260,7 +295,7 @@
   <div id="wearTop" class="wear-top">
     <div id="wearBox" class="wear-box">
       <canvas id="storePreview" width="480" height="360" aria-label="Your puppet with everything you have equipped"></canvas>
-      <div class="viewer-actions"><button id="storeSnap" class="btn" type="button" aria-label="Try on with camera" title="Try on with camera">📷</button><button id="wearCamOff" class="btn ghost" type="button" aria-label="Done and stop camera" title="Done" hidden>✓</button></div>
+      <div class="viewer-actions"><button id="storeSnap" class="viewer-label btn" type="button" aria-label="Try on with camera" title="Try on with camera">📷 Try on</button><button id="wearCamOff" class="btn ghost" type="button" aria-label="Done and stop camera" title="Done" hidden>✓</button></div>
     </div>
   </div>
   <p id="wearMsg" class="fine" role="status"></p>

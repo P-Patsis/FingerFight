@@ -3,7 +3,7 @@ import { drawComic } from './handfx.js';
 // Pictures of a hand that never contain camera pixels: the puppet and the skeleton, drawn from finger data / landmarks.
 // A hand is described by which fingers are up: {thumb, index, middle, ring, pinky} (see gestures.js fingerStates).
 import { normalizeView } from './logic.js';
-import { drawPlan, rigPlan, drawPuppet, statesToLandmarks, extensionEnds, cosmeticEnds } from './puppet.js';
+import { drawPuppetHand, drawPuppet, statesToLandmarks, extensionEnds, cosmeticEnds } from './puppet.js';
 import { HandDynamics } from './dynamics.js';
 import { getSkin } from './skins.js';
 import { resolveLoadout } from './cosmetics.js';
@@ -119,7 +119,12 @@ export function drawPuppetPicture(ctx, w, h, lms, hands, ar, skin, withNumbers =
   if (!rec?.noBg) { ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h); }       // noBg: the caller already painted the background (it draws under a transform)
   const fitLms=rec?.previewFitLms||lms;
   const px = fitter(fitLms, w, h, ar, 0.16, reachOf(fitLms, ar, skin, rec?.layers || []));
-  const pts = lms.map(hand => hand.map(px));
+  const depthScale=Math.abs(px([1000,0]).x-px([0,0]).x)/1000;
+  const pts = lms.map((hand,i)=>hand.map((point,j)=>{
+    const pixel=px(point),depth=rec?.depths?.[i]?.[j];
+    if(Number.isFinite(depth))pixel.z=depth*depthScale;
+    return pixel;
+  }));
   if (rec?.jolt) for (const hand of pts) for (const p of hand) { p.x += rec.jolt.x; p.y += rec.jolt.y; }        // the preview's demo shake (decoration)
   paintPuppet(ctx,w,h,pts,skin,rec);
   const tips = raisedTips(lms, hands, px);
@@ -129,8 +134,8 @@ export function drawPuppetPicture(ctx, w, h, lms, hands, ar, skin, withNumbers =
 
 function paintPuppet(ctx,w,h,pts,skin,rec){
   const hd = rec?.hd ? pts.map((hand, i) => (rec.hd[i] ??= new HandDynamics()).update(hand, rec.dt || 0, skin, rec.layers || [])) : null;   // a live preview: animations and physics run
-  if(['elemental','sand'].includes(skin.id)&&(rec?.ps?rec.ps.drawBody(ctx,pts):drawElementBody(ctx,pts,skin.id==='sand'?'sand':rec?.element||'water',{reduced:true,fit:skin.fit,sand:skin.sand})))pts.forEach((lm,i)=>drawPlan(ctx,rigPlan(lm,skin,rec?.layers||[],rec?.backs?.[i],hd?.[i]).filter(s=>s.part.includes('@')),1,hd?.[i]?.animTime??null));
-  else drawPuppet(ctx, pts, skin, rec?.layers || [], rec?.backs, rec?.alphas, hd, rec?.partAlphas);
+  if(['elemental','sand'].includes(skin.id)&&(rec?.ps?rec.ps.drawBody(ctx,pts):drawElementBody(ctx,pts,skin.id==='sand'?'sand':rec?.element||'water',{reduced:true,fit:skin.fit,sand:skin.sand})))pts.forEach((lm,i)=>drawPuppetHand(ctx,lm,skin,rec?.layers||[],rec?.backs?.[i],hd?.[i],rec?.nails?.[i],rec?.normals?.[i],{overlayOnly:true}));
+  else drawPuppet(ctx, pts, skin, rec?.layers || [], rec?.backs, rec?.alphas, hd, rec?.partAlphas, rec?.nails,rec?.normals);
   if (skin.id === 'comic') { if (rec?.comic) rec.comic.draw(ctx,w,h); else if (rec?.cb) drawComic(ctx,rec.cb,w,h); }
   if (rec?.emitters?.length && !rec.live) snapshot(ctx, rec.emitters, pts, rec.seed || 'pic');   // a still of the effects; live previews animate them instead
 }
@@ -186,7 +191,7 @@ export function drawFromMessage(ctx, w, h, msg) {
   if (view === 'skeleton' || view === 'photo-skeleton') return drawSkeletonPicture(ctx, w, h, lms, msg.hands || [], ar, true, msg.sk, msg.ss);
   const rec = resolveLoadout(msg.skin, msg.lay ?? msg.cos, msg.bc, { gc: msg.gc, sd: msg.sd, fi: msg.fi, nl: msg.nl, el: msg.el });               // this phone's copies of the sender's skin and cosmetics (unknown ids are skipped)
   const backs = Array.isArray(msg.bk) ? msg.bk.slice(0, 2).map(x => (x === true || x === false ? x : undefined)) : [];     // which way the sender's hand faced (nails show on the back)
-  return drawPuppetPicture(ctx, w, h, lms, msg.hands || [], ar, rec.skin, true, { ...rec, backs, cb: msg.cb });
+  return drawPuppetPicture(ctx, w, h, lms, msg.hands || [], ar, rec.skin, true, { ...rec, backs, depths:msg.pd?.map((hand,i)=>hand??msg.dz?.[i])??msg.dz, nails:msg.nv, normals:msg.nf?.map(hand=>hand?.map(n=>n&&({x:n[0]/100,y:n[1]/100,z:n[2]/100}))), cb: msg.cb });
 }
 
 /** The sample open hand used by the Profile preview and the Store, as pixel points in a w x h picture: for animating particles on it. */

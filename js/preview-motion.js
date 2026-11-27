@@ -6,7 +6,7 @@ const open=pose(true),fist=pose(false);
 export class PreviewMotion{
  constructor(){this.reset();}
  reset(){this.yaw=0;this.roll=0;this.started=null;this.moved=false;this.travel=0;}
- drag(dx,dy){this.yaw+=dx*.012;this.roll=clamp(this.roll+dy*.004,-.12,.12);this.travel=(this.travel||0)+Math.abs(dx)+Math.abs(dy);if(this.travel>3)this.moved=true;}
+ drag(dx){this.yaw+=dx*.012;this.travel+=Math.abs(dx);if(this.travel>3)this.moved=true;}
  consumeClick(){const moved=this.moved;this.moved=false;return moved;}
  sample(now,reduced=false){
   this.started??=now;const t=Math.max(0,(now-this.started)/1000),phase=t%8;
@@ -18,10 +18,18 @@ export class PreviewMotion{
  }
 }
 export function bindPreviewDrag(canvas,motion,{enabled=()=>true,repaint=()=>{}}={}){
- let pointer=null,last=null;
- canvas.dataset.rotatePreview='true';canvas.setAttribute('aria-label',(canvas.getAttribute('aria-label')||'Puppet preview')+'. Drag to rotate');
- canvas.addEventListener('pointerdown',e=>{if(!enabled()||e.button>0)return;pointer=e.pointerId;last={x:e.clientX,y:e.clientY};motion.moved=false;motion.travel=0;canvas.setPointerCapture?.(pointer);});
- canvas.addEventListener('pointermove',e=>{if(e.pointerId!==pointer||!last)return;motion.drag(e.clientX-last.x,e.clientY-last.y);last={x:e.clientX,y:e.clientY};repaint();});
- const stop=e=>{if(e.pointerId===pointer){canvas.releasePointerCapture?.(pointer);pointer=null;last=null;}};
- canvas.addEventListener('pointerup',stop);canvas.addEventListener('pointercancel',stop);
+ let pointer=null,last=null,axis=null;
+ canvas.dataset.rotatePreview='true';canvas.setAttribute('aria-label',(canvas.getAttribute('aria-label')||'Puppet preview')+'. Drag sideways to rotate');
+ canvas.addEventListener('pointerdown',e=>{if(pointer!==null||!enabled()||e.button>0)return;pointer=e.pointerId;last={x:e.clientX,y:e.clientY};axis=null;motion.moved=false;motion.travel=0;});
+ canvas.addEventListener('pointermove',e=>{if(e.pointerId!==pointer||!last||axis==='vertical')return;
+  const dx=e.clientX-last.x,dy=e.clientY-last.y;
+  if(!axis){
+   if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;
+   axis=Math.abs(dx)>Math.abs(dy)?'horizontal':'vertical';
+   if(axis==='vertical'){motion.moved=true;return;}
+   canvas.setPointerCapture?.(pointer);
+  }
+  motion.drag(dx);last={x:e.clientX,y:e.clientY};repaint();});
+ const stop=e=>{if(e.pointerId===pointer){if(axis==='horizontal')canvas.releasePointerCapture?.(pointer);pointer=null;last=null;axis=null;}};
+ canvas.addEventListener('pointerup',stop);canvas.addEventListener('pointercancel',stop);canvas.addEventListener('pointerleave',e=>{if(axis!=='horizontal')stop(e);});
 }

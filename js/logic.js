@@ -32,6 +32,7 @@ export function normalizeSettings(s = {}) {
     background: Math.max(0, Math.min(ARENAS - 1, Math.round(Number(s.background) || 0))),
     // the music track is its own choice; an older client that only sends the background gets that arena's own track (the old bundle)
     music: Math.max(0, Math.min(ARENAS - 1, Math.round(Number(s.music === undefined || s.music === null ? s.background : s.music) || 0))),
+    ...(s.continueByTurn===true?{continueByTurn:true}:{}),
     shrink: s.shrink === undefined ? DEFAULTS.shrink : s.shrink === true,                                // explicit false disables the default reduction
   };
 }
@@ -153,7 +154,7 @@ export const TURN_SHOW = 'Your turn to show fingers';
 export const TURN_GUESS = 'Your turn to guess';
 export const turnMessage = pointing => (pointing ? TURN_SHOW : TURN_GUESS);
 /** How long the HIT! feedback stays up (it was 1300 ms; half a second longer so it is hard to miss). */
-export const HIT_MS = 1800;
+export const HIT_MS = 2800;
 export const cameraWarning = v => (normalizeView(v) !== null && !isSafeView(v) ? CAMERA_WARNING : '');
 export const RANDOM_SLOTS = 8;                              // shared matchmaking slots (see main.js)
 
@@ -216,6 +217,10 @@ export const validLay = l => l === undefined || l === null
     && (e.k === undefined || (Number.isInteger(e.k) && e.k >= 1 && e.k <= 10))));
 /** Which way each sent hand faced: `bk`, at most 2 entries, true = the back of the hand toward the camera, false = the palm, null = unknown. */
 export const validBk = b => b === undefined || b === null || (Array.isArray(b) && b.length <= 2 && b.every(x => x === true || x === false || x === null));
+// Depth and nail visibility are optional so earlier app versions still interoperate.
+const validPoseData = (value,hands,size,test) => value===undefined||
+  (Array.isArray(hands)&&Array.isArray(value)&&value.length===hands.length&&
+   value.every(values=>values===null||(Array.isArray(values)&&values.length===size&&values.every(test))));
 /** The skeleton style `ss`: an id like any cosmetic id; one this version does not know is drawn as the classic skeleton (so a newer phone's style never gets a picture refused). */
 export const validSs = s => s === undefined || s === null || (typeof s === 'string' && /^[a-z]{1,12}$/.test(s));
 /** The generated-hand numbers: `gc` Geometric detail (1-5) and `sd` Painting seed (0-999999), whole numbers only. They only pick which shapes a hand program draws. */
@@ -232,6 +237,10 @@ export function validPicture(m, allowPhoto) {
   return !!m && normalizeView(m.view) !== null
     && typeof m.skin === 'string' && /^[a-z]{1,12}$/.test(m.skin)
     && validHands(m.hands) && validLandmarks(m.lm) && validCos(m.cos) && validLay(m.lay) && validBc(m.bc) && validBc(m.bd) && validBc(m.sk) && validSs(m.ss) && validFit(m.fit) && validGc(m.gc) && validSd(m.sd) && validFi(m.fi) && validNl(m.nl) && validElement(m.el) && validComicBursts(m.cb) && validBk(m.bk)
+    && validPoseData(m.dz,m.lm,21,z=>Number.isInteger(z)&&Math.abs(z)<=1500)
+    && validPoseData(m.pd,m.lm,21,z=>Number.isInteger(z)&&Math.abs(z)<=1500)
+    && validPoseData(m.nf,m.lm,5,n=>n===null||(Array.isArray(n)&&n.length===3&&n.every(v=>Number.isInteger(v)&&Math.abs(v)<=100)))
+    && validPoseData(m.nv,m.lm,5,n=>typeof n==='boolean')
     && typeof m.ar === 'number' && m.ar >= 0.3 && m.ar <= 3
     && validPhoto(m.photo) && (allowPhoto || m.photo === '')
     && (allowPhoto || isSafeView(m.view));
@@ -247,4 +256,6 @@ export function validReveal(m, allowPhoto = true) {
 }
 
 /** The guesser's answer: their guess is the number of fingers they held up (null = no hand seen: no guess) + picture. */
-export const validGuessMsg = (m, allowPhoto = true) => !!m && typeof m === 'object' && validGuess(m.guess) && validPicture(m, allowPhoto);
+export const validGuessMsg = (m, allowPhoto = true) => !!m && typeof m === 'object' && validGuess(m.guess)
+  && (m.gesture === undefined || m.gesture === null || GESTURES.includes(m.gesture))
+  && validPicture(m, allowPhoto);

@@ -11,6 +11,8 @@
 // A real provider must confirm the rewarded ad was completed before it answers granted: true.
 // The inventory only records "owned"; it does not check anything, by design.
 
+import {PLAYTEST_UNLOCKS} from './dev-tools.js';
+
 /** The placeholder provider: grants everything instantly. Replace it in the native build. */
 export const stubProvider = Object.freeze({
   name: 'stub',
@@ -18,7 +20,7 @@ export const stubProvider = Object.freeze({
 });
 
 export const unavailableProvider=Object.freeze({name:'unavailable',async request(){return{granted:false,error:'Rewarded ads are not available yet'};}});
-let provider = unavailableProvider;
+let provider = PLAYTEST_UNLOCKS ? stubProvider : unavailableProvider;
 /** Installs the provider the Store will use (native build). Anything without a request() function is refused. */
 export function setUnlockProvider(p) {
   if (!p || typeof p.request !== 'function') throw new Error('unlock provider needs a request(entry) function');

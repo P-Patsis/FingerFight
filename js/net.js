@@ -31,7 +31,7 @@ export const randomId = slot => RANDOM + slot;
 
 const PING_MS = 3000;           // heartbeat: a silent link is declared dead after DEAD_MS and re-dialled
 const DEAD_MS = 10000;
-const GRACE_MS = 45000;         // how long a dropped link keeps trying before the match is given up
+const GRACE_MS = 60000;         // how long a dropped link keeps trying before the match is given up
 /** [relay]: only ever talk through a TURN relay, so the other phone never learns this phone's IP address. */
 export const newPeer = (id, relay = false, iceServers = null) => {
   const config = {
@@ -53,6 +53,7 @@ export class Link {
   constructor(handlers, opts = {}) {
     this.h = handlers;
     this.renewal=new RelayRenewal(()=>this.closed||this.grace?null:this.conn,()=>this.role);
+    this.reconnectMs = opts.reconnectMs ?? GRACE_MS;
     this.relay = !!opts.relay;
     this.iceServers = opts.iceServers || null;
     this.peer = null;
@@ -259,6 +260,7 @@ export class Link {
       const say = () => { try { c.send({ t: 'queue', waited: Date.now() - this.queueSince }); } catch { /* ignore */ } };
       if (c.open) say(); else c.on('open', say);
     }
+    if(this.conn&&!this.conn.open&&!this.grace&&!this.token&&this.h.keepRoom?.()&&!this.queueSince)this.dropGuest();
     if (!this.conn && !this.grace && !this.token) { this.#adopt(c); return; }   // a fresh guest (a re-opened room with a token checks for 'resume' below)
     if (!this.token && !this.grace) {                                           // seat taken, nobody could be resuming
       c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); });
@@ -314,7 +316,7 @@ export class Link {
     if (this.token && this.h.canResume?.()) {
       this.grace = true;
       this.h.onReconnecting?.();
-      this.timers.push(setTimeout(() => { this.grace = false; this.#lost('timeout'); }, GRACE_MS));
+      this.timers.push(setTimeout(() => { this.grace = false; this.#lost('timeout'); }, this.reconnectMs));
       try { this.conn?.close(); } catch { /* ignore */ }
       if (this.role === 'guest') this.#redial();
       return;
@@ -373,7 +375,7 @@ export class Link {
     if (this.closed || this.grace || this.conn) return;
     this.grace = true;
     this.h.onReconnecting?.();
-    this.timers.push(setTimeout(() => { this.grace = false; this.#lost('timeout'); }, GRACE_MS));
+    this.timers.push(setTimeout(() => { this.grace = false; this.#lost('timeout'); }, this.reconnectMs));
   }
 
   /** Host only: the guest left or vanished. Forget them completely (connection, token, grace period) so anyone can take the seat. */

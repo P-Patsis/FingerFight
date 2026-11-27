@@ -33,6 +33,7 @@ export class HandDynamics {
     this.reduced = reduced;
     this.ext = {}; this.shown = {}; this.ends = {};
     this.back = undefined; this.#flip = 0;
+    this.nailFrames = [0,0,0,0,0];
     this.animTime = null;                  // null = still (reduced motion or not started)
     this.avgDt = 0.016; this.t = 0;
     this.vel = {};
@@ -51,6 +52,14 @@ export class HandDynamics {
     if (raw === this.back) this.#flip = 0;
     else if (++this.#flip >= DYN.BACK_FRAMES) { this.back = raw; this.#flip = 0; }
     return this.back;
+  }
+
+  visibleNails(raw) {
+    if(!raw){this.nailFrames.fill(0);return null;}
+    return raw.map((visible,i)=>{
+      this.nailFrames[i]=visible?Math.min(2,this.nailFrames[i]+1):0;
+      return this.nailFrames[i]===2;
+    });
   }
 
   /**

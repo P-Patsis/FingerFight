@@ -1,4 +1,8 @@
 import { fitFactors } from './fit.js';
+import { handBack, segmentsBehindPalm } from './hand-pose.js';
+import { palmTexture } from './hand-surfaces.js';
+import { depthGroups,drawDepthGroups } from './puppet-depth.js';
+export { handBack };
 // The puppet hand: a 2D rig that poses a SKIN (a set of named vector parts, see SKINS.md) on the 21 MediaPipe landmarks.
 // Pure geometry first (rigPlan: no canvas, testable), then a thin canvas renderer. No camera pixels, no 3D, no dependencies.
 //
@@ -191,26 +195,11 @@ function visibleShapes(shapes, back) {
   if (back === undefined || back === null || !shapes.some(s => !sideShown(s, back))) return shapes;
   return shapes.filter(s => sideShown(s, back));
 }
-/** Use the model label directly on raw camera landmarks. Phone review confirmed
- * the previous label swap showed nails on palms. CSS display mirroring is separate. */
+// The model label belongs to the raw image. Display mirroring is separate.
 export const LABEL_MIRRORED = false;
-/**
- * Which way a hand faces: true = the BACK of the hand is toward the camera, false = the palm is, undefined = cannot tell.
- * [lm]: 21 points of the raw (unmirrored) camera image, y down. [side]: the model's 'Left' / 'Right' label. The two knuckle edges and the wrist
- * give a turn direction (cross product) that flips when the hand is turned over; it also differs between a left and a right hand, hence the label.
- * Derived: a RIGHT hand with its palm to the camera has the thumb side on the image right, giving a negative cross; a LEFT hand the opposite.
- */
-export function handBack(lm, side) {
-  if (side !== 'Left' && side !== 'Right') return undefined;
-  if (!Array.isArray(lm) || lm.length < 21 || !lm[0] || !lm[5] || !lm[17]) return undefined;
-  const cross = (lm[5].x - lm[0].x) * (lm[17].y - lm[0].y) - (lm[5].y - lm[0].y) * (lm[17].x - lm[0].x);
-  if (!Number.isFinite(cross) || Math.abs(cross) < 1e-6) return undefined;
-  const real = LABEL_MIRRORED ? (side === 'Right' ? 'Left' : 'Right') : side;
-  const palm = real === 'Right' ? cross < 0 : cross > 0;
-  return !palm;
-}
 
 const dist2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist3 = (a,b) => Math.hypot(a.x-b.x,a.y-b.y,(a.z??0)-(b.z??0));
 const f1 = v => Math.round(v * 10) / 10;
 const at = p => f1(p.x) + ' ' + f1(p.y);
 const clamp01 = v => Math.min(1, Math.max(0, v));
@@ -246,10 +235,10 @@ export function fingerExtension(lm, finger) {
   const pts = CHAIN[finger].map(i => lm[i]);
   if (pts.some(p => !p || !num(p.x) || !num(p.y))) return 1;
   let chain = 0;
-  for (let k = 0; k < 3; k++) chain += dist2(pts[k], pts[k + 1]);
+  for (let k = 0; k < 3; k++) chain += dist3(pts[k], pts[k + 1]);
   if (!(chain > 0)) return 1;
   const lo = finger === 'thumb' ? THUMB_CURLED : EXT_CURLED, hi = finger === 'thumb' ? THUMB_STRAIGHT : EXT_STRAIGHT;
-  const x = clamp01((dist2(pts[0], pts[3]) / chain - lo) / (hi - lo));
+  const x = clamp01((dist3(pts[0], pts[3]) / chain - lo) / (hi - lo));
   return x * x * (3 - 2 * x);
 }
 
@@ -372,18 +361,61 @@ export const mulM = (m, t) => [m[0] * t[0] + m[2] * t[1], m[1] * t[0] + m[3] * t
  * LENGTH-AWARE: when a finger is extended (hotdog / longer fingers), the tip shapes of every item and overlay ride the LAST link, the mid shapes
  * fill the real tip and the inner links, and the web follows the long finger, so nothing floats mid-finger.
  */
-export function rigPlan(lm, skin, layers = [], back, dyn = null) {
+// The transverse direction of the projected nail comes from its local
+// 3D frame. Keep the artwork's existing anchor along the distal bone.
+export function projectNail(matrix,a,b,normal){
+  const x=b.x-a.x,y=b.y-a.y,z=(b.z??0)-(a.z??0);
+  const length=Math.hypot(x,y,z)||1;
+  let u=(y*normal.z-z*normal.y)/length,v=(z*normal.x-x*normal.z)/length;
+  if(u*matrix[0]+v*matrix[1]<0){u=-u;v=-v;}
+  const width=Math.hypot(matrix[0],matrix[1]);
+  const fade=clamp01((-normal.z-.07)/.26);
+  return {m:[u*width,v*width,matrix[2],matrix[3],
+    matrix[4]+normal.x*width*4,matrix[5]+normal.y*width*4],opacity:fade*fade*(3-2*fade)};
+}
+
+function palmProjection(lm,spatialWidth){
+  const [wrist,index,mid,pinky]=[lm[0],lm[5],lm[9],lm[17]];
+  if(!spatialWidth)return [wrist,index,pinky];
+  const dx=mid.x-wrist.x,dy=mid.y-wrist.y,length=Math.hypot(dx,dy);
+  if(length<1e-5)return [wrist,index,pinky];
+  const x=-dy/length,y=dx/length;
+  const spread=(pinky.x-index.x)*x+(pinky.y-index.y)*y;
+  const minimum=spatialWidth*.105;
+  if(Math.abs(spread)>=minimum)return [wrist,index,pinky];
+  const direction=Math.sign(spread||pinky.z-index.z||1);
+  const offset=(direction*minimum-spread)/2;
+  return [wrist,{x:index.x-offset*x,y:index.y-offset*y},
+    {x:pinky.x+offset*x,y:pinky.y+offset*y}];
+}
+
+function projectedSegment(lm,a,b,spatialWidth){
+  const first=lm[a],last=lm[b];
+  const min=spatialWidth*.055;
+  const dx=last.x-first.x,dy=last.y-first.y,length=Math.hypot(dx,dy);
+  if(length>=min)return last;
+  const previous=lm[a-1]||lm[0];
+  const x=length>1e-5?dx:first.x-previous.x,y=length>1e-5?dy:first.y-previous.y;
+  const direction=Math.hypot(x,y);
+  return {x:first.x+(direction>1e-5?x/direction:0)*min,
+    y:first.y+(direction>1e-5?y/direction:-1)*min};
+}
+
+export function rigPlan(lm, skin, layers = [], back, dyn = null, nails = null, normals = null) {
   if (!Array.isArray(lm) || lm.length < 21 || lm.slice(0, 21).some(p => !p || !num(p.x) || !num(p.y))) return [];
   const palm = skin.parts.palm;
   const ref = palm.ref;
   const refW = Math.hypot(ref.index[0] - ref.pinky[0], ref.index[1] - ref.pinky[1]);
-  const palmW = Math.hypot(lm[5].x - lm[17].x, lm[5].y - lm[17].y);
+  const hasDepth=Number.isFinite(lm[5].z)&&Number.isFinite(lm[17].z);
+  const spatialWidth=hasDepth?dist3(lm[5],lm[17]):0;
+  const projectedWidth=Math.hypot(lm[5].x-lm[17].x,lm[5].y-lm[17].y);
+  const palmW=Math.max(projectedWidth,spatialWidth*.76);
   if (!(refW > 0) || !(palmW > 0)) return [];
   const fit=fitFactors(skin.fit),sx = palmW / refW*(fit.finger+fit.margin*refW/7);                              // finger thickness follows the size of the hand, lengths follow the landmarks
   const matrices = {};
-  matrices.palm = affineFrom3(ref.wrist, ref.index, ref.pinky, lm[0], lm[5], lm[17]);
+  matrices.palm = affineFrom3(ref.wrist,ref.index,ref.pinky,...palmProjection(lm,spatialWidth));
   if(matrices.palm){const k=fit.palm+fit.margin*2;matrices.palm=mulM(matrices.palm,[k,0,0,1,ref.wrist[0]*(1-k),0]);}
-  for (const [name, [a, b]] of Object.entries(SEGMENTS)){matrices[name] = segmentMatrix(lm[a], lm[b], skin.parts[name].length, sx);if(name.endsWith('_tip')&&matrices[name]&&fit.margin){const length=Math.hypot(lm[b].x-lm[a].x,lm[b].y-lm[a].y)||1;matrices[name]=mulM(matrices[name],[1,0,0,1+palmW*fit.margin/length,0,0]);}}
+  for (const [name, [a, b]] of Object.entries(SEGMENTS)){matrices[name] = segmentMatrix(lm[a],projectedSegment(lm,a,b,spatialWidth),skin.parts[name].length,sx);if(name.endsWith('_tip')&&matrices[name]&&fit.margin){const length=Math.hypot(lm[b].x-lm[a].x,lm[b].y-lm[a].y)||1;matrices[name]=mulM(matrices[name],[1,0,0,1+palmW*fit.margin/length,0,0]);}}
   const ext = activeExtend(skin, layers);
   const stretch = f => dyn?.ext?.[f] ?? fingerExtension(lm, f);
   const links = {};                                     // finger -> [{m, last}] in the order out from the tip
@@ -401,6 +433,10 @@ export function rigPlan(lm, skin, layers = [], back, dyn = null) {
     return L.filter(l => l.last).map(l => l.m);
   };
   const plan = [];
+  const tipFaces = name => {
+    const [finger,kind]=name.split('_');
+    return kind==='tip'&&nails?nails[FINGER_NAMES.indexOf(finger)]:back;
+  };
   let webDone = !skin.web;
   const pushWeb = () => {                                // the membrane sits just over the palm and under every finger
     webDone = true;
@@ -411,38 +447,66 @@ export function rigPlan(lm, skin, layers = [], back, dyn = null) {
     }
   };
   /** Pushes [shapes] on each target of part [name], honouring a dynamic setting (retract / hide with the finger). */
-  const place = (name, shapes, tag, cfg, authored = name, nailScale = 1, nailAnchor = undefined) => {
-    shapes = visibleShapes(shapes, back);
+  const place = (name, shapes, tag, cfg, authored = name, nailScale = 1, nailAnchor = undefined, nailLayer = false) => {
+    shapes = visibleShapes(shapes, tipFaces(name));
     if (!shapes.length) return;
     const f = name.split('_')[0], kind = name.split('_')[1];
     for (const m0 of targets(authored)) {
       let m = m0;
       if (cfg && (cfg.only === 'all' || kind === 'tip')) m = dynamicMatrix(m0, cfg, skin.parts[name].length, stretch(f), dyn?.shown?.[f]);
       if (m && nailScale !== 1) { const anchor = nailAnchor ?? -skin.parts[name].length; m = mulM(m, [1, 0, 0, nailScale, 0, anchor * (1 - nailScale)]); }
-      if (m && nailScale > 0) plan.push({ part: name + tag, m, shapes });
+      if (!m||nailScale<=0)continue;
+      const normal=kind==='tip'?normals?.[FINGER_NAMES.indexOf(f)]:null;
+      if(normal&&(nailLayer||shapes.every(shape=>shape.side==='back'))){
+        const [, , a,b]=CHAIN[f];
+        const projected=projectNail(m,lm[a],lm[b],normal);
+        if(projected.opacity>.01)plan.push({part:name+tag,shapes,...projected});
+      } else plan.push({ part: name + tag, m, shapes });
     }
   };
   for (const name of skin.order) {
     if (!matrices[name]) continue;
     if (!webDone && name !== 'palm') pushWeb();
-    plan.push({ part: name, m: matrices[name], shapes: visibleShapes(skin.parts[name].shapes, back) });
-    const f = name.split('_')[0];
-    if (name.endsWith('_tip') && links[f]) for (const l of links[f]) plan.push({ part: f + '_ext', m: l.m, shapes: visibleShapes(skin.parts[f + '_' + l.kind].shapes, back) });
+    const f=name.split('_')[0];
+    const fittedNails=name.endsWith('_tip')&&normals?.[FINGER_NAMES.indexOf(f)];
+    const bodyShapes=shapes=>fittedNails?shapes.filter(shape=>shape.side!=='back'):shapes;
+    const baseShapes=skin.parts[name].shapes;
+    plan.push({part:name,m:matrices[name],shapes:visibleShapes(bodyShapes(baseShapes),tipFaces(name))});
+    const builtInNails=fittedNails?baseShapes.filter(shape=>shape.side==='back'):[];
+    if(builtInNails.length)place(name,builtInNails,'+nail',null);
+    if(name==='palm'&&lm.some(p=>Number.isFinite(p.z))){
+      const texture=palmTexture(skin.id,back);
+      if(texture){
+        const surface=affineFrom3([50,100],[20,38],[80,46],{x:ref.wrist[0],y:ref.wrist[1]},{x:ref.index[0],y:ref.index[1]},{x:ref.pinky[0],y:ref.pinky[1]});
+        plan.push({part:'palm+texture',m:mulM(matrices.palm,surface),shapes:[texture]});
+      }
+    }
+    if(name.endsWith('_tip')&&links[f])for(const l of links[f]){
+      const shapes=skin.parts[f+'_'+l.kind].shapes;
+      plan.push({part:f+'_ext',m:l.m,shapes:visibleShapes(l.last?bodyShapes(shapes):shapes,l.last?tipFaces(name):back)});
+    }
     for (const o of skin.overlays) if (o.part === name) place(name, o.shapes, '+', o.dynamic, name, skin.id === 'paw' ? skin.nailScale ?? 1 : 1);
   }
   if (!webDone) pushWeb();
   // cosmetic layers (tattoo, nails, ring, glove...): one whole pass each, in z-order, so a glove covers a ring on ANY finger.
   // Each layer item gives shapes per named part; they ride the same matrices as the base hand's parts (or its extension links).
   for (const L of layers) {
-    if (!sideShown(L, back)) continue;
     for (const name of PART_NAMES) {
+      if (!sideShown(L, L.layer==='nails'?tipFaces(name):back)) continue;
       const shapes = L.parts?.[name];
       if (!shapes) continue;
       if (name === 'palm') { if (matrices.palm) { const scale = L.nailScale ?? 1, anchor = L.nailAnchor ?? 40; plan.push({ part: 'palm@' + L.id, m: scale === 1 ? matrices.palm : mulM(matrices.palm, [1, 0, 0, scale, 0, anchor * (1 - scale)]), shapes }); } continue; }
-      place(name, shapes, '@' + L.id, L.dynamic, name, name.endsWith('_tip') ? L.nailScale ?? 1 : 1, L.nailAnchor);
+      place(name, shapes, '@' + L.id, L.dynamic, name, name.endsWith('_tip') ? L.nailScale ?? 1 : 1, L.nailAnchor,L.layer==='nails');
     }
   }
-  return plan;
+  const far=segmentsBehindPalm(lm,SEGMENTS);
+  if(!far.size)return plan;
+  const hidden=[],front=[];
+  for(const step of plan){
+    const part=step.part.split(/[+@]/,1)[0].replace(/_ext$/,'_tip');
+    (far.has(part)?hidden:front).push(step);
+  }
+  return [...hidden,...front];
 }
 
 // ---- canvas renderer ----------------------------------------------------------------------------------------------------
@@ -471,28 +535,32 @@ export function animState(anim, m, time, strength = 1) {
 
 /** Draws a plan made by rigPlan. Needs Path2D (every browser); where it is missing nothing is drawn.
  *  [time]: seconds for the idle animations (null / undefined = still: reduced motion, pictures). */
-export function drawPlan(ctx, plan, alpha = 1, time = null, strength = 1, partAlphas = null) {
+export function drawPlan(ctx, plan, alpha = 1, time = null, strength = 1, partAlphas = null, origin = null) {
   if (typeof Path2D === 'undefined' || !(alpha > 0.01)) return;
+  const transform=m=>{
+    if(origin)ctx.setTransform(m[0],m[1],m[2],m[3],m[4]-origin.left,m[5]-origin.top);
+    else ctx.setTransform(...m);
+  };
   ctx.save();
   try {
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   for (const step of plan) {
-    let opacity = alpha;
+    let opacity = alpha*(step.opacity??1);
     if (partAlphas) {
       const part = step.part?.split(/[@+]/)[0];
       opacity *= partAlphas[part] ?? (part?.endsWith('_ext') ? partAlphas[part.replace('_ext', '_tip')] : undefined) ?? 1;
     }
     if (!(opacity > 0.01)) continue;
-    ctx.setTransform(...step.m);
+    transform(step.m);
     for (const s of step.shapes) {
       const p = pathOf(s);
       let k = 1;
       let moved = false;
-      if (s.anim && time !== null && time !== undefined) { const a = animState(s.anim, step.m, time, strength); k = a.k; if (a.moved) { moved = true; ctx.setTransform(...a.m); } }
+      if (s.anim && time !== null && time !== undefined) { const a = animState(s.anim, step.m, time, strength); k = a.k; if (a.moved) { moved = true; transform(a.m); } }
       ctx.globalAlpha = s.opacity * opacity * k;
       if (s.fill !== 'none') { ctx.fillStyle = s.fill; ctx.fill(p); }
       if (s.stroke !== 'none' && s.strokeWidth > 0) { ctx.lineWidth = s.strokeWidth; ctx.strokeStyle = s.stroke; ctx.stroke(p); }
-      if (moved) ctx.setTransform(...step.m);
+      if (moved) transform(step.m);
     }
   }
   } finally {ctx.restore();}                              // restore even when a path/draw operation fails
@@ -500,10 +568,19 @@ export function drawPlan(ctx, plan, alpha = 1, time = null, strength = 1, partAl
 
 /** One call: pose [skin] on each hand ([hands]: lists of 21 {x, y} pixel points) and draw it.
  *  [dyns]: per-hand live state (js/dynamics.js: stretch, physics, idle time); [alphas]: a crumbling sand hand fades as its grains take over. */
-export function drawPuppet(ctx, hands, skin, layers = [], backs = [], alphas = null, dyns = null, parts = null) {
-  hands.forEach((lm, i) => {
-    const d = dyns?.[i] || null;
-    drawPlan(ctx, rigPlan(lm, skin, layers, d?.back !== undefined && d?.back !== null ? d.back : backs?.[i], d), parts?.[i] ? 1 : alphas?.[i] ?? 1, d ? d.animTime : null, d?.animStrength ?? 1, parts?.[i]);
+export function drawPuppetHand(ctx,lm,skin,layers,back,d,nails,normals,{alpha=1,parts=null,overlayOnly=false}={}){
+  const plan=rigPlan(lm,skin,layers,back,d,nails,normals);
+  const pick=step=>!overlayOnly||step.part.includes('@')||step.part==='palm+texture';
+  const paint=(target,steps,origin)=>drawPlan(target,steps,alpha,d?.animTime??null,d?.animStrength??1,parts,origin);
+  if(ctx.canvas&&typeof Path2D!=='undefined'&&drawDepthGroups(ctx,depthGroups(plan,lm,skin,SEGMENTS),paint,pathOf,pick,!overlayOnly&&alpha===1&&!parts))return;
+  paint(ctx,overlayOnly?plan.filter(pick):plan);
+}
+
+export function drawPuppet(ctx, hands, skin, layers = [], backs = [], alphas = null, dyns = null, parts = null, nails = null, normals = null) {
+  hands.forEach((lm,i)=>{
+    const d=dyns?.[i]??null;
+    drawPuppetHand(ctx,lm,skin,layers,d?.back??backs?.[i],d,nails?.[i],normals?.[i],
+      {alpha:parts?.[i]?1:alphas?.[i]??1,parts:parts?.[i]});
   });
 }
 
