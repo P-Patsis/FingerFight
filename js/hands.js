@@ -91,7 +91,7 @@ export class HandCam {
   }
 
   /** @returns {Promise<string|null>} an error message, or null when the camera is running */
-  async startCamera() {
+  async startCamera({playback=true}={}) {
     if (this.stream) this.stream.getTracks().forEach(t => t.stop());
     if (!navigator.mediaDevices?.getUserMedia) return 'The camera needs a secure page (https, or localhost).';
     const gen = ++this.gen;
@@ -109,6 +109,7 @@ export class HandCam {
       return 'cancelled';
     }
     this.stream = stream;
+    if(!playback)return null;
     for (const t of stream.getVideoTracks?.() || stream.getTracks()) {
       t.addEventListener?.('ended', () => { if (this.stream === stream) { this.stopCamera(); this.pause(); this.onLost?.(); } });
     }

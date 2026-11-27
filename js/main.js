@@ -1718,7 +1718,7 @@ async function enableCameraNow() {
   clearTimeout(slow);
   if (cam!==target) return;                           // the player left while the model was loading
   let err;
-  try { err = await target.startCamera(); } catch (e) { err = 'Could not start the camera (' + (e.message || e) + ').'; }
+  try { err = await target.startCamera({playback:false}); } catch (e) { err = 'Could not start the camera (' + (e.message || e) + ').'; }
   if(cam!==target){target.release?.();return;}
   if (err === 'cancelled') return;
   if (err) { status(err); failed(); return; }
