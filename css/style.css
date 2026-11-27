@@ -103,7 +103,7 @@ input:focus { outline: none; border-color: var(--cyan); }
 .volcano {top:26%;background:linear-gradient(145deg,#44221e 38%,#1c0f15 67%);clip-path:polygon(45% 0,55% 0,60% 17%,79% 48%,100% 100%,0 100%,21% 65%,36% 21%);}
 .volcanic-plume {position:absolute;bottom:73%;left:40%;width:20%;height:26%;transform-origin:50% 100%;background:radial-gradient(ellipse at 50% 100%,#fff59b 0 8%,#ff742e 20%,#a52c27 39%,#493039a8 60%,transparent 72%);filter:blur(4px);}
 .volcanic-flow {position:absolute;inset:26% 0 10%;transform-origin:50% 0;background:linear-gradient(95deg,#ea4521,#ffd967 48%,#b9361f 72%);clip-path:polygon(47% 0,53% 0,52% 14%,56% 24%,45% 43%,48% 58%,34% 72%,24% 100%,13% 100%,30% 68%,43% 54%,41% 43%,52% 24%,48% 14%);}
-.lava {top:78%;background:repeating-linear-gradient(112deg,#92271c 0 18px,#f34f21 28px,#ffd46b 33px,#f65a24 37px,#92271c 54px);background-size:216px 100%;box-shadow:0 -10px 30px #f9731677;clip-path:polygon(0 11%,25% 22%,51% 11%,72% 26%,100% 15%,100% 100%,0 100%);}
+.lava {top:78%;background:repeating-linear-gradient(90deg,#92271c 0 18px,#f34f21 28px,#ffd46b 33px,#f65a24 37px,#92271c 54px);background-size:216px 100%;box-shadow:0 -10px 30px #f9731677;clip-path:polygon(0 11%,25% 22%,51% 11%,72% 26%,100% 15%,100% 100%,0 100%);}
 @media (prefers-reduced-motion:no-preference) {
   .volcanic-plume {animation:erupt 9s ease-out infinite;}
   .volcanic-flow {animation:volcanic-runoff 9s ease-in-out infinite;}
@@ -1024,10 +1024,6 @@ body > #wearCard, body > #wearTop, body > #catColor, body > #wearListBox { displ
   .menu-fighter .arm-r,.menu-foe .arm-r {animation:menu-jab var(--round) linear infinite;}
   .menu-fighter .arm-l {animation:menu-guard var(--round) linear infinite;}
   .menu-fighter .leg-r {animation:menu-kick var(--round) linear infinite;}
-  .menu-duel.menu-flip {--finish-tilt:-360deg;}
-  .menu-duel.menu-uppercut {--finish-tilt:8deg;}
-  .menu-uppercut .menu-fighter .arm-r {animation-name:menu-rising-strike;}
-  .menu-uppercut .menu-fighter .leg-r {animation-name:menu-step;}
   .menu-duel canvas {animation:menu-hand-reveal var(--round) linear infinite;}
 }
 @keyframes menu-distant {to {background-position-x:var(--distance-end,-192px);}}
@@ -1037,13 +1033,15 @@ body > #wearCard, body > #wearTop, body > #catColor, body > #wearListBox { displ
 .menu-duel[data-arena="3"] {--travel-end:-150px;}
 .menu-duel[data-arena="4"] {--travel-end:-207px;}
 @keyframes menu-player-round {
-  0%,100% {transform:none;}
-  14% {transform:translate(12cqw,calc(-.5 * var(--jump))) rotate(var(--tilt));}
-  31%,41% {transform:translateX(18cqw);}
-  46% {transform:translateX(16cqw) rotate(-8deg);}
-  55% {transform:translate(var(--stride),calc(-1 * var(--jump))) rotate(var(--finish-tilt,-32deg));}
-  66%,75% {transform:translateX(32cqw);}
-  92% {transform:translateX(6cqw);}
+  0%,82%,100% {transform:none;}
+  14% {transform:translate(12cqw,calc(-.65 * var(--jump))) rotate(var(--tilt));}
+  24% {transform:translate(16cqw,calc(-1 * var(--lift-0,0px))) rotate(var(--lean-0,0deg));}
+  34% {transform:translateX(17cqw);}
+  42% {transform:translate(19cqw,calc(-1 * var(--lift-1,0px))) rotate(var(--lean-1,0deg));}
+  48% {transform:translateX(17cqw);}
+  59% {transform:translate(var(--stride),calc(-1 * var(--lift-2,0px))) rotate(var(--lean-2,0deg));}
+  64% {transform:translateX(19cqw);}
+  72% {transform:translate(10cqw,calc(-.8 * var(--jump))) rotate(16deg);}
 }
 @keyframes menu-enemy-round {
   0% {transform:translateX(49cqw);opacity:0;}
@@ -1051,17 +1049,15 @@ body > #wearCard, body > #wearTop, body > #catColor, body > #wearListBox { displ
   30%,42% {transform:translateX(2cqw);opacity:1;}
   45% {transform:translateX(-3cqw);opacity:1;}
   53% {filter:none;transform:translateX(2cqw);opacity:1;}
-  56% {filter:brightness(1.65) saturate(1.5);transform:translate(8cqw,-10px);opacity:1;}
+  59% {filter:brightness(1.65) saturate(1.5);transform:translate(8cqw,-10px);opacity:1;}
   72% {filter:none;transform:translate(29cqw,23px) rotate(80deg);opacity:0;}
   100% {transform:translateX(49cqw);opacity:0;}
 }
 @keyframes menu-jab {0%,30%,47%,100%{transform:none}39%,43%{transform:rotate(-78deg);}}
-@keyframes menu-rising-strike {0%,30%,48%,64%,100%{transform:none}40%,43%{transform:rotate(-62deg)}55%,58%{transform:rotate(-158deg)}}
-@keyframes menu-step {0%,27%,48%,100%{transform:none}37%{transform:rotate(17deg)}55%{transform:rotate(-18deg)}}
 @keyframes menu-guard {0%,32%,49%,100%{transform:none}40%,45%{transform:rotate(103deg);}}
 @keyframes menu-kick {0%,47%,66%,100%{transform:none}55%,58%{transform:rotate(-75deg);}}
 @keyframes menu-hand-reveal {0%,12%,67%,100%{opacity:0}22%,57%{opacity:1}}
-@keyframes menu-strike {0%,43%,49%,54%,61%,100%{opacity:0;scale:.4}46%,56%{opacity:1;scale:1}}
+@keyframes menu-strike {0%,39%,46%,55%,65%,100%{opacity:0;scale:.4}42%,59%{opacity:1;scale:1}}
 #lobby > .lobby-header {position:relative;display:block;}
 .lobby-header:has(#privateBox:not([hidden])) #leaveBtn {position:absolute;left:6px;top:6px;z-index:1;}
 .lobby-header #privateBox {width:100%;padding:9px 8px 7px;text-align:center;}
@@ -1079,3 +1075,61 @@ body > #wearCard, body > #wearTop, body > #catColor, body > #wearListBox { displ
 .lobby-editors > details[open],.lobby-editors > #fighterSlotLobby:has(> details[open]) {grid-column:1/-1;}
 #lobbyArena #bgPicker,#lobbyMusic #musicPicker {margin-top:5px;}
 #previewZone {scroll-margin-top:12px;}
+
+#menu > .menu-actions {display:grid;justify-items:center;gap:11px;margin-block:auto;}
+.menu-actions > .btn,#menu #joinBtn {font-size:17px;padding:9px 16px;min-width:0;}
+.menu-actions > .btn.big {font-size:22px;}
+#menu > .menu-duel {margin-top:0;container-type:size;}
+#puppetPackList {display:grid;gap:9px;margin-top:7px;}
+.pack-previews {display:flex;gap:7px;overflow-x:auto;margin:7px 0;}
+.pack-item {display:grid;justify-items:center;align-content:start;gap:4px;flex:0 0 62px;padding:3px;border:0;border-radius:6px;background:#0f192c;color:var(--ink);font:600 10px/1.2 system-ui;text-align:center;}
+button.pack-item {cursor:pointer;}
+.pack-item canvas,.pack-fighter {width:54px;height:54px;border-radius:4px;}
+.pack-fighter svg {width:100%;height:100%;}
+
+.menu-duel[data-arena="1"] {--distance-end:-420px,-420px,0px;}
+.menu-duel[data-arena="3"] .menu-ground {background:repeating-linear-gradient(90deg,#84211c 0 13px,#e44e17 19px,#ffb248 22px,#a4291c 25px);}
+.menu-duel[data-arena="4"] .menu-distance {background-repeat:repeat;}
+.menu-duel[data-arena="2"] .menu-ground {background:repeating-linear-gradient(90deg,#546378 0 2px,#39465a 2px 60px,#222f43 60px 62px,#354052 62px 132px,transparent 132px 164px);}
+.menu-duel[data-arena="2"] .menu-obstacles {top:65%;background:repeating-linear-gradient(90deg,transparent 0 37px,#516276 37px 39px,#39465a 39px 52px,transparent 52px 112px,#718098 112px 117px,#39465a 117px 130px,transparent 130px 164px);}
+.menu-duel[data-arena="3"] :is(.menu-fighter,.menu-foe)::after {
+  content:"";z-index:-1;position:absolute;left:9%;right:9%;bottom:1%;height:13%;
+  background:linear-gradient(#695056 18%,#32232d 36%,#1e1822 76%,#b63b27 95%);
+  clip-path:polygon(4% 44%,16% 14%,55% 0,87% 18%,100% 51%,85% 99%,26% 90%,0 72%);
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  .menu-duel:not([data-arena="4"]) .menu-fighter .arm-r {animation-name:title-right-arm;}
+  .menu-duel:not([data-arena="4"]) .menu-fighter .arm-l {animation-name:title-left-arm;}
+  .menu-duel:not([data-arena="4"]) .menu-fighter .leg-r {animation-name:title-right-leg;}
+  .menu-duel[data-arena="4"] :is(.menu-fighter,.menu-foe) {
+    animation:none;left:0;top:0;bottom:auto;height:72%;
+    transform:translate(calc(var(--space-x,23cqw) - 50%),calc(var(--space-y,55cqh) - 50%)) rotate(var(--space-tilt,0deg));
+    opacity:var(--space-opacity,1);
+  }
+  .menu-duel[data-arena="4"] .menu-foe {--space-x:78cqw;}
+  .menu-duel[data-arena="4"] :is(.menu-foe,.menu-fighter) :is(.arm-r,.arm-l,.leg-r),
+  .menu-duel[data-arena="4"] .menu-impact,.menu-duel[data-arena="4"] canvas {animation:none;}
+  .menu-duel.space-fight :is(.menu-foe,.menu-fighter) .arm-r {animation:space-strike .42s ease-in-out infinite alternate;}
+  .menu-duel.space-hit .menu-impact {left:var(--hit-x);top:var(--hit-y);bottom:auto;opacity:1;transform:translate(-50%,-50%);}
+}
+.menu-duel[data-arena="4"] :is(.menu-fighter,.menu-foe)::before {
+  content:"";position:absolute;top:19%;left:31%;right:31%;height:30%;pointer-events:none;
+  border:2px solid #c5effab0;border-radius:48%;background:linear-gradient(145deg,#dcf8ff33,transparent 53%,#60a5fa33);box-shadow:0 0 3px #bfdbfe;
+}
+@keyframes space-strike {to {transform:rotate(-122deg);}}
+@keyframes title-right-arm {0%,18%,30%,36%,48%,52%,68%,100%{transform:none}24%{transform:rotate(var(--arm-0))}42%{transform:rotate(var(--arm-1))}59%{transform:rotate(var(--arm-2))}}
+@keyframes title-left-arm {0%,18%,30%,36%,48%,52%,68%,100%{transform:none}24%{transform:rotate(var(--guard-0))}42%{transform:rotate(var(--guard-1))}59%{transform:rotate(var(--guard-2))}}
+@keyframes title-right-leg {0%,18%,30%,36%,48%,52%,68%,100%{transform:none}24%{transform:rotate(var(--leg-0))}42%{transform:rotate(var(--leg-1))}59%{transform:rotate(var(--leg-2))}}
+
+.menu-duel .menu-foe.ufo::after {
+  content:"";position:absolute;bottom:14%;left:5%;right:5%;height:25%;background:linear-gradient(#7dd3fc,#6675a5 52%,#28324f 57%,#d8f0ff 65%,#3e557d 72%);
+  border-radius:50%;box-shadow:0 5px 9px #4ade809e;
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  #menu > .menu-duel[data-arena="4"] {position:absolute;inset:0;width:100%;height:100%;z-index:0;}
+  #menu:has(.menu-duel[data-arena="4"]) > :is(.menu-logo,.who,.menu-actions,.menu-dock,.menu-invite) {position:relative;z-index:1;}
+  #menu:has(.menu-duel[data-arena="4"]) > .menu-dock {margin-top:auto;}
+  .menu-duel[data-arena="4"] :is(.menu-fighter,.menu-foe) {height:clamp(100px,17dvh,155px);}
+}

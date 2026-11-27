@@ -33,16 +33,18 @@
         </div>
       </section>
     </div>
-    <button id="createBtn" class="btn big">Create private match</button>
-    <div class="row">
-      <input id="codeInput" class="code-input" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Paste code">
-      <button id="joinBtn" class="btn">Join</button>
+    <div class="menu-actions">
+      <button id="createBtn" class="btn big">Create private match</button>
+      <div class="row">
+        <input id="codeInput" class="code-input" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Paste code">
+        <button id="joinBtn" class="btn">Join</button>
+      </div>
+      <button id="computerBtn" class="btn">Play against computer</button>
+      <button id="randomBtn" class="btn">Find a random opponent</button>
+      <button id="rejoinBtn" class="btn small ghost" hidden>Rejoin your last match</button>
+      <button id="cancelBtn" class="btn ghost" hidden>Cancel search</button>
+      <p id="menuMsg" class="msg" role="status"></p>
     </div>
-    <button id="computerBtn" class="btn">Play against computer</button>
-    <button id="randomBtn" class="btn">Find a random opponent</button>
-    <button id="rejoinBtn" class="btn small ghost" hidden>Rejoin your last match</button>
-    <button id="cancelBtn" class="btn ghost" hidden>Cancel search</button>
-    <p id="menuMsg" class="msg" role="status"></p>
     <div id="firstRun" class="modal-cover" hidden>
       <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="firstRunTitle">
         <h2 id="firstRunTitle">Make Finger Fight yours?</h2>
@@ -142,6 +144,7 @@
     <div id="storeLayers" class="chips hrow" aria-label="Item type"></div>
     </div>
     <details id="fighterOutfitStore" class="card" hidden><summary>Fighter outfit packs</summary><div id="fighterPackList"></div></details>
+    <details id="puppetPackStore" class="card" hidden><summary>Puppet packs</summary><div id="puppetPackList"></div></details>
     <div id="storeGrid" class="store-grid hrow items-row"></div>
     <div id="sWearList"></div>
     <p id="storeMsg" class="msg" role="status"></p>

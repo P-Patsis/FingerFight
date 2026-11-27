@@ -1815,7 +1815,9 @@ function drawCard(canvas, load) {
   }catch{ctx.setTransform?.(1,0,0,1,0,0);ctx.globalAlpha=1;drawSkeletonPicture(ctx,canvas.width,canvas.height,sampleLandmarks(),[],1,false);}
 }
 function redrawThumbnails(){
-  for(const id of ['profileGrid','storeGrid'])for(const card of $(id).children)for(const node of card.children||[]){const load=thumbnailLoads.get(node);if(load)drawCard(node,load);}
+  const cards=[...$('profileGrid').children,...$('storeGrid').children];
+  for(const row of $('puppetPackList').children)cards.push(...row.children[1].children);
+  for(const card of cards)for(const node of card.children){const load=thumbnailLoads.get(node);if(load)drawCard(node,load);}
 }
 
 function chip(box, value, label, current, onPick, rerender) {
@@ -1995,11 +1997,49 @@ function previewStoreItem(id){
   storeMsg('Previewing '+entryOf(id).name);refreshPreview();applyOverlay();
   for(const card of $('storeGrid').children)card.classList?.toggle('previewing',card.dataset.id===id);
 }
+function renderPuppetPacks(){
+  const list=$('puppetPackList');
+  list.replaceChildren();
+  const puppets=catalog().filter(item=>item.layer==='base'&&!item.free);
+  $('puppetPackStore').hidden=!puppets.length;
+  for(let start=0;start<puppets.length;start+=4){
+    const items=puppets.slice(start,start+4);
+    const pack={id:'puppet-pack-'+items[0].id,unlock:{method:'ad'}};
+    const inventory={
+      owns:()=>items.every(item=>inv.owns(item.id)),
+      grant:(_,source)=>items.every(item=>inv.grant(item.id,source)),
+    };
+    const row=el('div','fighter-pack');
+    const previews=el('div','pack-previews');
+    for(const item of items){
+      const preview=el('button','pack-item');
+      preview.type='button';preview.dataset.id=item.id;
+      const canvas=el('canvas');canvas.width=canvas.height=64;
+      drawCard(canvas,{base:item.id,stack:[]});
+      preview.append(canvas,el('span','',item.name));
+      preview.onclick=()=>previewStoreItem(item.id);
+      previews.append(preview);
+    }
+    const owned=inventory.owns();
+    const button=el('button','btn small',owned?'Unlocked':packsEnabled()?unlockLabel():'Unlock unavailable');
+    button.type='button';button.disabled=owned||!packsEnabled();
+    button.onclick=async()=>{
+      button.disabled=true;
+      const result=await unlockItem(inventory,pack);
+      storeMsg(result.granted?'Puppet pack unlocked. Find it in Customise.':result.error||'Could not unlock this pack.');
+      syncStyle();
+    };
+    row.append(el('b','','Puppet pack '+(start/4+1)),previews,button);
+    list.append(row);
+  }
+}
+
 function renderStoreGrid() {
-  const available = filterCatalog(catalog(), storeView).filter(e => !inv.owns(e.id));
+  renderPuppetPacks();
+  const available = filterCatalog(catalog(), storeView).filter(e => e.layer!=='base'&&!inv.owns(e.id));
   fillGrid($('storeGrid'), available);
   for(const card of $('storeGrid').children)card.classList?.toggle('previewing',card.dataset.id===storePreviewId);
-  if (!available.length) $('storeGrid').children[0].textContent = 'You own everything in this category. Find your items in Customise.';
+  if (!available.length) $('storeGrid').children[0].textContent = storeView.layer==='base'?'Find locked puppets in Puppet packs.':'You own everything in this category. Find your items in Customise.';
 }
 
 function renderStore() {
@@ -2165,8 +2205,86 @@ function paintFighterMini(){
 }
 const arenaFoes=[
   ['white-gi','frog','box','dojo-blue'],['digital','mech','racer','skater'],['ranger','bone','superhero','skater'],
-  ['spartan','dragon','elemental','rome'],['space','alien','mech','captain'],
+  ['spartan','dragon','elemental','rome'],['space','alien','mech','captain','monster','santa','octopus','ufo'],
 ];
+const menuMoves=[
+  // Name, right arm, left arm, right leg, lift, lean.
+  ['jab',-72,18,0,0,-5],['cross',-112,-24,0,0,11],['hook',-143,35,0,0,-17],
+  ['uppercut',-170,12,0,10,-9],['body punch',-52,22,-12,-4,16],
+  ['front kick',-18,28,-73,7,-14],['side kick',-36,14,-104,12,-23],
+  ['roundhouse',46,-42,-127,17,-42],['low sweep',33,26,-58,-8,28],
+  ['high kick',-33,18,-151,22,-28],['jump',-24,31,-29,33,-12],
+  ['guard',-64,105,0,0,-8],['flip kick',30,-30,-110,40,-360],
+];
+let menuSequence=[];
+let menuSequenceRounds=0;
+function setMenuMoves(scene){
+  if(menuSequenceRounds===0){
+    const moves=menuMoves.slice();
+    menuSequence=Array.from({length:2},()=>moves.splice(Math.floor(Math.random()*moves.length),1)[0]);
+    const finishers=moves.filter(([name])=>name!=='jump'&&name!=='guard');
+    menuSequence.push(finishers[Math.floor(Math.random()*finishers.length)]);
+    menuSequenceRounds=2+Math.floor(Math.random()*2);
+  }
+  menuSequenceRounds--;
+  menuSequence.forEach(([,right,left,leg,lift,lean],i)=>{
+    for(const [key,value,unit] of [['arm',right,'deg'],['guard',left,'deg'],['leg',leg,'deg'],['lift',lift,'px'],['lean',lean,'deg']]){
+      scene.style.setProperty?.('--'+key+'-'+i,value+unit);
+    }
+  });
+}
+
+let spaceFrame=0;
+let spaceTime=0;
+let spaceContact=0;
+const drifters=[{x:.16,y:.58,vx:.17,vy:-.10},{x:.87,y:.38,vx:-.19,vy:.08}];
+function driftInSpace(now){
+  spaceFrame=0;
+  if(currentScreen!=='menu'||fav.bg!==4||!matchMedia('(prefers-reduced-motion:no-preference)').matches){
+    spaceTime=0;
+    return;
+  }
+  const dt=spaceTime?Math.min(.05,(now-spaceTime)/1000):0;
+  spaceTime=now;
+  const [player,foe]=drifters;
+  const dx=foe.x-player.x,dy=foe.y-player.y;
+  const distance=Math.hypot(dx,dy*1.45);
+  if(spaceContact){
+    const elapsed=now-spaceContact;
+    if(elapsed>1550){
+      spaceContact=0;
+      Object.assign(foe,{x:.87,y:.22+Math.random()*.56,vx:-.21,vy:Math.random()<.5?.10:-.10});
+      nextMenuOpponent();
+    }
+  }else if(distance<.18){
+    spaceContact=now;
+  }
+  const fight=spaceContact?now-spaceContact:0;
+  for(const [i,fighter] of drifters.entries()){
+    if(!fight){
+      const direction=i?-1:1;
+      fighter.vx=Math.max(-.32,Math.min(.32,fighter.vx+direction*dx*dt*.18));
+      fighter.vy=Math.max(-.19,Math.min(.19,fighter.vy+direction*dy*dt*.20));
+      fighter.x+=fighter.vx*dt;fighter.y+=fighter.vy*dt;
+      if(fighter.x<.14||fighter.x>.87){fighter.x=Math.max(.14,Math.min(.87,fighter.x));fighter.vx*=-1;}
+      if(fighter.y<.15||fighter.y>.85){fighter.y=Math.max(.15,Math.min(.85,fighter.y));fighter.vy*=-1;}
+    }
+    const node=$(i?'menuFoe':'menuFighter');
+    const knock=i?Math.max(0,(fight-870)/680):0;
+    const strike=fight&&fight<900?Math.sin(fight*.018)*7:0;
+    node.style.setProperty('--space-x',(fighter.x*100+knock*48)+'cqw');
+    node.style.setProperty('--space-y',(fighter.y*100+knock*20)+'cqh');
+    node.style.setProperty('--space-tilt',(strike+knock*155+(fighter.vy*44))+'deg');
+    node.style.setProperty('--space-opacity',1-knock);
+  }
+  const scene=$('menuDuel');
+  scene.classList.toggle('space-fight',fight>0&&fight<880);
+  scene.classList.toggle('space-hit',fight>880&&fight<1130);
+  scene.style.setProperty('--hit-x',((player.x+foe.x)*50)+'%');
+  scene.style.setProperty('--hit-y',((player.y+foe.y)*50)+'%');
+  spaceFrame=requestAnimationFrame(driftInSpace);
+}
+
 let menuFoePreset;
 let menuFoeFingers;
 function paintMenuHand(id,skin,count){
@@ -2178,13 +2296,13 @@ function paintMenuHand(id,skin,count){
 }
 function nextMenuOpponent(){
   if(currentScreen!=='menu')return;
-  const roster=arenaFoes[fav.bg].filter(id=>id!==menuFoePreset&&FIGHTER_PRESETS[id]);
+  const roster=arenaFoes[fav.bg].filter(id=>id!==menuFoePreset);
   menuFoePreset=roster.length?roster[Math.floor(Math.random()*roster.length)]:arenaFoes[fav.bg][0];
-  $('menuFoeArt').innerHTML=fighterSVG('guest',FIGHTER_PRESETS[menuFoePreset],{effects:false});
+  const foe=$('menuFoe');
+  foe.classList.toggle('ufo',menuFoePreset==='ufo');
+  $('menuFoeArt').innerHTML=fighterSVG('guest',FIGHTER_PRESETS[menuFoePreset==='ufo'?'alien':menuFoePreset],{effects:false});
   const scene=$('menuDuel');
-  const finish=Math.floor(Math.random()*3);
-  scene.classList.toggle('menu-flip',finish===1);
-  scene.classList.toggle('menu-uppercut',finish===2);
+  setMenuMoves(scene);
   menuFoeFingers=pickDifferent([1,2,3,4,5],menuFoeFingers);
   const skins=['robot','neon','paw','gauntlet','cartoon'];
   paintMenuHand('menuFoeHand',getSkin(skins[Math.floor(Math.random()*skins.length)]),menuFoeFingers);
@@ -2195,6 +2313,10 @@ $('menuFoe').onanimationiteration=event=>{
 };
 function paintMenuFighters(){
   const scene=$('menuDuel');
+  if(currentScreen==='menu'&&fav.bg===4&&!spaceFrame&&globalThis.requestAnimationFrame&&globalThis.matchMedia?.('(prefers-reduced-motion:no-preference)').matches){
+    spaceContact=0;
+    spaceFrame=requestAnimationFrame(driftInSpace);
+  }
   const player=$('menuFighterArt');
   const art=fighterSVG('host',fighterLook,{effects:false});
   if(player.innerHTML!==art)player.innerHTML=art;
@@ -2263,8 +2385,14 @@ function renderFighterPacks(){
   list.replaceChildren();
   for(const [index,pack] of fighterPacks.entries()){
     const row=el('div','fighter-pack');
-    row.append(el('b','','Outfit pack '+(index+1)),
-      el('p','hint',pack.presets.map(id=>FIGHTER_PRESETS[id].label).join(' · ')));
+    const previews=el('div','pack-previews');
+    for(const id of pack.presets){
+      const item=el('div','pack-item'),art=el('span','pack-fighter');
+      art.innerHTML=fighterSVG('host',FIGHTER_PRESETS[id],{effects:false});
+      item.append(art,el('span','',FIGHTER_PRESETS[id].label));
+      previews.append(item);
+    }
+    row.append(el('b','','Outfit pack '+(index+1)),previews);
     const owned=packInventory.owns(pack.id);
     const button=el('button','btn small',owned?'Unlocked':unlockLabel());
     button.type='button';button.disabled=owned;
