@@ -2379,8 +2379,8 @@ const packsEnabled=()=>unlockProviderName()!=='unavailable';
 const fighterPresetAvailable=id=>!packsEnabled()||freeFighterPresets.has(id)||
   fighterPacks.some(pack=>pack.presets.includes(id)&&packInventory.owns(pack.id));
 function renderFighterPacks(){
-  $('fighterOutfitStore').hidden=!packsEnabled();
-  if(!packsEnabled())return;
+  $('fighterOutfitStore').hidden=!fighterPacks.length;
+  const canUnlock=packsEnabled();
   const list=$('fighterPackList');
   list.replaceChildren();
   for(const [index,pack] of fighterPacks.entries()){
@@ -2394,8 +2394,8 @@ function renderFighterPacks(){
     }
     row.append(el('b','','Outfit pack '+(index+1)),previews);
     const owned=packInventory.owns(pack.id);
-    const button=el('button','btn small',owned?'Unlocked':unlockLabel());
-    button.type='button';button.disabled=owned;
+    const button=el('button','btn small',owned?'Unlocked':canUnlock?unlockLabel():'Available in Customise');
+    button.type='button';button.disabled=owned||!canUnlock;
     button.onclick=async()=>{
       button.disabled=true;
       const result=await unlockItem(packInventory,pack);
