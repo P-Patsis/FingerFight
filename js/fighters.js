@@ -643,7 +643,7 @@ export function backgroundHTML(index) {
     case 1: return `<div class="bg-layer city-far"></div><div class="bg-layer city-near"></div>
       <div class="neon n1">FIGHT</div><div class="neon n2">拳</div><div class="bg-layer street"></div>`;
     case 2: return `<div class="bg-layer sun"></div><div class="bg-layer skyline"></div><div class="bg-layer tower"></div><div class="bg-layer roof"></div>`;
-    case 3: return `<div class="bg-layer volcano"></div><div class="bg-layer lava"></div>
+    case 3: return `<div class="volcanic-plume"></div><div class="bg-layer volcano"></div><div class="volcanic-flow"></div><div class="bg-layer lava"></div>
       ${Array.from({ length: 12 }, (_, i) => `<i class="ember" style="--i:${i}"></i>`).join('')}`;
     default: return `<div class="bg-layer stars"></div><div class="bg-layer planet"></div><div class="bg-layer grid-floor"></div>
       <div class="bg-layer window-frame"></div>`;

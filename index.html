@@ -20,7 +20,6 @@
   <!-- ===== Menu ===== -->
   <section id="menu" class="screen">
     <h1 class="menu-logo"><img src="assets/title.svg" alt="Finger Fight" width="276" height="129"></h1>
-    <p class="tag">Guess how many fingers. Land the hit.</p>
     <p class="who">Playing as <b id="whoAmI">Fighter</b></p>
     <div id="menuInvite" class="card menu-invite" hidden><span id="menuInviteText" role="status"></span><button id="menuInviteReview" class="btn small">Review invitations</button></div>
     <div id="joinOverlay" hidden>
@@ -52,14 +51,18 @@
       </section>
     </div>
     <div id="menuDuel" class="menu-duel" data-arena="0">
-      <div class="menu-foe" id="menuFoe" aria-hidden="true"></div>
-      <button id="menuFighter" class="menu-fighter" type="button" aria-label="Customise fighter"></button>
+      <div class="menu-distance" aria-hidden="true"></div>
+      <div class="menu-ground" aria-hidden="true"></div>
+      <div class="menu-foe" id="menuFoe" aria-hidden="true"><div id="menuFoeArt"></div><canvas id="menuFoeHand" width="64" height="64"></canvas></div>
+      <button id="menuFighter" class="menu-fighter" type="button" aria-label="Customise fighter"><span id="menuFighterArt"></span><canvas id="menuPlayerHand" width="64" height="64" aria-hidden="true"></canvas></button>
+      <span class="menu-impact" aria-hidden="true"></span>
+      <div class="menu-obstacles" aria-hidden="true"></div>
     </div>
     <nav class="menu-dock" aria-label="Game menu">
-      <button id="profileBtn" type="button" aria-label="Profile and settings"><span aria-hidden="true">♟</span><small>Profile</small></button>
-      <div id="menuSocial" hidden><button id="friendsBtn" type="button"><span aria-hidden="true">♟♟</span><small>Friends</small><span id="friendsBadge" class="invite-badge" hidden></span></button></div>
-      <button id="storeBtn" type="button"><span aria-hidden="true">◆</span><small>Store</small></button>
-      <button id="statsBtn" type="button"><span aria-hidden="true">▥</span><small>Stats</small></button>
+      <button id="profileBtn" type="button" aria-label="Profile and settings"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-14a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg></span><small>Profile</small></button>
+      <div id="menuSocial" hidden><button id="friendsBtn" type="button"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4m-2-12a4 4 0 0 1 0 8m-4-4a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg></span><small>Friends</small><span id="friendsBadge" class="invite-badge" hidden></span></button></div>
+      <button id="storeBtn" type="button"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16l1 13H3L4 8Zm4 2V7a4 4 0 0 1 8 0v3"/></svg></span><small>Store</small></button>
+      <button id="statsBtn" type="button"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M8 16v-4m5 4V7m5 9V4"/></svg></span><small>Stats</small></button>
     </nav>
   </section>
 

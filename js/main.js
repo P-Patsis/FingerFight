@@ -169,6 +169,7 @@ function show(id) {
     for(const panel of $(currentScreen).querySelectorAll('details'))panel.open=false;
     for(const key of ['settingsCard','fighterOptions','lobbyArena','lobbyMusic','profileAppSettings'])$(key).open=false;
   }
+  if(id!==currentScreen)$(id).scrollTop=0;
   currentScreen = id;
   if(id!=='menu'){if(joinPromptState)closeJoinPanel();menuMsg('');}
   if (['profile','store','lobby','over'].includes(id)) previewMotion.reset();
@@ -2162,15 +2163,44 @@ function saveFighterLook(look){
 function paintFighterMini(){
   $('fighterMini').innerHTML=fighterSVG('host',fighterLook,{effects:false});
 }
-const arenaFoes=['white-gi','digital','ranger','spartan','space'];
+const arenaFoes=[
+  ['white-gi','frog','box','dojo-blue'],['digital','mech','racer','skater'],['ranger','bone','superhero','skater'],
+  ['spartan','dragon','elemental','rome'],['space','alien','mech','captain'],
+];
+let menuFoePreset;
+let menuFoeFingers;
+function paintMenuHand(id,skin,count){
+  const canvas=$(id);
+  const ctx=canvas.getContext?.('2d');
+  if(!ctx)return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawPuppetPicture(ctx,canvas.width,canvas.height,[statesToLandmarks(statesFromCount(count)[0])],[],1,skin,false,{noBg:true});
+}
+function nextMenuOpponent(){
+  if(currentScreen!=='menu')return;
+  const roster=arenaFoes[fav.bg].filter(id=>id!==menuFoePreset&&FIGHTER_PRESETS[id]);
+  menuFoePreset=roster.length?roster[Math.floor(Math.random()*roster.length)]:arenaFoes[fav.bg][0];
+  $('menuFoeArt').innerHTML=fighterSVG('guest',FIGHTER_PRESETS[menuFoePreset],{effects:false});
+  const scene=$('menuDuel');
+  const finish=Math.floor(Math.random()*3);
+  scene.classList.toggle('menu-flip',finish===1);
+  scene.classList.toggle('menu-uppercut',finish===2);
+  menuFoeFingers=pickDifferent([1,2,3,4,5],menuFoeFingers);
+  const skins=['robot','neon','paw','gauntlet','cartoon'];
+  paintMenuHand('menuFoeHand',getSkin(skins[Math.floor(Math.random()*skins.length)]),menuFoeFingers);
+  paintMenuHand('menuPlayerHand',getSkin(store_get('ff-puppet')||'cartoon'),1+Math.floor(Math.random()*5));
+}
+$('menuFoe').onanimationiteration=event=>{
+  if(event.target===$('menuFoe')&&event.animationName==='menu-enemy-round')nextMenuOpponent();
+};
 function paintMenuFighters(){
   const scene=$('menuDuel');
-  const player=$('menuFighter');
+  const player=$('menuFighterArt');
   const art=fighterSVG('host',fighterLook,{effects:false});
   if(player.innerHTML!==art)player.innerHTML=art;
-  if(scene.dataset.arena!==String(fav.bg)||!$('menuFoe').innerHTML){
+  if(currentScreen==='menu'&&(scene.dataset.arena!==String(fav.bg)||!$('menuFoeArt').innerHTML)){
     scene.dataset.arena=fav.bg;
-    $('menuFoe').innerHTML=fighterSVG('guest',FIGHTER_PRESETS[arenaFoes[fav.bg]],{effects:false});
+    nextMenuOpponent();
   }
 }
 $('menuFighter').onclick=()=>{
