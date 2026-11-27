@@ -183,8 +183,9 @@
     <div class="players">
       <div id="hostPlayerRow" class="pl"><span class="dot" id="dotHost"></span><span id="nameHost">-</span><em id="stHost"></em></div>
       <div id="guestPlayerRow" class="pl"><span class="dot" id="dotGuest"></span><span id="nameGuest">Waiting…</span><em id="stGuest"></em></div>
-      <div id="playerActions" class="row wrap"><button id="camBtn" class="btn small">Enable camera</button><button id="startBtn" class="btn small" disabled>Ready</button></div>
+      <div id="playerActions" class="row wrap"><button id="startBtn" class="btn small" disabled>Ready</button></div>
     </div>
+    <p id="camStatus" class="msg" role="status"></p>
     <details class="card match-settings" id="settingsCard"><summary>Match settings</summary>
       <div id="turnDurationRow" class="set"><span id="turnDurationLabel">Turn duration</span><button id="turnDuration" class="toggle" type="button" aria-label="Turn-based play" aria-pressed="false"><span>Live</span><span>Turn-based</span></button></div>
       <div id="secondsToGuess" class="set"><span>Seconds to guess</span>
@@ -239,7 +240,6 @@
       <div class="set"><span>Hide rude gestures</span><button id="rudeBtn" class="toggle on">On</button></div>
       <div class="set" id="photoRow"><span>Show my opponent's photos</span><button id="photoBtn" class="toggle on">On</button></div>
     </div></div>
-    <p id="camStatus" class="msg" role="status"></p>
     <p id="lobbyMsg" class="msg" role="status"></p>
   </section>
 

@@ -101,7 +101,7 @@ export class HandCam {
         video: { ...this.#videoConstraint(), width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30 } }, audio: false });   // the model looks at a 256 px picture anyway: a smaller frame is cheaper to copy and draw
     } catch (e) {
       return e.name === 'NotAllowedError' || e.name === 'SecurityError'
-        ? 'Camera permission denied. Allow the camera in the browser site settings, then reload.'
+        ? 'Camera permission denied. Allow camera access for Finger Fight in your settings, then try again.'
         : 'Could not open the camera (' + e.name + (e.message ? ': ' + e.message : '') + ').';
     }
     if (gen !== this.gen) {                    // released (or restarted) while the permission prompt / camera start was pending

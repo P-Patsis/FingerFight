@@ -76,7 +76,7 @@ let profile = null;                     // set below: name lives in the input, t
 let settings = { ...DEFAULTS };                   // replaced by freshSettings() once the profile is read
 let ready = { host: false, guest: false };   // camera + hand model ready on that phone
 let cam = null, camReady = false;
-let camBusy = false, camAutoFailed = false;   // auto-start: one attempt per room; a failure leaves the Enable camera button with the reason
+let camBusy = false, camAutoFailed = false, readyRequest = null;
 let game = null;                        // see logic.js newGame()
 let round = null;                       // the round in progress
 let streak = { side: null, n: 0 };      // consecutive landed hits by one side (combo pulse)
@@ -791,7 +791,7 @@ $('turnDuration').onclick=()=>{
     roomCodeRaw='';
     clearSession();
     releaseCamera();
-    cam=null;camPreparation=null;camBusy=false;camAutoFailed=false;camReady=false;
+    cam=null;camPreparation=null;camBusy=false;camAutoFailed=false;camReady=false;readyRequest=null;
     ready={host:false,guest:false};
   }else roomCodeRaw='';
   renderStyle();
@@ -1607,14 +1607,14 @@ function renderLobby() {
   $('randomArena').disabled=me!=='host';
   $('joinPrompt').hidden = !pendingGuest;
   if (pendingGuest) $('joinText').textContent = pendingGuest + ' wants to join your match.';
-  $('camBtn').hidden = camReady || camBusy;
   const previewing=editingMatch||cust.on||tryOn.on||tryOn.busy;
   const canStart=!previewing&&me==='host'&&link?.open&&!!names.guest&&ready.host&&ready.guest;
   $('startBtn').hidden=previewing;
-  $('startBtn').textContent=matchKind==='computer'?'Start fight':ready[me]?'Cancel ready':'Ready';
-  $('startBtn').disabled=previewing?false:!me||!camReady||camBusy||!link?.open||!names[other(me)];
+  $('startBtn').textContent=readyRequest?'Setting up…':camAutoFailed?'Retry camera':
+    matchKind==='computer'?'Start fight':ready[me]?'Cancel ready':'Ready';
+  $('startBtn').disabled=previewing||!me||!link||week||!!readyRequest;
   if(!$('over').hidden)$('againBtn').disabled=matchKind==='computer'?!canStart:me!=='host'||!link?.open||editingMatch;
-  $('lobbyMsg').textContent=week?'':pendingGuest?'Accept or decline the player above.':!names[other(me)]?(me==='guest'&&matchKind==='private'?'Waiting for the host to accept you…':''):!camReady?'Enable your camera to prepare your hand.':editingMatch?'Choose your puppet, then tap Done.':'';
+  $('lobbyMsg').textContent=week?'':pendingGuest?'Accept or decline the player above.':!names[other(me)]?(me==='guest'&&matchKind==='private'?'Waiting for the host to accept you…':''):editingMatch?'Choose your puppet, then tap Done.':'';
   if(!canStart)autoStarted=false;
   if(matchKind!=='computer'&&canStart&&!autoStarted&&!inGame&&currentScreen==='lobby'){autoStarted=true;launchMatch();}
 
@@ -1682,7 +1682,6 @@ $('gameMenuBtn').onclick=()=>{$('gameMenu').hidden=!$('gameMenu').hidden;};
 $('gameResume').onclick=()=>{$('gameMenu').hidden=true;};
 $('gameForfeit').onclick=()=>{if(!askLeave('game'))return;send({t:'forfeit',n:round?.n||0});if(serverMatchId&&service.enabled)void service.request('/matches/'+serverMatchId+'/concede','POST',{}).catch(()=>{});if(inGame&&game&&!game.over)endOfMatch(false);clearSession();resetAll();show('menu');menuMsg('Match forfeited.');};
 $('overLeave').onclick = () => { if (askLeave(currentScreen)) leave(); };
-$('camBtn').onclick = enableCamera;
 
 function leave() {
   send({ t: 'bye' });
@@ -1700,8 +1699,7 @@ function enableCamera() {
 }
 
 async function enableCameraNow() {
-  const failed = () => { camAutoFailed = true; $('camBtn').disabled = false; $('camBtn').textContent = 'Try the camera again'; };
-  $('camBtn').disabled = true;
+  const failed = () => { camAutoFailed = true; };
   const status = t => { $('camStatus').textContent = t; };
   status(SIM ? 'Simulator: no camera needed.' : 'Loading the hand model (about 17 MB, once)…');
   cam = cam || (SIM ? new SimCam() : new HandCam($('video'), $('overlayCanvas')));
@@ -1712,6 +1710,7 @@ async function enableCameraNow() {
     await target.load();
   } catch (e) {
     clearTimeout(slow);
+    if(cam!==target)return;
     status('Could not load the hand model (' + (e.message || e) + '). Check your internet connection (or a VPN / ad-blocker blocking cdn.jsdelivr.net or storage.googleapis.com).');
     failed();
     return;
@@ -1721,10 +1720,10 @@ async function enableCameraNow() {
   let err;
   try { err = await target.startCamera(); } catch (e) { err = 'Could not start the camera (' + (e.message || e) + ').'; }
   if(cam!==target){target.release?.();return;}
-  if (err === 'cancelled') { $('camBtn').disabled = false; return; }
+  if (err === 'cancelled') return;
   if (err) { status(err); failed(); return; }
   cam.stopCamera();                              // permission and model are checked; the camera stays OFF until a guess window opens
-  camReady = true;
+  camReady = true;camAutoFailed=false;
   ready[me] = matchKind==='computer'&&!editingMatch;
   status('');
   send({ t: 'ready', ready: ready[me] });
@@ -1742,12 +1741,25 @@ async function launchMatch(){
   }
   stopTryOn();send({t:'start',settings,...(serverMatchId?{matchId:serverMatchId}:{})});startGame();
 }
-$('startBtn').onclick=()=>{
-  if(editingMatch||cust.on||tryOn.on||tryOn.busy){$('custDone').onclick();renderLobby();return;}
-  if(!me||!camReady||camBusy||tryOn.busy||editingMatch||cust.on||!link?.open||!names[other(me)])return;
-  stopTryOn();
+$('startBtn').onclick=async()=>{
+  if(!me||!link||readyRequest||turnBasedDraft||editingMatch||cust.on||tryOn.on||tryOn.busy)return;
+  if(!camReady){
+    const request={room:link,side:me};
+    readyRequest=request;
+    renderLobby();
+    try{await enableCamera();}
+    finally{
+      if(readyRequest===request){
+        readyRequest=null;
+        if(currentScreen==='lobby')renderLobby();
+      }
+    }
+    if(!camReady||link!==request.room||me!==request.side||currentScreen!=='lobby'||editingMatch||cust.on||tryOn.on||tryOn.busy)return;
+  }
   if(matchKind==='computer'){ready.host=true;launchMatch();return;}
-  ready[me]=!ready[me];send({t:'ready',ready:ready[me]});renderLobby();
+  ready[me]=!ready[me];
+  if(names[other(me)])send({t:'ready',ready:ready[me]});
+  renderLobby();
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -3114,7 +3126,7 @@ function resetAll() {
   ready = { host: false, guest: false };
   settings = freshSettings();
   if (cam && !SIM) { try { cam.stream?.getTracks().forEach(t => t.stop()); } catch { /* ignore */ } }
-  cam = null;camPreparation=null; camReady = false; camBusy = false; camAutoFailed = false;
+  cam = null;camPreparation=null; camReady = false; camBusy = false; camAutoFailed = false;readyRequest=null;
   computer?.clear();computer=null;editingMatch=false;customiseReturn='menu';
   $('overStyleSlot').hidden=true;
   privateDraft=false;turnBasedDraft=false;createModeRequest++;
@@ -3125,7 +3137,6 @@ function resetAll() {
   guestToken = null; opponentGone = false; netBadge(''); camIndicator(false);
   matchWaiter = null; hostWaiter = null;
   if (searching) { searchId++; setSearching(false); }
-  $('camBtn').disabled = false; $('camBtn').textContent = 'Enable camera';
   $('camStatus').textContent = '';
   $('banner').replaceChildren();
   setBackground(fav.bg);

@@ -919,3 +919,5 @@ body > #wearCard, body > #wearTop, body > #catColor, body > #wearListBox { displ
 #playerActions {margin-left:auto;justify-content:flex-end;flex-wrap:nowrap;}
 #playerActions .btn {white-space:nowrap;padding:6px 8px;}
 .pl > span[id^="name"] {min-width:0;overflow-wrap:anywhere;}
+
+#camStatus:empty {display:none;}
