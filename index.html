@@ -192,7 +192,6 @@
       <div id="turnDurationRow" class="set"><span id="turnDurationLabel">Turn duration</span><button id="turnDuration" class="toggle" type="button" aria-label="Turn-based play" aria-pressed="false"><span>Live</span><span>Turn-based</span></button></div>
       <div id="secondsToGuess" class="set"><span>Seconds to guess</span>
         <div class="stepper"><button data-step="seconds:-1" class="step">−</button><b id="valSeconds">5</b><button data-step="seconds:1" class="step">+</button></div></div>
-      <div id="privateStart" class="set col" hidden><p id="createPrivateStatus" class="msg" role="status"></p></div>
       <div class="set"><span>Hits to win</span>
         <div class="stepper"><button data-step="hits:-1" class="step">−</button><b id="valHits">2</b><button data-step="hits:1" class="step">+</button></div></div>
       <div class="set"><span>Max fingers</span>
@@ -200,6 +199,7 @@
       <div class="set"><span>Fewer fingers as the match goes on</span><button id="shrinkBtn" class="toggle on">On</button></div>
       <div class="set" id="continueTurnRow" hidden><span>Continue by turns if disconnected</span><button id="continueTurnToggle" class="toggle">Off</button></div>
     </div></details>
+    <div id="privateStart" class="set col" hidden><p id="createPrivateStatus" class="msg" role="status"></p></div>
     <div class="lobby-editors">
       <div id="fighterSlotLobby"></div>
       <details id="lobbyArena" class="card"><summary><span id="arenaMini" class="arena-preview" aria-hidden="true"></span><span>Arena</span></summary>
