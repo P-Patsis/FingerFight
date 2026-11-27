@@ -35,12 +35,10 @@
       </section>
     </div>
     <button id="createBtn" class="btn big">Create private match</button>
-    <div class="or">got a friend's code?</div>
     <div class="row">
       <input id="codeInput" class="code-input" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Paste code">
       <button id="joinBtn" class="btn">Join</button>
     </div>
-    <div class="or">or</div>
     <button id="computerBtn" class="btn">Play against computer</button>
     <button id="randomBtn" class="btn">Find a random opponent</button>
     <button id="rejoinBtn" class="btn small ghost" hidden>Rejoin your last match</button>
@@ -53,14 +51,16 @@
         <div class="row wrap"><button id="firstProfile" class="btn">Set up</button><button id="firstDismiss" class="btn ghost">Later</button></div>
       </section>
     </div>
-    <button id="profileBtn" class="btn ghost">Profile &amp; Settings</button>
-    <div id="menuSocial" class="row center" hidden>
-      <button id="friendsBtn" class="btn ghost">Friends <span id="friendsBadge" class="invite-badge" hidden></span></button>
+    <div id="menuDuel" class="menu-duel" data-arena="0">
+      <div class="menu-foe" id="menuFoe" aria-hidden="true"></div>
+      <button id="menuFighter" class="menu-fighter" type="button" aria-label="Customise fighter"></button>
     </div>
-    <div class="row center">
-      <button id="storeBtn" class="btn ghost">Store</button>
-      <button id="statsBtn" class="btn ghost">Stats</button>
-    </div>
+    <nav class="menu-dock" aria-label="Game menu">
+      <button id="profileBtn" type="button" aria-label="Profile and settings"><span aria-hidden="true">♟</span><small>Profile</small></button>
+      <div id="menuSocial" hidden><button id="friendsBtn" type="button"><span aria-hidden="true">♟♟</span><small>Friends</small><span id="friendsBadge" class="invite-badge" hidden></span></button></div>
+      <button id="storeBtn" type="button"><span aria-hidden="true">◆</span><small>Store</small></button>
+      <button id="statsBtn" type="button"><span aria-hidden="true">▥</span><small>Stats</small></button>
+    </nav>
   </section>
 
   <!-- ===== Profile & settings ===== -->
@@ -164,7 +164,7 @@
 
   <!-- ===== Lobby ===== -->
   <section id="lobby" class="screen" hidden>
-    <header class="lobby-header"><button id="leaveBtn" class="btn small danger">← Leave room</button>
+    <header class="lobby-header"><button id="leaveBtn" class="btn small ghost">← Back</button>
     <div class="lobby-top" id="privateBox">
       <div class="room-label">MATCH CODE</div>
       <div class="code-row">
@@ -195,14 +195,19 @@
       <div id="privateStart" class="set col" hidden><p id="createPrivateStatus" class="msg" role="status"></p></div>
       <div class="set"><span>Hits to win</span>
         <div class="stepper"><button data-step="hits:-1" class="step">−</button><b id="valHits">2</b><button data-step="hits:1" class="step">+</button></div></div>
-      <div class="set"><span>Max fingers <em class="fine-inline">(5 = one hand)</em></span>
+      <div class="set"><span>Max fingers</span>
         <div class="stepper"><button data-step="maxFingers:-1" class="step">−</button><b id="valMax">5</b><button data-step="maxFingers:1" class="step">+</button></div></div>
       <div class="set"><span>Fewer fingers as the match goes on</span><button id="shrinkBtn" class="toggle on">On</button></div>
       <div class="set" id="continueTurnRow" hidden><span>Continue by turns if disconnected</span><button id="continueTurnToggle" class="toggle">Off</button></div>
-      <div class="set col"><div class="set"><span>Arena</span><button id="randomArena" class="btn small ghost arena-dice" type="button" aria-label="Randomise arena" title="Randomise arena">⚄</button></div><div id="bgPicker" class="bg-picker hrow"></div></div>
-      <div class="set col"><span>Music</span><div id="musicPicker" class="chips hrow"></div></div>
     </div></details>
-    <div id="fighterSlotLobby"></div>
+    <div class="lobby-editors">
+      <div id="fighterSlotLobby"></div>
+      <details id="lobbyArena" class="card"><summary><span id="arenaMini" class="arena-preview" aria-hidden="true"></span><span>Arena</span></summary>
+        <button id="randomArena" class="btn small ghost arena-dice" type="button" aria-label="Randomise arena" title="Randomise arena">⚄</button>
+        <div id="bgPicker" class="bg-picker hrow"></div>
+      </details>
+      <details id="lobbyMusic" class="card"><summary><span aria-hidden="true">♫</span><span>Music</span></summary><div id="musicPicker" class="chips hrow"></div></details>
+    </div>
     <div id="styleSlot"><div class="card" id="styleCard">
       <h3 class="card-h">How my opponent sees my hand</h3>
       <div id="modePicker" class="mode-picker"></div>

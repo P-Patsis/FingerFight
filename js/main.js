@@ -165,6 +165,10 @@ function show(id) {
   if (cust.on && id !== currentScreen) {leaveCust();editingMatch=false;}           // and the Profile's customise mode ends with the Profile
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
   if(currentScreen==='store'&&id!=='store'){storePreviewId=null;storePreviewColor=null;}
+  if(id==='menu'&&currentScreen!=='menu'){
+    for(const panel of $(currentScreen).querySelectorAll('details'))panel.open=false;
+    for(const key of ['settingsCard','fighterOptions','lobbyArena','lobbyMusic','profileAppSettings'])$(key).open=false;
+  }
   currentScreen = id;
   if(id!=='menu'){if(joinPromptState)closeJoinPanel();menuMsg('');}
   if (['profile','store','lobby','over'].includes(id)) previewMotion.reset();
@@ -175,7 +179,7 @@ function show(id) {
   if (id === 'profile') { $('fighterSlotProfile').append($('fighterOptions'));$('styleSlotProfile').append($('styleCard')); $('appSlotProfile').append($('appCard')); layoutWear('profile'); renderProfileItems(); }
   else if (id === 'lobby') { $('fighterSlotLobby').append($('fighterOptions'));$('fighterOptions').open=false;$('styleSlot').append($('styleCard')); $('appSlot').append($('appCard'));layoutWear('profile');renderProfileItems(); }
   else if(id==='over'&&!$('overStyleSlot').hidden){$('overStyleSlot').append($('styleCard'));layoutWear('profile');}
-  if (id === 'menu') {void recoverContinuation();updateRejoin();void refreshMenuInvites();}
+  if (id === 'menu') {paintMenuFighters();void recoverContinuation();updateRejoin();void refreshMenuInvites();}
   if (id === 'lobby' || id === 'game' || id === 'over') { if (currentMusic >= 0) music.setArena(currentMusic); }   // a match: the arena's loop (lazy, silent if the file is missing)
   else appScene();                                               // everywhere else: my favourite background and song
   if (id === 'profile') {
@@ -398,7 +402,7 @@ $('joinConfirm').onclick=async()=>{
   $('joinConfirm').disabled=true;
   try{
     if(target.turn){await joinTurnCode(target.turn,()=>joinPromptState===target);return;}
-    joinStatus('Connecting to the room…');
+
     const room=target.id?await service.request('/invites/'+target.id,'PATCH',{accept:true}):target;
     if(joinPromptState!==target)return;
     const ok=await joinPrivate(room.code,(message,error)=>{
@@ -776,7 +780,7 @@ $('createBtn').onclick=()=>{
   names.host=myName();
   privateDraft=true;
   turnBasedDraft=false;
-  $('settingsCard').open=true;
+  $('settingsCard').open=false;
   enterLobby(false);
   return createLiveMatch(true);
 };
@@ -802,7 +806,7 @@ let turnRoomWrites=Promise.resolve();
 async function createTurnRoom(){
   const request=++createModeRequest,status=$('createPrivateStatus'),code='T'+newCode();
   const current=()=>request===createModeRequest&&turnBasedDraft&&currentScreen==='lobby';
-  status.textContent='Creating turn-based code…';
+  status.textContent='';
   try{
     await service.ensurePlayer(myName());
     if(!current())return;
@@ -846,8 +850,7 @@ async function createLiveMatch(fromDraft=false){
   const request=++createModeRequest, attempt=token;
   const current=()=>attempt===token&&request===createModeRequest&&(!fromDraft||privateDraft&&!turnBasedDraft);
   const status=$('createPrivateStatus');
-  if(fromDraft){status.textContent='Connecting…';renderLobby();}
-  else menuMsg('Creating your match…');
+  if(fromDraft){status.textContent='';renderLobby();}
   const fail=message=>{
     if(!current())return;
     if(fromDraft){status.textContent=message;renderLobby();}
@@ -896,7 +899,7 @@ async function joinPrivate(rawCode,status=menuMsg) {
   matchKind = 'private';
   me = 'guest';
   names.guest = myName();
-  status('Connecting…');
+
   const attempt=token;let servers;
   try{servers=await preparePrivateRelay();}catch(e){if(attempt!==token)return;status(e.message||'Could not prepare multiplayer.',true);resetAll();return;}
   if(attempt!==token)return;
@@ -991,7 +994,6 @@ async function findQueuedOpponent() {
         if(!active())throw new Error('Search cancelled');me=pair.role;serverMatchId=pair.id;names={host:'',guest:''};names[me]=myName();settings=normalizeSettings(pair.settings);
         link.expectPair(pair);if(me==='guest')link.setToken(newToken());
         paired=new Promise(resolve=>{if(me==='host')hostWaiter=resolve;else matchWaiter=resolve;});
-        menuMsg('Opponent found. Connecting…');
       },
       connect:async pair=>{
         if(!active())throw new Error('Search cancelled');
@@ -1621,6 +1623,16 @@ function renderLobby() {
   setScene();
   $('settingsCard').hidden = random;
   $('settingsCard').classList.toggle('locked', me !== 'host');
+  const mini=$('arenaMini');
+  if(mini.dataset.arena!==String(settings.background)){
+    mini.dataset.arena=settings.background;
+    mini.className='arena-preview bg-'+settings.background;
+    mini.innerHTML=backgroundHTML(settings.background);
+  }
+  for(const id of ['lobbyArena','lobbyMusic']){
+    $(id).hidden=random;
+    $(id).classList.toggle('locked',me!=='host');
+  }
   $('randomArena').disabled=me!=='host';
   $('joinPrompt').hidden = !pendingGuest;
   if (pendingGuest) $('joinText').textContent = pendingGuest + ' wants to join your match.';
@@ -1718,21 +1730,18 @@ function enableCamera() {
 async function enableCameraNow() {
   const failed = () => { camAutoFailed = true; };
   const status = t => { $('camStatus').textContent = t; };
-  status(SIM ? 'Simulator: no camera needed.' : 'Loading the hand model (about 17 MB, once)…');
+  status('');
   cam = cam || (SIM ? new SimCam() : new HandCam($('video'), $('overlayCanvas')));
   const target=cam;
   hookCamera();
-  const slow = setTimeout(() => status('Still loading the hand model… this is slow. It is a one-time download (about 17 MB); keep this page open.'), 20000);
   try {
     await target.load();
   } catch (e) {
-    clearTimeout(slow);
     if(cam!==target)return;
     status('Could not load the hand model (' + (e.message || e) + '). Check your internet connection (or a VPN / ad-blocker blocking cdn.jsdelivr.net or storage.googleapis.com).');
     failed();
     return;
   }
-  clearTimeout(slow);
   if (cam!==target) return;                           // the player left while the model was loading
   let err;
   try { err = await target.startCamera({playback:false}); } catch (e) { err = 'Could not start the camera (' + (e.message || e) + ').'; }
@@ -2067,7 +2076,12 @@ function enterCust() {
   $('custArea').hidden = false;
   layoutWear('profile'); renderProfileItems(); layoutPreview();
 }
-$('custBtn').onclick = ()=>currentScreen==='profile'?enterCust():openMatchCustomise();                                    // "Customise": pick and arrange, no camera
+$('custBtn').onclick=()=>{
+  if(currentScreen==='profile')enterCust();else openMatchCustomise();
+  const screen=currentScreen;
+  const scroll=()=>{if(currentScreen===screen&&cust.on)$('previewZone').scrollIntoView?.({block:'start',behavior:'auto'});};
+  if(globalThis.requestAnimationFrame)globalThis.requestAnimationFrame(scroll);else scroll();
+};                                    // "Customise": pick and arrange, no camera
 $('tryBtn').onclick = () => {if(tryOn.on||tryOn.busy)stopTryOn();else startTryOn();};          // "Try on (camera)": the same area with the camera ON (says why when it cannot)
 $('tryNow').onclick = () => { if(cust.on){if(tryOn.on)stopTryOn();else return startTryOn();} };          // customising without the camera and now wanting it
 
@@ -2142,12 +2156,29 @@ function saveFighterLook(look){
   store.set('ff-fighter-look',JSON.stringify(fighterLook));
   if(link&&me)send({t:'fighter-look',fighter:fighterLook});
   paintFighterPreview();
-  paintFighterMini();
+  paintFighterMini();paintMenuFighters();
   refreshFighterControls();
 }
 function paintFighterMini(){
   $('fighterMini').innerHTML=fighterSVG('host',fighterLook,{effects:false});
 }
+const arenaFoes=['white-gi','digital','ranger','spartan','space'];
+function paintMenuFighters(){
+  const scene=$('menuDuel');
+  const player=$('menuFighter');
+  const art=fighterSVG('host',fighterLook,{effects:false});
+  if(player.innerHTML!==art)player.innerHTML=art;
+  if(scene.dataset.arena!==String(fav.bg)||!$('menuFoe').innerHTML){
+    scene.dataset.arena=fav.bg;
+    $('menuFoe').innerHTML=fighterSVG('guest',FIGHTER_PRESETS[arenaFoes[fav.bg]],{effects:false});
+  }
+}
+$('menuFighter').onclick=()=>{
+  $('profileBtn').onclick();
+  $('fighterOptions').open=true;
+  renderFighterEditor();
+  $('fighterOptions').scrollIntoView?.({block:'start'});
+};
 paintFighterMini();
 const defaultFighterChoice={
   outfit:'classic',headStyle:'human',hatStyle:'auto',glasses:'none',expression:'auto',mouth:'auto',
@@ -2577,7 +2608,7 @@ async function startTryOn() {
   updateTryOnButtons();
   if(camPreparation)await camPreparation;
   if(stale()){tryOn.busy=false;updateTryOnButtons();return false;}
-  msg('Loading the hand model (about 17 MB, once)…');
+  msg('');
   try {
     cam = cam || new HandCam($('video'), $('overlayCanvas'));
     hookCamera();
