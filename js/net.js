@@ -105,6 +105,7 @@ export class Link {
   /** Host after a page reload: re-claim the same room id, retrying while the signalling server frees the old one. */
   async rehost(peerId, tries = 12) {
     for (let i = 0; i < tries; i++) {
+      if(this.closed)throw new Error('cancelled');
       try { await this.host(peerId); return; } catch (e) {
         try { this.peer?.destroy(); } catch { /* ignore */ }
         if (e.message !== 'taken' || this.closed) throw e;

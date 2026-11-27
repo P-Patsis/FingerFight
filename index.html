@@ -77,7 +77,7 @@
       </div>
       <p id="nameNote" class="fine"></p>
     </div>
-    <details id="fighterOptions" class="card"><summary><span id="fighterMini" aria-hidden="true"></span><span>Customise Fighter</span></summary><div class="fighter-preview-layout"><div id="fighterPreview" aria-label="Fighter preview"></div><button id="randomFighter" class="btn small ghost" type="button">Randomise fighter</button><div id="fighterTabs" class="fighter-tabs" aria-label="Fighter categories"></div></div><div id="fighterPalettes"></div></details>
+    <div id="fighterSlotProfile"><details id="fighterOptions" class="card"><summary><span id="fighterMini" aria-hidden="true"></span><span>Customise Fighter</span></summary><div class="fighter-preview-layout"><div id="fighterPreview" aria-label="Fighter preview"></div><div class="fighter-controls"><button id="randomFighter" class="btn small ghost" type="button">Randomise fighter</button><div id="fighterTabs" class="fighter-tabs" aria-label="Fighter categories"></div></div></div><div id="fighterPalettes"></div></details></div>
     <div id="styleSlotProfile"></div>
     <div class="card" id="favCard">
       <h3 class="card-h">Favourites</h3>
@@ -138,6 +138,7 @@
     <div id="storeCats" class="chips hrow" aria-label="Category"></div>
     <div id="storeLayers" class="chips hrow" aria-label="Item type"></div>
     </div>
+    <details id="fighterOutfitStore" class="card" hidden><summary>Fighter outfit packs</summary><div id="fighterPackList"></div></details>
     <div id="storeGrid" class="store-grid hrow items-row"></div>
     <div id="sWearList"></div>
     <p id="storeMsg" class="msg" role="status"></p>
@@ -163,7 +164,7 @@
 
   <!-- ===== Lobby ===== -->
   <section id="lobby" class="screen" hidden>
-    <div class="topbar"><button id="leaveBtn" class="btn small danger">← Leave room</button></div>
+    <header class="lobby-header"><button id="leaveBtn" class="btn small danger">← Leave room</button>
     <div class="lobby-top" id="privateBox">
       <div class="room-label">MATCH CODE</div>
       <div class="code-row">
@@ -173,6 +174,7 @@
         <button id="inviteFriendsBtn" class="btn small ghost">Invite friend</button>
       </div>
     </div>
+    </header>
     <div id="friendInvitePicker" class="card" hidden><div class="row"><b>Invite a friend</b><button id="friendInviteClose" class="btn small ghost">Close</button></div><div id="friendInviteList"></div><button id="friendInviteCancel" class="btn small ghost" hidden>Cancel invitation</button><p id="friendInviteMsg" class="msg" role="status"></p></div>
     <button id="lobbyAddFriend" class="btn small ghost" hidden>Add friend</button><p id="lobbyFriendMsg" class="msg" role="status"></p>
     <p id="randomNote" class="msg" hidden>Random opponent.</p>
@@ -186,7 +188,7 @@
       <div id="playerActions" class="row wrap"><button id="startBtn" class="btn small" disabled>Ready</button></div>
     </div>
     <p id="camStatus" class="msg" role="status"></p>
-    <details class="card match-settings" id="settingsCard"><summary>Match settings</summary>
+    <details class="card match-settings" id="settingsCard"><summary>Match settings</summary><div class="match-settings-grid">
       <div id="turnDurationRow" class="set"><span id="turnDurationLabel">Turn duration</span><button id="turnDuration" class="toggle" type="button" aria-label="Turn-based play" aria-pressed="false"><span>Live</span><span>Turn-based</span></button></div>
       <div id="secondsToGuess" class="set"><span>Seconds to guess</span>
         <div class="stepper"><button data-step="seconds:-1" class="step">−</button><b id="valSeconds">5</b><button data-step="seconds:1" class="step">+</button></div></div>
@@ -199,7 +201,8 @@
       <div class="set" id="continueTurnRow" hidden><span>Continue by turns if disconnected</span><button id="continueTurnToggle" class="toggle">Off</button></div>
       <div class="set col"><div class="set"><span>Arena</span><button id="randomArena" class="btn small ghost arena-dice" type="button" aria-label="Randomise arena" title="Randomise arena">⚄</button></div><div id="bgPicker" class="bg-picker hrow"></div></div>
       <div class="set col"><span>Music</span><div id="musicPicker" class="chips hrow"></div></div>
-    </details>
+    </div></details>
+    <div id="fighterSlotLobby"></div>
     <div id="styleSlot"><div class="card" id="styleCard">
       <h3 class="card-h">How my opponent sees my hand</h3>
       <div id="modePicker" class="mode-picker"></div>

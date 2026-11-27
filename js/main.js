@@ -34,7 +34,7 @@ import { Inventory } from './inventory.js';
 import { Stats } from './stats.js';
 import { Looks, sameGetup, MAX_LOOKS } from './looks.js';
 import { hsvToHex, hexToHsv, drawSV, svAt } from './colorpick.js';
-import { unlockItem, unlockLabel } from './unlock.js';
+import { unlockItem, unlockLabel, unlockProviderName } from './unlock.js';
 import { ParticleSystem } from './particles.js';
 import {
   NAME_MAX, DEFAULTS, normalizeSettings, newGame, pointerFor, other, resolveRound, applyResult, describe,
@@ -172,8 +172,8 @@ function show(id) {
   // the style and sound cards are shared by the Profile screen and the lobby: the same controls, so nothing is duplicated or out of step
   $('custOnly').hidden = !['profile','lobby'].includes(id);                // customise / try-on lives in the Profile only (the lobby shares the opponent-view part)
   if (id === 'store') { $('wearSlotStore').append($('wearCard')); layoutWear('store'); }
-  if (id === 'profile') { $('styleSlotProfile').append($('styleCard')); $('appSlotProfile').append($('appCard')); layoutWear('profile'); renderProfileItems(); }
-  else if (id === 'lobby') { $('styleSlot').append($('styleCard')); $('appSlot').append($('appCard'));layoutWear('profile');renderProfileItems(); }
+  if (id === 'profile') { $('fighterSlotProfile').append($('fighterOptions'));$('styleSlotProfile').append($('styleCard')); $('appSlotProfile').append($('appCard')); layoutWear('profile'); renderProfileItems(); }
+  else if (id === 'lobby') { $('fighterSlotLobby').append($('fighterOptions'));$('fighterOptions').open=false;$('styleSlot').append($('styleCard')); $('appSlot').append($('appCard'));layoutWear('profile');renderProfileItems(); }
   else if(id==='over'&&!$('overStyleSlot').hidden){$('overStyleSlot').append($('styleCard'));layoutWear('profile');}
   if (id === 'menu') {void recoverContinuation();updateRejoin();void refreshMenuInvites();}
   if (id === 'lobby' || id === 'game' || id === 'over') { if (currentMusic >= 0) music.setArena(currentMusic); }   // a match: the arena's loop (lazy, silent if the file is missing)
@@ -1070,7 +1070,7 @@ function onLinkClosed(reason) {
   if(wasPlaying&&continueAfterDrop(reason))return;
   const randomFight = wasPlaying && matchKind === 'random';
   const iDropped = reason !== 'left' && globalThis.navigator?.onLine === false;
-  clearSession();
+  if(matchKind==='private'&&reason!=='left')saveSession();else clearSession();
   if (randomFight && !iDropped) { forfeitWin(); return; }       // a stranger who drops or quits the fight loses it
   resetAll();
   show('menu');
@@ -1139,15 +1139,15 @@ function forfeitWin() {
 const SESSION_KEY = 'ff-session';
 const SESSION_MAX_AGE = 5 * 60 * 1000;     // long enough to reload the page or switch apps, short enough to never be stale
 function saveSession() {
-  if (matchKind !== 'private' || !me || (me === 'guest' && !link?.token)) return;
-  store.set(SESSION_KEY, JSON.stringify({ role: me, code: roomCodeRaw, token: link?.token || null, names,serverMatchId,friendOpponentId,serverMatchUsed,skipPrivateIdle,t: Date.now() }));
+  if (matchKind !== 'private' || !roomCodeRaw || turnBasedDraft || !me || (me === 'guest' && !link?.token)) return;
+  store.set(SESSION_KEY, JSON.stringify({ role: me, code: roomCodeRaw, token: link?.token || null, names,serverMatchId,friendOpponentId,serverMatchUsed,skipPrivateIdle,settings,t: Date.now() }));
 }
 function clearSession() { try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ } updateRejoin(); }
 function loadSession() {
   try {
     const x = JSON.parse(store.get(SESSION_KEY) || 'null');
     if (!x || (x.role !== 'host' && x.role !== 'guest') || x.code?.length !== CODE_LEN || (x.token ? !validToken(x.token) : x.role !== 'host') || Date.now() - x.t > SESSION_MAX_AGE) return null;
-    return { role: x.role, code: cleanCode(x.code), token: x.token || null, names: { host: sanitizeName(x.names?.host, 20), guest: sanitizeName(x.names?.guest, 20) },serverMatchId:MATCH_ID.test(x.serverMatchId||'')?x.serverMatchId:null,friendOpponentId:MATCH_ID.test(x.friendOpponentId||'')?x.friendOpponentId:null,serverMatchUsed:!!x.serverMatchUsed,skipPrivateIdle:x.skipPrivateIdle===true };
+    return { role: x.role, code: cleanCode(x.code), token: x.token || null, names: { host: sanitizeName(x.names?.host, 20), guest: sanitizeName(x.names?.guest, 20) },serverMatchId:MATCH_ID.test(x.serverMatchId||'')?x.serverMatchId:null,friendOpponentId:MATCH_ID.test(x.friendOpponentId||'')?x.friendOpponentId:null,serverMatchUsed:!!x.serverMatchUsed,skipPrivateIdle:x.skipPrivateIdle===true,settings:x.settings?normalizeSettings(x.settings):null };
   } catch { return null; }
 }
 function updateRejoin() {
@@ -1232,13 +1232,21 @@ function applySync(m) {
   if (!m.over) { token++; round = null; releaseCamera(); }
 }
 
-$('rejoinBtn').onclick = async () => {
+let rejoinInFlight=false;
+$('rejoinBtn').onclick=async()=>{
+  if(rejoinInFlight)return;
+  rejoinInFlight=true;
+  $('rejoinBtn').disabled=true;
+  try{await rejoinPrivateRoom();}
+  finally{rejoinInFlight=false;$('rejoinBtn').disabled=false;}
+};
+async function rejoinPrivateRoom(){
   cancelNativeSignIn();
   sfx.unlock();
   const x = loadSession();
   if (!x) { updateRejoin(); return; }
   resetAll();
-  matchKind = 'private'; me = x.role; names = { ...x.names }; roomCodeRaw = x.code;serverMatchId=x.serverMatchId;friendOpponentId=x.friendOpponentId;serverMatchUsed=x.serverMatchUsed;skipPrivateIdle=x.skipPrivateIdle;
+  matchKind = 'private'; me = x.role; names = { ...x.names }; roomCodeRaw = x.code;serverMatchId=x.serverMatchId;friendOpponentId=x.friendOpponentId;serverMatchUsed=x.serverMatchUsed;skipPrivateIdle=x.skipPrivateIdle;if(x.settings)settings=x.settings;
   menuMsg('Rejoining…');
   const attempt=token;let servers;
   try{servers=await preparePrivateRelay();}catch(e){if(attempt!==token)return;menuMsg(e.message||'Could not prepare multiplayer.',true);resetAll();return;}
@@ -1248,16 +1256,18 @@ $('rejoinBtn').onclick = async () => {
     if (x.role === 'guest') await link.join(privateId(x.code), 20000, x.token);
     else { link.setToken(x.token); await link.rehost(privateId(x.code)); if (x.names.guest && x.token) link.expectResume(); else names.guest = ''; }
   } catch (e) {
+    if(attempt!==token)return;
     menuMsg(x.role === 'guest' ? 'Could not rejoin. The match may be over.' : 'Could not reopen the match (' + e.message + '). Try again in a minute.', true);
-    resetAll(); clearSession();
+    resetAll();updateRejoin();
     return;
   }
+  if(attempt!==token)return;
   $('roomCode').textContent = formatCode(x.code);
   refreshPrivateRelay(link);enterLobby();
   if (x.role === 'guest') { void sharePrivateContact(); send({ t: 'rejoined' }); send({t:'fighter-look',fighter:fighterLook}); send({ t: 'ready', ready: ready.guest }); }
   else menuMsg('');
   saveSession();
-};
+}
 
 /** A player's name with their flag, if they chose to show one. */
 function labelOf(side) { return (flags[side] ? flagEmoji(flags[side]) + ' ' : '') + (names[side] || ''); }
@@ -1493,9 +1503,16 @@ $('randomPuppet').onclick=()=>{
   syncStyle();
 };
 $('randomFighter').onclick=()=>{
-  const presets=Object.values(FIGHTER_PRESETS).filter(preset=>preset.outfit!==fighterLook.outfit);
-  const preset=pickDifferent(presets);
-  if(preset)saveFighterLook(fighterPreset(preset));
+  const look={};
+  for(const [category,choices] of Object.entries(FIGHTER_CHOICES)){
+    look[category]=pickDifferent(Object.keys(choices),fighterLook[category]);
+  }
+  for(const part of Object.keys(fighterColourLabels)){
+    const hue=Math.random()*360;
+    look[part]=hsvToHex(hue,.42+Math.random()*.43,.54+Math.random()*.44);
+  }
+  look.skin=hsvToHex(12+Math.random()*24,.25+Math.random()*.52,.37+Math.random()*.61);
+  saveFighterLook(look);
 };
 
 function buildStyleCard() {
@@ -1607,7 +1624,7 @@ function renderLobby() {
   $('randomArena').disabled=me!=='host';
   $('joinPrompt').hidden = !pendingGuest;
   if (pendingGuest) $('joinText').textContent = pendingGuest + ' wants to join your match.';
-  const previewing=editingMatch||cust.on||tryOn.on||tryOn.busy;
+  const previewing=editingMatch||cust.on||tryOn.on||tryOn.busy||(currentScreen==='lobby'&&$('fighterOptions').open);
   const canStart=!previewing&&me==='host'&&link?.open&&!!names.guest&&ready.host&&ready.guest;
   $('startBtn').hidden=previewing;
   $('startBtn').textContent=readyRequest?'Setting up…':camAutoFailed?'Retry camera':
@@ -1976,6 +1993,7 @@ function renderStoreGrid() {
 }
 
 function renderStore() {
+  renderFighterPacks();
   const cats = $('storeCats'), lays = $('storeLayers');
   cats.replaceChildren(); lays.replaceChildren();
   chip(cats, 'all', 'All', storeView.category, v => { storeView.category = v; storeView.reset = true; }, renderStore);
@@ -2158,6 +2176,48 @@ function fighterOptionLook(category,id){
   if(category==='outfit'){delete look.topStyle;delete look.bottomStyle;delete look.shoeStyle;}
   return look;
 }
+const freeFighterPresets=new Set([
+  'dojo-red','dojo-blue','white-gi','rome','athens','mech','duck','frog','dragon','digital',
+  'space','bone','box','santa','pumpkin','ghost','elemental','pride','spartan','alien',
+]);
+const extras=Object.keys(FIGHTER_PRESETS).filter(id=>!freeFighterPresets.has(id));
+const fighterPacks=Array.from({length:Math.ceil(extras.length/5)},(_,i)=>({
+  id:'fighter-pack-'+(i+1),presets:extras.slice(i*5,i*5+5),unlock:{method:'ad'},
+}));
+const packInventory={
+  owns:id=>store.get('ff-'+id)==='1',
+  grant(id){
+    if(!fighterPacks.some(pack=>pack.id===id))return false;
+    store.set('ff-'+id,'1');
+    return this.owns(id);
+  },
+};
+const packsEnabled=()=>unlockProviderName()!=='unavailable';
+const fighterPresetAvailable=id=>!packsEnabled()||freeFighterPresets.has(id)||
+  fighterPacks.some(pack=>pack.presets.includes(id)&&packInventory.owns(pack.id));
+function renderFighterPacks(){
+  $('fighterOutfitStore').hidden=!packsEnabled();
+  if(!packsEnabled())return;
+  const list=$('fighterPackList');
+  list.replaceChildren();
+  for(const [index,pack] of fighterPacks.entries()){
+    const row=el('div','fighter-pack');
+    row.append(el('b','','Outfit pack '+(index+1)),
+      el('p','hint',pack.presets.map(id=>FIGHTER_PRESETS[id].label).join(' · ')));
+    const owned=packInventory.owns(pack.id);
+    const button=el('button','btn small',owned?'Unlocked':unlockLabel());
+    button.type='button';button.disabled=owned;
+    button.onclick=async()=>{
+      button.disabled=true;
+      const result=await unlockItem(packInventory,pack);
+      storeMsg(result.granted?'Outfit pack unlocked.':result.error||'Could not unlock the outfit pack.');
+      if(result.granted)refreshFighterControls();
+      renderFighterPacks();
+    };
+    row.append(button);
+    list.append(row);
+  }
+}
 function fighterRail(container,category,label){
   const rail=el('div','hrow fighter-choice-row'),presets=category==='preset';
   rail.setAttribute('aria-label',label);
@@ -2170,6 +2230,7 @@ function fighterRail(container,category,label){
     let artwork='';
     const update=()=>{
       const look=fighterOptionLook(category,id);
+      option.hidden=presets&&!fighterPresetAvailable(id);
       const selected=presets?JSON.stringify(cleanFighterLook(look))===JSON.stringify(fighterLook):
         id===(fighterLook[category]||defaultFighterChoice[category]||'default');
       option.classList.toggle('sel',selected);
@@ -2177,7 +2238,7 @@ function fighterRail(container,category,label){
       const svg=fighterSVG('host',look,{effects:false,part:category});
       if(svg!==artwork){artwork=svg;icon.innerHTML=svg;}
     };
-    option.onclick=()=>saveFighterLook(fighterOptionLook(category,id));
+    option.onclick=()=>{if(!presets||fighterPresetAvailable(id))saveFighterLook(fighterOptionLook(category,id));};
     if(category==='mobility'&&id==='peg')option.ondblclick=()=>saveFighterLook(fighterOptionLook(category,'pegs'));
     fighterUpdates.push(update);update();
     rail.append(option);
@@ -2242,13 +2303,7 @@ function renderFighterEditor(){
   if(palette.children.length)return;
   const tabs=$('fighterTabs'),pane=el('div','fighter-tab-panels');
   const groups=[
-    ['Outfits','outfits',body=>{
-      fighterRail(body,'preset','Full looks');
-      body.append(fighterSection('Costumes','outfit',items=>{
-        for(const [part,label] of [['top','Top'],['trim','Trim'],['bottom','Bottom'],['shoes','Shoes']])fighterColour(items,part,label);
-        fighterRail(items,'outfit','Costumes');
-      }));
-    }],
+    ['Outfits','outfits',body=>fighterRail(body,'preset','Full looks')],
     ['Body & skin','skin',body=>{
       fighterSize(body,'bodySize',FIGHTER_BODY_SIZES,'Body size');
       const skin=fighterColour(body,'skin','Skin colour');
@@ -2280,6 +2335,10 @@ function renderFighterEditor(){
       fighterItem(body,'glasses','Glasses',['glassesColor']);
       fighterItem(body,'prop','Props',['propColor']);
     }],
+    ['Costumes','outfit',body=>{
+      for(const [part,label] of [['top','Top'],['trim','Trim'],['bottom','Bottom'],['shoes','Shoes']])fighterColour(body,part,label);
+      fighterRail(body,'outfit','Costumes');
+    }],
   ].map(([label,key,render])=>{
     const button=el('button','btn small ghost',label),panel=el('div','fighter-section fighter-section-content');
     button.type='button';button.dataset.category=key;
@@ -2304,7 +2363,14 @@ function renderFighterEditor(){
   reset.onclick=()=>saveFighterLook({});
   palette.append(pane,reset);
 }
-$('fighterOptions').ontoggle=()=>{if($('fighterOptions').open)renderFighterEditor();};
+$('fighterOptions').ontoggle=()=>{
+  const open=$('fighterOptions').open;
+  if(open)renderFighterEditor();
+  if(currentScreen==='lobby'){
+    if(open)invalidateReady();
+    renderLobby();
+  }
+};
 
 /** The Skeleton category's colour: the colour of the selected skeleton style's lines (plain #rrggbb, `sk`), remembered on this phone. */
 function skeletonColorRow(box) {
@@ -2589,7 +2655,9 @@ $('storeDevTools').hidden=!DEVELOPMENT_TOOLS;
 $('storeReset').onclick=()=>{
   if(!DEVELOPMENT_TOOLS)return;
   if(typeof globalThis.confirm==='function'&&!globalThis.confirm('Reset local Store unlocks? Earned items will be locked again and removed from your equipped look. Saved looks, profile and match stats stay saved.'))return;
-  stopTryOn();inv.resetUnlocks();storePreviewId=null;storePreviewColor=null;storeView.category='all';storeView.layer='all';storeView.reset=true;previewMotion.reset();syncStyle();renderStore();storeMsg('Store unlocks reset on this device.');
+  stopTryOn();inv.resetUnlocks();
+ for(const pack of fighterPacks)store.set('ff-'+pack.id,'0');
+ refreshFighterControls();storePreviewId=null;storePreviewColor=null;storeView.category='all';storeView.layer='all';storeView.reset=true;previewMotion.reset();syncStyle();renderStore();storeMsg('Store unlocks reset on this device.');
 };
 $('storeCustomise').onclick = () => { show('profile'); buildStyleCard(); renderProfile(); enterCust(); };
 $('storeSnap').onclick = async () => { if(tryOn.on)stopTryOn();else return startTryOn(); };
@@ -3181,7 +3249,7 @@ const camOff = () => {
   releaseCamera();
 };
 document.addEventListener?.('visibilitychange', () => { if (document.hidden) camOff(); else {deadlines.flush();roundTick?.();link?.nudge?.();redrawThumbnails();renderViewPreview(effectiveStyle().mode);} });
-globalThis.addEventListener?.('pagehide', camOff);
+globalThis.addEventListener?.('pagehide', ()=>{saveSession();camOff();});
 bindPageFocus(document, globalThis);                          // sound stops with the page (hidden tab, another app in front, window blurred) and resumes when it is visible AND focused
 globalThis.addEventListener?.('online', () => link?.nudge?.());       // wifi / 4G came back: re-open the match link now, not at the next timer
 
