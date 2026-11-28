@@ -50,7 +50,7 @@ export function shrinkNotice(settings, round) {
   const n = Number(round) || 1;
   if (n < 2) return '';
   const now = effectiveMax(settings, n);
-  return now < effectiveMax(settings, n - 1) ? 'Fingers reduced to ' + now : '';
+  return now < effectiveMax(settings, n - 1) ? 'Up to ' + now + ' fingers' : '';
 }
 
 /** The finger limit for round [round] (1-based): the host's maxFingers, or less once the shrink option is on. */
@@ -114,10 +114,10 @@ export function describe(result, pointer, me) {
   const guesser = other(pointer);
   const iAmPointer = pointer === me;
   switch (result.reason) {
-    case 'correct': return iAmPointer ? 'They guessed it!' : 'You guessed it!';
-    case 'nohand': return iAmPointer ? 'No hand seen. No answer, no damage.' : 'No hand to guess from. No damage.';
-    case 'noguess': return guesser === me ? 'No hand seen: no guess, no damage.' : 'They made no guess.';
-    default: return guesser === me ? 'Wrong guess. No damage.' : 'They missed.';
+    case 'correct': return iAmPointer ? 'Your opponent guessed right.' : 'You guessed right.';
+    case 'nohand': return iAmPointer ? 'Keep your hand in view.' : 'Your opponent’s hand was out of view.';
+    case 'noguess': return guesser === me ? 'Show your guess before time runs out.' : 'Your opponent ran out of time.';
+    default: return guesser === me ? 'Your opponent blocked the attack.' : 'You blocked the attack.';
   }
 }
 
@@ -152,8 +152,8 @@ export const CAMERA_WARNING = 'Warning: this sends a real photo of you to your o
 export const autoCameraWanted = ({ ready, busy, failed } = {}) => !ready && !busy && !failed;
 
 /** The per-round instruction for the shower (pointer) and for the guesser. */
-export const TURN_SHOW = 'Your turn to show fingers';
-export const TURN_GUESS = 'Your turn to guess';
+export const TURN_SHOW = 'Show fingers';
+export const TURN_GUESS = 'Guess the count';
 export const turnMessage = pointing => (pointing ? TURN_SHOW : TURN_GUESS);
 /** How long the HIT! feedback stays up (it was 1300 ms; half a second longer so it is hard to miss). */
 export const HIT_MS = 2800;

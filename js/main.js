@@ -2433,8 +2433,9 @@ function paintMenuFighters(){
       scene.style.setProperty?.('--rest-floor',(stageSurface(terrain,0).height+(rideHeight[fav.bg]||0))+'px');
       const ground=scene.querySelector('.menu-ground');
       ground?.style.setProperty('--terrain-image',`url("${terrainImage(terrain)}")`);
-      ground?.style.setProperty('--terrain-height',(terrain.height+(terrain.bleed||0))+'px');
-      ground?.style.setProperty('--terrain-bleed',(terrain.bleed||0)+'px');
+      ground?.style.setProperty('--terrain-height',terrain.height+'px');
+      ground?.style.setProperty('--terrain-art-height',(terrain.height+(terrain.bleed||0))+'px');
+      ground?.style.setProperty('--terrain-max-bleed',(terrain.bleed||0)+'px');
       ground?.style.setProperty('--terrain-width',terrain.width+'px');
     }
     nextMenuOpponent();
@@ -3035,7 +3036,8 @@ function beginRound(n) {
   $('roundLabel').textContent = 'ROUND ' + n;
   const pointing = pointer === me;
   $('mid').className = pointing ? 'point' : 'guess';
-  $('roleLabel').replaceChildren(el('b', '', turnMessage(pointing)), el('small', '', (pointing ? 'hold up fingers; they guess' : 'guess how many they hold') + (shrinkNotice(settings, n) ? ' · ' + shrinkNotice(settings, n).toLowerCase() : '')));
+  const range=effectiveMin(settings,n)+'–'+effectiveMax(settings,n)+' fingers';
+  $('roleLabel').replaceChildren(el('b','',turnMessage(pointing)),el('small','',range));
   $('timerNum').textContent = settings.seconds;
   $('timerWrap').classList.remove('urgent');
   $('timerBar').firstElementChild.style.transform = 'scaleX(1)';
@@ -3045,33 +3047,31 @@ function beginRound(n) {
   fx.wipe();
   const reduction=shrinkNotice(settings,n);
   showBanner(reduction || 'ROUND ' + n, reduction ? 'ROUND ' + n : '', 2000);   // a lower finger ceiling is announced here and stays in the middle bar
-  later(2100, () => { showBanner(turnMessage(pointer === me), pointer === me ? 'Hold up your fingers! They will guess the number.' : 'Show your guess with your fingers!', 2000); sfx.roundStart(); });
+  later(2100, () => { showBanner(turnMessage(pointing), pointing ? 'Your opponent will guess.' : 'Show your guess with your fingers.', 2000); sfx.roundStart(); });
   later(ROUND_INTRO_MS, startGuessPhase);
 }
 
 function prepareRoundCamera(target){
-  const caption=setupCameraUI();
+  setupCameraUI();
   hookCamera();
-  const pending=Promise.resolve().then(()=>target.startCamera())
+  return Promise.resolve().then(()=>target.startCamera())
     .catch(error=>error.message||'Camera could not start');
-  return {caption,pending};
 }
 
 async function startGuessPhase() {
   if(!round||round.phase!=='intro'||link?.grace)return;
   const t=token,target=cam;round.phase='guess';send({t:'phase',n:round.n});
-  contentEl(other(me)).replaceChildren(el('div','thinking','✋ ???'));
+  contentEl(other(me)).replaceChildren(el('div','thinking','Hand reveal after the timer'));
   runTimer(settings.seconds);
   if(round.phase!=='guess')return;
   if(document.hidden){endGuessPhase(true);return;}
   if(SIM){setupCameraUI();return;}
-  const {caption,pending}=round.cameraPrep||prepareRoundCamera(target);
-  const err=await pending;
+  const err=await (round.cameraPrep||prepareRoundCamera(target));
   if(t!==token||round?.phase!=='guess'||target!==cam)return;
   $('camBox').classList.remove('camera-starting');
   camIndicator(!err);
   $('flipBtn').disabled=!!err;
-  $('camCaption').textContent=err||caption;
+  $('camCaption').textContent=err||'';
   if(!err)target.run();
 }
 
@@ -3096,12 +3096,10 @@ function runTimer(seconds){
 //      the guesser's fingers are the guess.
 function setupCameraUI() {
   const pointing = round.pointer === me;
-  const lim = curMin() ? ' (show 1 or 2 fingers)' : curMax() < 10 ? ' (max ' + curMax() + ')' : '';
-  const caption = (pointing ? 'POINT: hold up your fingers' : 'GUESS: show the number with your fingers') + lim;
   const box = contentEl(me);
   if (SIM) {
     const wrap = el('div', 'sim');
-    wrap.append(el('div', 'hint', caption));
+    wrap.append(el('div','hint',pointing?'Choose how many fingers to show.':'Choose your guess.'));
     const btn = (label, onClick) => { const b = el('button', '', label); b.type = 'button'; b.onclick = onClick; return b; };
     const refresh = () => {
       for (const b of wrap.querySelectorAll('[data-count]')) b.classList.toggle('sel', Number(b.dataset.count) === cam.sim.count);
@@ -3119,7 +3117,7 @@ function setupCameraUI() {
   box.replaceChildren(camBox);
   camBox.hidden = false;
   camBox.classList.add('camera-starting');
-  $('camCaption').textContent = caption;
+  $('camCaption').textContent = '';
   $('camCaption').className = pointing ? 'point' : 'guess';
   $('liveCount').textContent = '–';
   $('liveGesture').textContent = '';
@@ -3130,7 +3128,6 @@ function setupCameraUI() {
     $('liveCount').textContent = s.count<curMin()?'Show 1 or 2':Math.min(s.count,curMax());
     $('liveGesture').textContent = s.gesture && !hideRude ? GESTURE_NAMES[s.gesture] : '';
   };
-  return caption;
 }
 
 /** Front/back camera. Errors are written on the camera box itself (the lobby status line is not on screen during a match). */
@@ -3218,7 +3215,7 @@ function endGuessPhase(forceNoHand=false) {
     send({ t: 'guess', n: round.n, ...round.guessMsg });
   }
   if(matchKind==='computer'){const reply=computer?.message();if(reply)onMessage(reply);}
-  later(9000,()=>{if(round&&!round.resolved)showBanner('WAITING','Your opponent has not answered yet.',2500);});
+  later(9000,()=>{if(round&&!round.resolved)showBanner('Waiting for opponent','',2500);});
   later(matchKind==='private'?300000:60000,()=>{if(round&&!round.resolved){if(continueAfterDrop('round-timeout'))return;send({t:'bye'});onLinkClosed('round-timeout');}});
   tryResolve();
 }
@@ -3269,7 +3266,7 @@ function tryResolve() {
   const verdict = trackIdle(idle, away);
   idle = verdict.idle;
   if (verdict.forfeit && !game.over && !skipPrivateIdle) game = { ...game, over: true, winner: other(verdict.forfeit), forfeit: verdict.forfeit };
-  if (verdict.warn.includes(me)) later(2200, () => showBanner('NO HAND SEEN', skipPrivateIdle?'Move your hand into the camera view.':'Show your hand next round or you forfeit the match.', 2200, 'crit'));
+  if (verdict.warn.includes(me)) later(2200, () => showBanner('Hand out of view', skipPrivateIdle?'Move your hand into the camera view.':'Show your hand next round to stay in the match.', 2200, 'crit'));
   showReveal(pointer, reveal, guessMsg, result);
   playResult(result, reveal, before);
 }
@@ -3311,7 +3308,7 @@ function showReveal(pointer, reveal, guessMsg, result) {
   const card = el('div', 'reveal');
   if (!reveal.noHand && !hideGesturePicture(reveal)) card.append(buildPicture(reveal));
   const big = el('div', 'big', reveal.noHand ? '?' : String(reveal.count));
-  big.append(el('small', '', reveal.noHand ? 'no hand seen' : 'fingers'));
+  big.append(el('small', '', reveal.noHand ? 'Hand out of view' : 'Fingers shown'));
   card.append(big);
   if (RUDE_GESTURES.includes(reveal.gesture) && !hideRude) card.append(el('span', 'badge', GESTURE_NAMES[reveal.gesture]));   // shown, never scored
   contentEl(pointer).replaceChildren(card);
@@ -3319,8 +3316,9 @@ function showReveal(pointer, reveal, guessMsg, result) {
   const g = el('div', 'reveal');
   if (guessMsg.guess !== null && !hideGesturePicture(guessMsg)) g.append(buildPicture(guessMsg));
   const gb = el('div', 'big', guessMsg.guess === null ? '–' : String(guessMsg.guess));
-  gb.append(el('small', '', guessMsg.guess === null ? 'no guess' : 'guess'));
-  g.append(gb, el('span', result.reason === 'correct' ? 'badge ok' : 'badge no', result.reason === 'correct' ? 'CORRECT' : 'WRONG'));
+  gb.append(el('small', '', guessMsg.guess === null ? 'No guess' : 'Guess'));
+  g.append(gb);
+  if(result.reason==='correct'||result.reason==='miss')g.append(el('span',result.reason==='correct'?'badge ok':'badge no',result.reason==='correct'?'Correct':'Incorrect'));
   if (RUDE_GESTURES.includes(guessMsg.gesture) && !hideRude) g.append(el('span', 'badge', GESTURE_NAMES[guessMsg.gesture]));
   contentEl(other(pointer)).replaceChildren(g);
 }
@@ -3357,11 +3355,11 @@ function playResult(result, reveal, before) {
       later(735,()=>{
         fighterEl(defender).classList.add('block');sfx.block();
         const p=centerOf(defender);fx.burst(p.x,p.y,{color:'#93c5fd',power:.5});
-        showBanner('BLOCKED',text,2000);
+        showBanner('Blocked',text,2000);
       });
     }else{
       sfx.miss();
-      later(500,()=>showBanner('MISS',text,2000));
+      later(500,()=>showBanner(result.reason==='nohand'?'Hand out of view':'No guess',text,2000));
     }
     return finishRound(2800);
   }
@@ -3381,7 +3379,7 @@ function playResult(result, reveal, before) {
     if (navigator.vibrate) navigator.vibrate(lethal ? [60, 40, 90] : 50);
     renderHp(target, before[target]);
     if (streak.n >= 2) { fx.combo(streak.n, centerOf(attacker).x, centerOf(attacker).y); }
-    showBanner('HIT!', text, HIT_MS, 'good');
+    showBanner('Hit', text, HIT_MS, 'good');
   });
   later(1700, () => { for (const s of ['host', 'guest']) fighterEl(s).classList.remove('punch', 'hit', 'taunt', 'crit-fx'); });
   finishRound(2600 + (HIT_MS - 1300));      // the pause before the next round grows with the longer HIT! banner

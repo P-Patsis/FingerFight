@@ -4,7 +4,7 @@ export const TERRAIN = {
   0: { width: 680, height: 83, speed: 34, kind: 'dojo',
     surfaces: [[0,680,22]], obstacles: [[143,178,44,'dummy'],[483,514,34,'pad']] },
   1: { width: 600, height: 55, speed: 35, kind: 'street', surfaces: [[0,600,22]] },
-  2: { width: 962, height: 132, bleed: 76, speed: 62, kind: 'roof',
+  2: { width: 962, height: 132, bleed: 220, speed: 62, kind: 'roof',
     surfaces: [[0,274,63],[334,605,80],[660,962,63]],
     obstacles: [[83,105,22],[417,439,22],[743,765,22]] },
   3: { width: 420, height: 76, speed: 54, kind: 'lava', waterline: 29, wave: 5 },
@@ -72,7 +72,7 @@ function roof(start,end,y,index,depth){
   const width=end-start;
   return `<path d="M${start} ${y}h${width}V${depth}H${start}Z" fill="url(#masonry)"/>
   <path d="M${start} ${y}h${width}m-${width} 6h${width}" stroke="#ba9295" stroke-width="3"/>
-  ${roomWindows(start,end,y+17)}${roomWindows(start,end,y+62)}${roomWindows(start,end,y+106)}
+  ${roomWindows(start,end,y+17)}${roomWindows(start,end,y+62)}${roomWindows(start,end,y+106)}${roomWindows(start,end,y+150)}${roomWindows(start,end,y+194)}
   <g transform="translate(${start+83} ${y})"><path d="M0-2v-20h22v20" fill="#593d48" stroke="#b5847d" stroke-width="2"/><path d="M-3-22h28v4H-3z" fill="#b5847d"/><path d="M4-12h15m-13-5h10" stroke="#8f5d63"/></g>
   <g transform="translate(${start+width-67} ${y})"><path d="M0 0v-32m-18 9h35m-14-7h18m-24 31 13-13" stroke="#7e7187" stroke-width="2"/>
     <path d="M-31 0v-12h26V0m-24-10h22m-22 4h22" fill="#4e4c61" stroke="#a08da5" stroke-width="2"/></g>
