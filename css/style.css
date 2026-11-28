@@ -1171,3 +1171,55 @@ button.pack-item {cursor:pointer;}
 }
 .match-stage #topFighter.block::after {left:14%;scale:-1 1;}
 @keyframes parry-arc {0%,100%{opacity:0}26%{opacity:1;transform:scale(1.08)}}
+
+#titleScenery {position:absolute;inset:0;overflow:hidden;pointer-events:none;}
+#menu > :is(.menu-logo,.who,.menu-invite,.menu-actions,.menu-dock) {position:relative;z-index:1;}
+#menu > .menu-duel {z-index:1;}
+#titleScenery::after {content:"";position:absolute;inset:0;background:linear-gradient(#06091895 8%,#080b1bc9 36%,#080b1b44 78%,#080b1bd9);}
+.arena-art {position:absolute;inset:0;overflow:hidden;background:var(--arena-sky);}
+.arena-art i {position:absolute;inset:0;background:var(--tile) repeat-x left center/600px 100%;}
+.arena-preview .arena-art i {background-size:100% 100%;}
+.city-rain {position:absolute;inset:0;pointer-events:none;opacity:.37;background:repeating-linear-gradient(110deg,transparent 0 20px,#92d4f06f 20px 21px,transparent 21px 34px),repeating-linear-gradient(0deg,transparent 0 19px,#15234499 20px 33px);background-size:90px 114px,100% 66px;mix-blend-mode:screen;}
+.arena-preview .city-rain {display:none;}
+@media (prefers-reduced-motion:no-preference) {
+  #titleScenery .arena-art i {animation:panorama 46s linear infinite;}
+  #titleScenery .arena-art i+i {animation-duration:24s;}
+  #titleScenery .city-rain,#scenery .city-rain {animation:city-rainfall .65s linear infinite;}
+}
+@keyframes panorama {to{background-position-x:-600px}}
+@keyframes city-rainfall {to{background-position:-90px 114px,0 66px}}
+
+.menu-duel[data-arena="1"] .menu-distance,.menu-duel[data-arena="2"] .menu-distance {opacity:.35;}
+.menu-duel[data-arena="1"] :is(.menu-fighter,.menu-foe)::after {
+  left:3%;right:3%;height:21%;bottom:0;
+  background:radial-gradient(circle at 16% 70%,#102e52 0 9%,#68f4ff 10% 15%,transparent 17%),radial-gradient(circle at 83% 70%,#102e52 0 9%,#68f4ff 10% 15%,transparent 17%),linear-gradient(166deg,transparent 20%,#173056 22% 35%,#8bf9ff 37% 43%,#14587b 44% 62%,transparent 64%);
+  filter:drop-shadow(0 0 4px #3ef2fe);
+}
+.menu-duel[data-arena="2"] .menu-ground {background-size:820px 87px;height:87px;}
+.menu-duel[data-arena="2"] :is(.menu-fighter,.menu-foe) {height:63%;width:clamp(56px,16vw,76px);bottom:17%;}
+.menu-duel[data-arena="3"] .menu-ground {height:25%;top:auto;bottom:0;background:repeating-linear-gradient(90deg,#8e1e2c 0 9px,#ff5e29 13px,#ffbd55 21px,#a32c26 25px) repeat-x left center/25px 100%;background-position-x:var(--scroll-ground,0px);box-shadow:0 -5px 18px #ff671c77;}
+.menu-duel[data-arena="3"] .menu-obstacles {opacity:.68;}
+.menu-duel[data-arena="5"] .menu-ground,.menu-duel[data-arena="13"] .menu-ground {background:repeating-linear-gradient(90deg,#161d2b 0 19px,#9ba8b1 19px 22px,#3f5461 22px 25px) repeat-x left center/25px 100%;background-position-x:var(--scroll-ground,0px);border-top:3px solid #9caab6;}
+.menu-duel[data-arena="6"] :is(.menu-fighter,.menu-foe)::after {content:"";position:absolute;left:5%;right:1%;height:11%;bottom:1%;border-bottom:3px solid #ff765b;border-radius:40%;filter:drop-shadow(0 -3px #f2faff);}
+.menu-duel[data-arena="10"] :is(.menu-fighter,.menu-foe)::after {content:"";position:absolute;left:7%;right:7%;height:9%;bottom:1%;background:repeating-linear-gradient(0deg,#4e3434 0 2px,#b48154 2px 4px);border-radius:42% 38% 20% 35%;z-index:-1;}
+.menu-duel[data-arena="11"] :is(.menu-fighter,.menu-foe) {bottom:17%;}
+@media (prefers-reduced-motion:no-preference) {
+  .menu-duel.ground-fight #menuFighterArt,.menu-duel.ground-fight .menu-fighter :is(.arm-r,.arm-l,.leg-r),
+  .menu-duel.ground-fight .menu-foe :is(.arm-r,.body),.menu-duel.ground-fight .menu-impact {animation-duration:3.3s;}
+  .menu-duel[data-arena="4"]:not(.space-fight) :is(.arm-l,.leg-r) {animation:zero-g-limb 2.8s ease-in-out infinite alternate;}
+  .menu-duel[data-arena="4"]:not(.space-fight) :is(.arm-r,.leg-l) {animation:zero-g-limb 3.65s -1.3s ease-in-out infinite alternate-reverse;}
+  .menu-duel.space-fight .menu-fighter .arm-r {animation:title-right-arm 3.3s linear;}
+  .menu-duel.space-fight .menu-fighter .arm-l {animation:title-left-arm 3.3s linear;}
+  .menu-duel.space-fight .menu-fighter .leg-r {animation:title-right-leg 3.3s linear;}
+  .menu-duel.space-fight .menu-foe .arm-r {animation:ground-defend 3.3s ease-out;}
+  .menu-duel[data-arena="11"]:not(.ground-fight) :is(#menuFighterArt,#menuFoeArt) {animation:freefall-drift 3s ease-in-out infinite alternate;}
+}
+@keyframes zero-g-limb {from{transform:rotate(-27deg)}to{transform:rotate(36deg)}}
+@keyframes freefall-drift {from{translate:0 -9px;rotate:-13deg}to{translate:0 14px;rotate:12deg}}
+
+.snow-flurry {position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 19px 17px,#e9f7ff 0 1px,transparent 2px) 0 0/97px 101px,radial-gradient(circle at 21px 25px,#e9f7ffbb 0 2px,transparent 3px) 0 24px/143px 127px;}
+.arena-preview .snow-flurry {display:none;}
+@media(prefers-reduced-motion:no-preference){
+  #titleScenery .snow-flurry {animation:snow-flurry 5.4s linear infinite;}
+}
+@keyframes snow-flurry {to{background-position:-97px 101px,-143px 151px}}

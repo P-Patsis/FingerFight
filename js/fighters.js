@@ -1,5 +1,6 @@
 // Fighter artwork and animation joints share the same SVG coordinate system.
-export const BACKGROUNDS = ['Dojo', 'Neon Street', 'Rooftop Sunset', 'Volcano Arena', 'Space Station'];
+import { panoramaHTML } from './arena-art.js';
+export { BACKGROUNDS } from './arena-catalog.js';
 export const GESTURE_NAMES = {middle:'MIDDLE FINGER',sideways:'SIDEWAYS BIRD'};
 
 export const FIGHTER_PARTS = {
@@ -640,12 +641,12 @@ export function backgroundHTML(index) {
   switch (index) {
     case 0: return `<div class="bg-layer dojo-wall"></div><div class="bg-layer dojo-banner">格闘</div><div class="bg-layer dojo-floor"></div>
       <div class="lantern l1"></div><div class="lantern l2"></div>`;
-    case 1: return `<div class="bg-layer city-far"></div><div class="bg-layer city-near"></div>
-      <div class="neon n1">FIGHT</div><div class="neon n2">拳</div><div class="bg-layer street"></div>`;
+    case 1: return panoramaHTML(index);
     case 2: return `<div class="bg-layer sun"></div><div class="bg-layer skyline"></div><div class="bg-layer tower"></div><div class="bg-layer roof"></div>`;
     case 3: return `<div class="volcanic-plume"></div><div class="bg-layer volcano"></div><div class="volcanic-flow"></div><div class="bg-layer lava"></div>
       ${Array.from({ length: 12 }, (_, i) => `<i class="ember" style="--i:${i}"></i>`).join('')}`;
-    default: return `<div class="bg-layer stars"></div><div class="bg-layer planet"></div><div class="bg-layer grid-floor"></div>
+    case 4: return `<div class="bg-layer stars"></div><div class="bg-layer planet"></div><div class="bg-layer grid-floor"></div>
       <div class="bg-layer window-frame"></div>`;
+    default:return panoramaHTML(index);
   }
 }

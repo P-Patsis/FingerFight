@@ -1,3 +1,5 @@
+import { panoramaHTML } from './arena-art.js';
+import { arenaTrack } from './arena-catalog.js';
 import {MatchFriends} from './match-friends.js';
 import {FriendInvites} from './friend-invites.js';
 import { API_URL, ACCOUNTS_ENABLED } from './service-config.js';
@@ -200,7 +202,8 @@ function setBackground(i) {
   if (i === currentBg) return;
   currentBg = i;
   $('stage').className = 'bg-' + i;
-  $('scenery').innerHTML = backgroundHTML(i);      // fixed artwork, no user text
+  $('scenery').innerHTML = backgroundHTML(i);
+  $('titleScenery').innerHTML = i===1||i>=5?$('scenery').innerHTML:panoramaHTML(i)+(i===3?backgroundHTML(i):'');      // fixed artwork, no user text
 }
 
 // ---- favourite background + song (Profile): the menus wear the background and play the song; a new room starts with both (the host can still change them in the lobby)
@@ -225,7 +228,7 @@ function renderFav() {
   BACKGROUNDS.forEach((name, i) => {
     const b=arenaPreviewButton(name,i);
     b.classList.toggle('sel',i===fav.bg);
-    b.onclick=()=>setFav({bg:i,music:i});
+    b.onclick=()=>setFav({bg:i,music:arenaTrack(i)});
     bgBox.append(b);
   });
   const none = el('button', 'song' + (fav.music < 0 ? ' sel' : ''), 'No song'); none.type = 'button'; none.dataset.value = '-1'; none.onclick = () => setFav({ music: -1 });
@@ -237,7 +240,7 @@ function renderFav() {
 }
 $('randomFavArena').onclick=()=>{
   const bg=pickDifferent(BACKGROUNDS.map((_,i)=>i),fav.bg);
-  setFav({bg,music:bg});
+  setFav({bg,music:arenaTrack(bg)});
 };
 function setMusic(i) {
   currentMusic = i;
@@ -287,7 +290,7 @@ function detectCountry() {
   return '';                                                                            // unknown: no flag is shown
 }
 const myFlag = () => (profile.flag ? countryCode(profile.country) || undefined : undefined);
-const freshSettings = () => normalizeSettings({ ...DEFAULTS, background: fav.bg, music: fav.music >= 0 ? fav.music : fav.bg });   // a new room starts with my favourite background and song (no song: the arena's own track); the lobby can still change them
+const freshSettings = () => normalizeSettings({ ...DEFAULTS, background: fav.bg, music: fav.music >= 0 ? fav.music : arenaTrack(fav.bg) });   // a new room starts with my favourite background and song (no song: the arena's own track); the lobby can still change them
 const invitationParams=new URLSearchParams((location.hash||'').slice(1));
 const sharedRoom=invitationParams.get('room'), sharedTurn=invitationParams.get('turn');
 const cleanTurnCode=value=>{const code=String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return /^T[A-HJ-NP-Z2-9]{16}$/.test(code)?code:null;};
@@ -1441,16 +1444,18 @@ function arenaPreviewButton(name,index){
 $('randomArena').onclick=()=>{
   if(me!=='host')return;
   const background=pickDifferent(BACKGROUNDS.map((_,i)=>i),settings.background);
-  setArena({background,music:background});
+  setArena({background,music:arenaTrack(background)});
 };
 function buildBgPicker() {
   const box = $('bgPicker'), music = $('musicPicker');
   box.replaceChildren(); music.replaceChildren();
   BACKGROUNDS.forEach((name, i) => {
     const b=arenaPreviewButton(name,i);
-    b.onclick = () => setArena({ background: i, music: i });
+    b.onclick = () => setArena({ background: i, music: arenaTrack(i) });
     box.append(b);
-    const m = el('button', '', TRACK_NAMES[i]); m.type = 'button'; m.dataset.value = String(i);
+  });
+  TRACK_NAMES.forEach((name,i)=>{
+    const m = el('button', '', name); m.type = 'button'; m.dataset.value = String(i);
     m.onclick = () => setArena({ music: i });                      // the music alone
     music.append(m);
   });
@@ -2206,32 +2211,28 @@ function paintFighterMini(){
 const arenaFoes=[
   ['white-gi','frog','box','dojo-blue'],['digital','mech','racer','skater'],['ranger','bone','superhero','skater'],
   ['spartan','dragon','elemental','rome'],['space','alien','mech','captain','monster','santa','octopus','ufo'],
+  ['captain','digital','mech'],['santa','space','ranger'],['rome','spartan','dragon'],['ranger','frog','mushroom'],
+  ['duck','cloud','hotdog'],['pirate','octopus','captain'],['superhero','alien','space'],['bone','knight','mage'],['mech','racer','digital'],
 ];
 const menuMoves=[
   // Name, right arm, left arm, right leg, lift, lean.
-  ['jab',-72,18,0,0,-5],['cross',-112,-24,0,0,11],['hook',-143,35,0,0,-17],
-  ['uppercut',-170,12,0,10,-9],['body punch',-52,22,-12,-4,16],
-  ['front kick',-18,28,-73,7,-14],['side kick',-36,14,-104,12,-23],
-  ['roundhouse',46,-42,-127,17,-42],['low sweep',33,26,-58,-8,28],
-  ['high kick',-33,18,-151,22,-28],['jump',-24,31,-29,33,-12],
-  ['guard',-64,105,0,0,-8],['flip kick',30,-30,-110,40,-360],
+  ['high jab',-100,-14,0,0,-6],['high hook',-146,36,0,2,-15],
+  ['front kick',-18,28,-78,7,-14],['roundhouse',36,-42,-127,16,-33],
+  ['jump punch',-99,34,-18,28,-10],['jump kick',-15,-12,-116,30,-21],
+  ['low punch',-64,23,-15,-6,17],['low sweep',31,26,-56,-7,22],
+  ['combination',-108,-32,0,4,-10],['kick and punch',-86,18,-81,7,-20],
+  ['power strike',-134,22,-21,12,12],
 ];
-let menuSequence=[];
-let menuSequenceRounds=0;
+const COMBO_MS=3300;
+const FOOT_ARENAS=new Set([0,2,5,7,8,9,12,13]);
 function setMenuMoves(scene){
-  if(menuSequenceRounds===0){
-    const moves=menuMoves.slice();
-    menuSequence=Array.from({length:2},()=>moves.splice(Math.floor(Math.random()*moves.length),1)[0]);
-    const finishers=moves.filter(([name])=>name!=='jump'&&name!=='guard');
-    menuSequence.push(finishers[Math.floor(Math.random()*finishers.length)]);
-    menuSequenceRounds=2+Math.floor(Math.random()*2);
-  }
-  menuSequenceRounds--;
-  menuSequence.forEach(([,right,left,leg,lift,lean],i)=>{
+  const moves=menuMoves.slice();
+  for(let i=0;i<3;i++){
+    const [,right,left,leg,lift,lean]=moves.splice(Math.floor(Math.random()*moves.length),1)[0];
     for(const [key,value,unit] of [['arm',right,'deg'],['guard',left,'deg'],['leg',leg,'deg'],['lift',lift,'px'],['lean',lean,'deg']]){
       scene.style.setProperty?.('--'+key+'-'+i,value+unit);
     }
-  });
+  }
 }
 
 let menuFrame=0;
@@ -2239,10 +2240,11 @@ let menuTime=0;
 let menuTravel=0;
 let groundFight=null;
 let spaceContact=0;
-const drifters=[{x:.16,y:.58,vx:.17,vy:-.10},{x:.87,y:.38,vx:-.19,vy:.08}];
+const drifters=[{x:.16,y:.58,vx:.17,vy:-.10,spin:34,angle:0},{x:.87,y:.38,vx:-.19,vy:.08,spin:-51,angle:25}];
 const arenaPeriods=[
-  [[32],[55],[220]],[[60,14,1],[72],[216]],[[67],[400],[400]],
+  [[32],[55],[220]],[[60,14,1],[72],[216]],[[67],[820],[820]],
   [[290],[25],[150]],[[82,101],[34.5],[207]],
+  ...Array.from({length:9},()=>[[600],[600],[600]]),
 ];
 function animateMenu(now){
   menuFrame=0;
@@ -2269,13 +2271,13 @@ function animateMenu(now){
 }
 function moveGroundFighters(now,dt,width){
   const scene=$('menuDuel');
-  const home=width*.24;
-  groundFight??={player:home,foe:width+72,contact:0};
+  const home=width*.23;
+  groundFight??={player:home,foe:width+66,contact:0};
   const position=groundFight;
-  const reach=Math.min(72,width*.18);
+  const reach=Math.min(fav.bg===2?52:66,width*.17);
   if(!position.contact){
-    position.player=Math.min(width*.44,position.player+dt*52);
-    position.foe-=dt*109;
+    position.player=Math.min(home+14,position.player+dt*12);
+    position.foe-=dt*126;
     if(position.foe-position.player<=reach){
       position.foe=position.player+reach;
       position.contact=now;
@@ -2283,21 +2285,25 @@ function moveGroundFighters(now,dt,width){
     }
   }
   const fight=position.contact?now-position.contact:0;
-  const progress=Math.max(0,Math.min(1,(fight-1480)/720));
-  const recoil=progress*progress;
-  const returning=Math.max(0,Math.min(1,(fight-1620)/650));
-  const roofX=(position.player+menuTravel*31)%400;
-  const parkour=fav.bg===2&&!fight&&roofX>138&&roofX<236?
-    Math.sin((roofX-138)/98*Math.PI)*34:0;
-  scene.classList.toggle('ground-walk',!fight||fight>1620&&fight<2270);
-  const hop=parkour||(fav.bg===3?Math.sin(now*.005)*4:!fight?Math.sin(now*.017)*3:0);
-  $('menuFighter').style.setProperty('--actor-x',(position.player+(home-position.player)*returning)+'px');
-  $('menuFighter').style.setProperty('--actor-y',-hop+'px');
-  $('menuFoe').style.setProperty('--actor-x',(position.foe+recoil*(width*.46+45))+'px');
-  $('menuFoe').style.setProperty('--actor-rotate',(recoil*95)+'deg');
-  $('menuFoe').style.setProperty('--actor-opacity',1-recoil);
+  const knocked=Math.max(0,(fight-COMBO_MS*.78)/1000);
+  const returning=Math.max(0,Math.min(1,(fight-COMBO_MS*.78)/560));
+  const playerX=position.player+(home-position.player)*returning;
+  const foeX=position.foe-knocked*112;
+  const gapHop=x=>{
+    if(fav.bg!==2)return 0;
+    const roof=(x+menuTravel*31)%820;
+    return roof>325&&roof<477?Math.sin((roof-325)/152*Math.PI)*29:0;
+  };
+  const platformBob=fav.bg===3||fav.bg===10?Math.sin(now*.004)*5:0;
+  scene.classList.toggle('ground-walk',FOOT_ARENAS.has(fav.bg)&&!fight);
+  const player=$('menuFighter'),foe=$('menuFoe');
+  player.style.setProperty('--actor-x',playerX+'px');
+  player.style.setProperty('--actor-y',(-gapHop(playerX)+platformBob)+'px');
+  foe.style.setProperty('--actor-x',foeX+'px');
+  foe.style.setProperty('--actor-y',(knocked?8:-gapHop(foeX)-platformBob)+'px');
+  foe.style.setProperty('--actor-rotate',knocked?'86deg':'0deg');
   scene.style.setProperty('--ground-hit-x',(position.player+reach*.57)+'px');
-  if(fight>2400){
+  if(knocked&&foeX < -85){
     groundFight=null;
     scene.classList.remove('ground-fight');
     nextMenuOpponent();
@@ -2310,9 +2316,9 @@ function driftInSpace(now,dt,width,height){
   const distance=Math.hypot(dx*width,dy*height);
   if(spaceContact){
     const elapsed=now-spaceContact;
-    if(elapsed>1550){
+    if(elapsed>COMBO_MS+1050){
       spaceContact=0;
-      Object.assign(foe,{x:.87,y:.22+Math.random()*.56,vx:-.21,vy:Math.random()<.5?.10:-.10});
+      Object.assign(foe,{x:.87,y:.22+Math.random()*.56,vx:-.21,vy:Math.random()<.5?.10:-.10,spin:(Math.random()-.5)*130});
       nextMenuOpponent();
     }
   }else if(distance<Math.min(76,width*.19)){
@@ -2325,25 +2331,26 @@ function driftInSpace(now,dt,width,height){
       fighter.vx=Math.max(-.32,Math.min(.32,fighter.vx+direction*dx*dt*.18));
       fighter.vy=Math.max(-.19,Math.min(.19,fighter.vy+direction*dy*dt*.20));
       fighter.x+=fighter.vx*dt;fighter.y+=fighter.vy*dt;
+      fighter.angle=(fighter.angle+fighter.spin*dt)%360;
       if(fighter.x<.14||fighter.x>.87){fighter.x=Math.max(.14,Math.min(.87,fighter.x));fighter.vx*=-1;}
       if(fighter.y<.15||fighter.y>.85){fighter.y=Math.max(.15,Math.min(.85,fighter.y));fighter.vy*=-1;}
     }
     const node=$(i?'menuFoe':'menuFighter');
-    const knock=i?Math.max(0,(fight-870)/680):0;
+    const knock=i?Math.max(0,(fight-COMBO_MS*.78)/1776):0;
     const direction=i?-1:1;
     const facesRight=direction*dx>=0;
     const angle=Math.atan2(direction*dy*height,Math.max(1,Math.abs(dx)*width))*180/Math.PI;
-    const striking=fight>0&&fight<900;
-    const thrust=striking?Math.sin(fight*.025)**2*8:0;
+    const striking=fight>0&&fight<COMBO_MS*.82;
+    const thrust=striking?Math.max(0,Math.sin((fight/COMBO_MS*3)*Math.PI*2-.8))*8:0;
     node.style.setProperty('--space-facing',facesRight?1:-1);
-    node.style.setProperty('--space-x','calc('+(fighter.x*100+knock*48)+'cqw + '+(Math.sign(dx)*direction*thrust)+'px)');
-    node.style.setProperty('--space-y','calc('+(fighter.y*100+knock*20)+'cqh + '+(Math.sign(dy)*direction*thrust)+'px)');
-    node.style.setProperty('--space-tilt',((striking?angle*(facesRight?1:-1):fighter.vy*44)+knock*155)+'deg');
+    node.style.setProperty('--space-x','calc('+(fighter.x*100-knock*107)+'cqw + '+(Math.sign(dx)*direction*thrust)+'px)');
+    node.style.setProperty('--space-y','calc('+(fighter.y*100)+'cqh + '+(Math.sign(dy)*direction*thrust)+'px)');
+    node.style.setProperty('--space-tilt',((striking?angle*(facesRight?1:-1):fighter.angle)+knock*110)+'deg');
     node.style.setProperty('--space-opacity',1-knock);
   }
   const scene=$('menuDuel');
-  scene.classList.toggle('space-fight',fight>0&&fight<880);
-  scene.classList.toggle('space-hit',fight>880&&fight<1130);
+  scene.classList.toggle('space-fight',fight>0&&fight<COMBO_MS);
+  scene.classList.toggle('space-hit',[.26,.45,.65].some(beat=>Math.abs(fight-COMBO_MS*beat)<90));
   scene.style.setProperty('--hit-x',((player.x+foe.x)*50)+'%');
   scene.style.setProperty('--hit-y',((player.y+foe.y)*50)+'%');
 }
