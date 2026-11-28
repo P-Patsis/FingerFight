@@ -1,4 +1,4 @@
-import { ARENA_AUDIO, BACKGROUNDS, arenaTrack } from './arena-catalog.js';
+import { ARENA_AUDIO, BACKGROUNDS, arenaTrack, playableArena } from './arena-catalog.js';
 import { cleanFit } from './fit.js';
 import { COMIC_LABELS } from './handfx.js';
 // Pure game rules. No DOM, no network: everything here is testable with `node --test`.
@@ -27,13 +27,13 @@ const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
 /** Cleans settings that came from a text box or from the network. */
 export function normalizeSettings(s = {}) {
   const n = k => (Number.isFinite(Number(s[k])) ? Math.round(Number(s[k])) : DEFAULTS[k]);
-  const background=Math.max(0,Math.min(ARENAS-1,n('background')));
+  const background=playableArena(Math.max(0,Math.min(ARENAS-1,n('background'))));
   return {
     seconds: clamp(n('seconds'), LIMITS.seconds),
     hits: clamp(n('hits'), LIMITS.hits),
     maxFingers: clamp(n('maxFingers'), LIMITS.maxFingers),   // quicker matches: both players only use 0..maxFingers
     background,
-    music: s.music==null?arenaTrack(background):Math.max(0,Math.min(MUSIC_TRACKS-1,n('music'))),
+    music: s.music==null?arenaTrack(background):arenaTrack(Math.max(0,Math.min(MUSIC_TRACKS-1,n('music')))),
     ...(s.continueByTurn===true?{continueByTurn:true}:{}),
     shrink: s.shrink === undefined ? DEFAULTS.shrink : s.shrink === true,                                // explicit false disables the default reduction
   };

@@ -1,6 +1,6 @@
 import { TERRAIN, sampleTerrain, terrainImage } from './arena-terrain.js';
-import { panoramaHTML } from './arena-art.js';
-import { arenaTrack } from './arena-catalog.js';
+import { arenaThumbnail, panoramaHTML } from './arena-art.js';
+import { arenaTrack, playableArena, PLAYABLE_ARENAS } from './arena-catalog.js';
 import {MatchFriends} from './match-friends.js';
 import {FriendInvites} from './friend-invites.js';
 import { API_URL, ACCOUNTS_ENABLED } from './service-config.js';
@@ -199,19 +199,22 @@ function show(id) {
 
 let currentBg = -1, currentMusic = -1;
 /** The scenery only; the music is its own choice (setMusic). */
-function setBackground(i) {
+function setBackground(index) {
+  const i=playableArena(index);
   if (i === currentBg) return;
   currentBg = i;
   $('stage').className = 'bg-' + i;
   $('scenery').innerHTML = backgroundHTML(i);
-  $('titleScenery').innerHTML = panoramaHTML(i);
+  $('titleScenery').innerHTML = panoramaHTML(i,{scroll:true});
 }
 
 // ---- favourite background + song (Profile): the menus wear the background and play the song; a new room starts with both (the host can still change them in the lobby)
-const clampBg = n => (Number.isInteger(n) && n >= 0 && n < BACKGROUNDS.length ? n : 0);
-const favInit=()=>initialFavourites(store_get,BACKGROUNDS.length,TRACK_NAMES.length);
-const fav = favInit();
-if (store_get('ff-favbg') === null || store_get('ff-favsong') === null) { store.set('ff-favbg', String(fav.bg)); store.set('ff-favsong', String(fav.music)); }   // written once, so the favourites survive the old keys going away
+const fav=initialFavourites(store_get,BACKGROUNDS.length,TRACK_NAMES.length,
+  Math.random,PLAYABLE_ARENAS);
+fav.bg=playableArena(fav.bg);
+if(fav.music>=0)fav.music=arenaTrack(fav.music);
+if(store_get('ff-favbg')!==String(fav.bg))store.set('ff-favbg',String(fav.bg));
+if(store_get('ff-favsong')!==String(fav.music))store.set('ff-favsong',String(fav.music));
 /** The scene outside a match (menu, Profile, Store, Stats...): the favourite background, and the favourite song if there is one. */
 function appScene() {
   setBackground(fav.bg);
@@ -219,14 +222,15 @@ function appScene() {
 }
 /** Picking in the Profile takes effect at once (live preview) and is remembered on this phone. */
 function setFav(change) {
-  if ('bg' in change) { fav.bg = clampBg(change.bg); store.set('ff-favbg', String(fav.bg)); }
-  if ('music' in change) { fav.music = Number.isInteger(change.music) && change.music >= 0 && change.music < TRACK_NAMES.length ? change.music : -1; store.set('ff-favsong', String(fav.music)); }
+  if ('bg' in change) { fav.bg = playableArena(change.bg); store.set('ff-favbg', String(fav.bg)); }
+  if ('music' in change) { fav.music = Number.isInteger(change.music) && change.music >= 0 && change.music < TRACK_NAMES.length ? arenaTrack(change.music) : -1; store.set('ff-favsong', String(fav.music)); }
   appScene(); renderFav();
 }
 function renderFav() {
   const bgBox = $('favBgPicker'), songBox = $('favSongPicker');
   bgBox.replaceChildren(); songBox.replaceChildren();
-  BACKGROUNDS.forEach((name, i) => {
+  PLAYABLE_ARENAS.forEach(i => {
+    const name=BACKGROUNDS[i];
     const b=arenaPreviewButton(name,i);
     b.classList.toggle('sel',i===fav.bg);
     b.onclick=()=>setFav({bg:i,music:arenaTrack(i)});
@@ -234,13 +238,14 @@ function renderFav() {
   });
   const none = el('button', 'song' + (fav.music < 0 ? ' sel' : ''), 'No song'); none.type = 'button'; none.dataset.value = '-1'; none.onclick = () => setFav({ music: -1 });
   songBox.append(none);
-  TRACK_NAMES.forEach((name, i) => {
+  PLAYABLE_ARENAS.forEach(i=>{
+    const name=TRACK_NAMES[i];
     const s = el('button', 'song' + (i === fav.music ? ' sel' : ''), name); s.type = 'button'; s.dataset.value = String(i); s.onclick = () => setFav({ music: i });
     songBox.append(s);
   });
 }
 $('randomFavArena').onclick=()=>{
-  const bg=pickDifferent(BACKGROUNDS.map((_,i)=>i),fav.bg);
+  const bg=pickDifferent(PLAYABLE_ARENAS,fav.bg);
   setFav({bg,music:arenaTrack(bg)});
 };
 function setMusic(i) {
@@ -1435,7 +1440,7 @@ function setArena(change) {
 function arenaPreviewButton(name,index){
   const button=el('button','arena-tile');
   const preview=el('span','arena-preview bg-'+index);
-  preview.innerHTML=backgroundHTML(index);
+  preview.innerHTML=arenaThumbnail(index);
   preview.setAttribute('aria-hidden','true');
   button.type='button';
   button.dataset.value=String(index);
@@ -1444,18 +1449,20 @@ function arenaPreviewButton(name,index){
 }
 $('randomArena').onclick=()=>{
   if(me!=='host')return;
-  const background=pickDifferent(BACKGROUNDS.map((_,i)=>i),settings.background);
+  const background=pickDifferent(PLAYABLE_ARENAS,settings.background);
   setArena({background,music:arenaTrack(background)});
 };
 function buildBgPicker() {
   const box = $('bgPicker'), music = $('musicPicker');
   box.replaceChildren(); music.replaceChildren();
-  BACKGROUNDS.forEach((name, i) => {
+  PLAYABLE_ARENAS.forEach(i => {
+    const name=BACKGROUNDS[i];
     const b=arenaPreviewButton(name,i);
     b.onclick = () => setArena({ background: i, music: arenaTrack(i) });
     box.append(b);
   });
-  TRACK_NAMES.forEach((name,i)=>{
+  PLAYABLE_ARENAS.forEach(i=>{
+    const name=TRACK_NAMES[i];
     const m = el('button', '', name); m.type = 'button'; m.dataset.value = String(i);
     m.onclick = () => setArena({ music: i });                      // the music alone
     music.append(m);
@@ -1634,7 +1641,7 @@ function renderLobby() {
   if(mini.dataset.arena!==String(settings.background)){
     mini.dataset.arena=settings.background;
     mini.className='arena-preview bg-'+settings.background;
-    mini.innerHTML=backgroundHTML(settings.background);
+    mini.innerHTML=arenaThumbnail(settings.background);
   }
   for(const id of ['lobbyArena','lobbyMusic']){
     $(id).hidden=random;

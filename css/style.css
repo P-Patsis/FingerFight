@@ -899,26 +899,14 @@ body > #wearCard, body > #wearTop, body > #catColor, body > #wearListBox { displ
 #custOnly.viewer-actions #randomPuppet {flex-basis:38px;width:38px;min-width:38px;height:38px;min-height:38px;margin-block:0;align-self:center;font-size:23px;}
 .arena-dice.btn {min-width:38px;padding:3px 8px;font-size:22px;line-height:1.25;}
 #bgPicker.bg-picker.hrow .arena-tile,#favBgPicker .arena-tile {
-  flex:0 0 56px;width:56px;min-height:48px;height:48px;aspect-ratio:auto;
+  flex:0 0 69px;width:69px;min-height:46px;height:46px;aspect-ratio:auto;
   display:grid;align-content:start;gap:2px;padding:2px;
   border:2px solid #52617e;border-radius:7px;background:#111827;color:#f8fafc;overflow:hidden;
 }
 #bgPicker .arena-tile.sel,#favBgPicker .arena-tile.sel {border-color:var(--gold);}
-.arena-preview {position:relative;display:block;width:48px;height:28px;overflow:hidden;border-radius:3px;isolation:isolate;}
-.arena-preview .dojo-wall {background-size:9px 100%,100% 12px,auto;}
-.arena-preview .dojo-floor {background-size:100% 7px;}
-.arena-preview .dojo-banner {width:7px;height:12px;margin-left:-3.5px;font-size:5px;border-bottom:1px solid #7f1d1d;}
-.arena-preview .lantern {width:4px;height:5px;box-shadow:none;}
-.arena-preview .neon {display:none;}
-.arena-preview .city-near {background-size:3px 4px,auto;}
-.arena-preview .tower {width:7px;height:8px;}
-.arena-preview .roof {border-width:1px;}
-.arena-preview .ember {display:none;}
-.arena-preview :is(.lava,.volcanic-plume) {animation:none;}
-.arena-preview .planet {width:28px;height:28px;right:-6px;box-shadow:inset -4px -3px 6px #0008;}
-.arena-preview .stars {background-size:12px 13px,16px 14px,23px 20px;}
-.arena-preview .window-frame {box-shadow:inset 0 0 0 1px #64748b;}
-.arena-label {display:block;max-width:48px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 8px/10px system-ui;text-align:center;}
+.arena-preview {position:relative;display:block;width:61px;height:25px;overflow:hidden;border-radius:3px;isolation:isolate;}
+.arena-thumbnail {display:block;width:100%;height:100%;object-fit:contain;background:#101827;}
+.arena-label {display:block;max-width:61px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 9px/11px system-ui;text-align:center;}
 
 .match-settings[open] > summary {margin-bottom:2px;min-height:24px;}
 #turnDuration {display:inline-flex;gap:2px;padding:2px;min-width:0;max-width:none;background:#172239;}
@@ -1195,7 +1183,6 @@ button.pack-item {cursor:pointer;}
 .menu-duel[data-arena="5"] .menu-ground,.menu-duel[data-arena="13"] .menu-ground {background:repeating-linear-gradient(90deg,#161d2b 0 19px,#9ba8b1 19px 22px,#3f5461 22px 25px) repeat-x left center/25px 100%;background-position-x:var(--scroll-ground,0px);border-top:3px solid #9caab6;}
 .menu-duel[data-arena="6"] :is(.menu-fighter,.menu-foe)::after {content:"";position:absolute;left:5%;right:1%;height:11%;bottom:1%;border-bottom:3px solid #ff765b;border-radius:40%;filter:drop-shadow(0 -3px #f2faff);}
 .menu-duel[data-arena="10"] :is(.menu-fighter,.menu-foe)::after {content:"";position:absolute;left:7%;right:7%;height:9%;bottom:1%;background:repeating-linear-gradient(0deg,#4e3434 0 2px,#b48154 2px 4px);border-radius:42% 38% 20% 35%;z-index:-1;}
-.menu-duel[data-arena="11"] :is(.menu-fighter,.menu-foe) {bottom:17%;}
 @media (prefers-reduced-motion:no-preference) {
   .menu-duel.ground-fight #menuFighterArt,.menu-duel.ground-fight .menu-fighter :is(.arm-r,.arm-l,.leg-r),
   .menu-duel.ground-fight .menu-foe :is(.arm-r,.body),.menu-duel.ground-fight .menu-impact {animation-duration:3.3s;}
@@ -1205,10 +1192,8 @@ button.pack-item {cursor:pointer;}
   .menu-duel.space-fight .menu-fighter .arm-l {animation:title-left-arm 3.3s linear;}
   .menu-duel.space-fight .menu-fighter .leg-r {animation:title-right-leg 3.3s linear;}
   .menu-duel.space-fight .menu-foe .arm-r {animation:ground-defend 3.3s ease-out;}
-  .menu-duel[data-arena="11"]:not(.ground-fight) :is(#menuFighterArt,#menuFoeArt) {animation:freefall-drift 3s ease-in-out infinite alternate;}
 }
 @keyframes zero-g-limb {from{transform:rotate(-27deg)}to{transform:rotate(36deg)}}
-@keyframes freefall-drift {from{translate:0 -9px;rotate:-13deg}to{translate:0 14px;rotate:12deg}}
 
 .snow-flurry {position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 19px 17px,#e9f7ff 0 1px,transparent 2px) 0 0/97px 101px,radial-gradient(circle at 21px 25px,#e9f7ffbb 0 2px,transparent 3px) 0 24px/143px 127px;}
 .arena-preview .snow-flurry {display:none;}
@@ -1221,14 +1206,15 @@ button.pack-item {cursor:pointer;}
    as the strip moves, including the frame where it wraps. */
 .painted-panorama {position:absolute;inset:0;overflow:hidden;background:#162235;pointer-events:none;}
 .painted-track {width:100%;height:100%;display:flex;}
-#titleScenery .painted-track {width:calc(4 * clamp(680px,200dvh,2200px));}
-.painted-frame {display:block;flex:0 0 100%;background:var(--painting) center center/cover no-repeat;}
+#titleScenery .painted-track {width:400%;height:100%;min-width:max(2400px,1000dvh);}
+.painted-frame {display:block;width:100%;height:100%;object-fit:cover;object-position:center;}
 .painted-frame:nth-child(even) {transform:scaleX(-1);}
-#titleScenery .painted-frame {flex-basis:25%;}
+#titleScenery .painted-frame {flex:0 0 25%;width:25%;min-width:0;}
 #titleScenery::after {background:linear-gradient(#04081740 0%,#081425a0 30%,#08142588 57%,#08142520 84%,#081425b3);}
 .menu-duel.menu-terrain .menu-ground {
   position:absolute;inset:auto 0 0;width:auto;height:var(--terrain-height);
-  background:var(--terrain-image) repeat-x var(--scroll-ground,0px) bottom/var(--terrain-width) var(--terrain-height);
+  background-image:var(--terrain-image);background-repeat:repeat-x;
+  background-position:var(--scroll-ground,0px) bottom;background-size:var(--terrain-width) var(--terrain-height);
   box-shadow:none;border:0;clip-path:none;z-index:1;
 }
 .menu-duel.menu-terrain :is(.menu-distance,.menu-obstacles) {display:none;}
