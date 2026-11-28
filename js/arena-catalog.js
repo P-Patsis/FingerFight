@@ -3,5 +3,9 @@ export const BACKGROUNDS = Object.freeze([
   'Midnight Express', 'Snow Summit', 'Desert Ruins', 'Forest Canopy',
   'Toy Room', 'Open Ocean', 'Freefall', 'Endless Staircase', 'Assembly Line',
 ]);
-const tracks=[0,1,2,3,4,1,4,3,0,0,2,4,2,1];
-export const arenaTrack=index=>tracks[index]??0;
+export const ARENA_AUDIO = Object.freeze([
+  'dojo','neon','rooftop','volcano','space',
+  'midnight-express','snow-summit','desert-ruins','forest-canopy','toy-room',
+  'open-ocean','freefall','endless-staircase','assembly-line',
+]);
+export const arenaTrack=index=>ARENA_AUDIO[index]===undefined?0:index;

@@ -1,3 +1,4 @@
+import { ARENA_AUDIO, BACKGROUNDS } from './arena-catalog.js';
 // Sound for Finger Fight.
 //  - sfx:   arcade-style effects SYNTHESISED here with the Web Audio API (no sound files).
 //  - music: one looping track per arena from assets/audio/, fetched lazily (never blocks the first paint), crossfaded when the
@@ -108,15 +109,8 @@ export const sfx = {
 // ---------------------------------------------------------------------------------------------------------------
 
 /** One file per arena (index = the arena number in fighters.js BACKGROUNDS). A null/missing file means "no music there". */
-export const TRACKS = [
-  'assets/audio/dojo.ogg',
-  'assets/audio/neon.ogg',
-  'assets/audio/rooftop.ogg',
-  'assets/audio/volcano.ogg',
-  'assets/audio/space.ogg',
-];
-/** What the music picker shows (same order as TRACKS). Each arena's own track is the preset; any track can go with any background. */
-export const TRACK_NAMES = ['Dojo', 'Neon Street', 'Rooftop', 'Volcano', 'Space Station'];
+export const TRACKS = ARENA_AUDIO.map(file=>'assets/audio/'+file+'.ogg');
+export const TRACK_NAMES = BACKGROUNDS;
 const FADE_S = 1.2;
 
 const cache = new Map();         // index -> decoded AudioBuffer, or null for an unknown track (network/decode failures retry)

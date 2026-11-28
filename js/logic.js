@@ -1,4 +1,4 @@
-import { BACKGROUNDS, arenaTrack } from './arena-catalog.js';
+import { ARENA_AUDIO, BACKGROUNDS, arenaTrack } from './arena-catalog.js';
 import { cleanFit } from './fit.js';
 import { COMIC_LABELS } from './handfx.js';
 // Pure game rules. No DOM, no network: everything here is testable with `node --test`.
@@ -8,7 +8,7 @@ import { COMIC_LABELS } from './handfx.js';
 
 export const DEFAULTS = Object.freeze({ seconds: 5, hits: 2, maxFingers: 5, background: 0, music: 0, shrink: true });
 export const ARENAS = BACKGROUNDS.length;
-const MUSIC_TRACKS = 5;
+const MUSIC_TRACKS = ARENA_AUDIO.length;
 export const LIMITS = Object.freeze({ seconds: [3, 20], hits: [1, 10], maxFingers: [1, 10] });
 export const MAX_FINGERS = 10;
 
