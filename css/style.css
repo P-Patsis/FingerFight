@@ -993,71 +993,26 @@ body > #wearCard, body > #wearTop, body > #catColor, body > #wearListBox { displ
 .menu-duel[data-arena="0"] .menu-ground {border-top:2px solid #9a664b;background:repeating-linear-gradient(90deg,#6e452f 0 51px,#38211d 51px 55px);}
 .menu-duel[data-arena="0"] .menu-obstacles {background:radial-gradient(ellipse at 30px 64%,#25191b 0 22px,transparent 24px) 0 0/220px 100%;}
 
-.menu-duel[data-arena="1"] {--jump:9px;--distance-end:-420px;}
 .menu-duel[data-arena="1"] .menu-distance {background:repeating-linear-gradient(90deg,#020617 0 4px,transparent 4px 60px),radial-gradient(circle,#67e8f9a0 1px,transparent 2px) 0 0/14px 12px,linear-gradient(transparent,#321a60);}
 .menu-duel[data-arena="1"] .menu-ground {border-top:2px solid #22d3ee;background:repeating-linear-gradient(90deg,#111827 0 68px,#0e7490 68px 72px);}
 .menu-duel[data-arena="1"] .menu-obstacles {background:repeating-linear-gradient(90deg,transparent 0 180px,#d946ef 180px 183px,#1e1b4b 183px 202px,transparent 202px 216px);height:14px;top:88%;}
 .menu-duel[data-arena="1"] :is(.menu-fighter,.menu-foe)::after {content:"";position:absolute;bottom:3%;left:12%;right:12%;height:13%;z-index:-1;background:radial-gradient(circle at 13% 54%,#172554 8%,#67e8f9 10% 16%,transparent 18%),radial-gradient(circle at 86% 54%,#172554 8%,#67e8f9 10% 16%,transparent 18%),linear-gradient(165deg,transparent 20%,#0e7490 23% 70%,transparent 74%);filter:drop-shadow(0 0 3px #22d3ee);}
 
-.menu-duel[data-arena="2"] {--jump:33px;--stride:26cqw;--distance-end:-268px;}
 .menu-duel[data-arena="2"] .menu-distance {top:42%;background:repeating-linear-gradient(90deg,#3b2349 0 26px,transparent 26px 34px,#2b274e 34px 56px,transparent 56px 67px);}
 .menu-duel[data-arena="2"] .menu-ground {top:74%;background:repeating-linear-gradient(90deg,#354052 0 132px,transparent 132px 164px);clip-path:polygon(0 4%,100% 4%,100% 100%,0 100%);}
 .menu-duel[data-arena="2"] .menu-obstacles {background:repeating-linear-gradient(90deg,transparent 0 118px,#718098 118px 123px,#39465a 123px 135px,transparent 135px 164px);height:21px;top:70%;}
 
-.menu-duel[data-arena="3"] {--jump:22px;--distance-end:-290px;}
 .menu-duel[data-arena="3"] .menu-distance {background:radial-gradient(ellipse at 40% 100%,#8e281e9e,transparent 63%) 0 0/290px 100%;}
 .menu-duel[data-arena="3"] .menu-ground {background:repeating-linear-gradient(105deg,#84211c 0 17px,#e44e17 25px,#ffb248 29px,#a4291c 44px);}
 .menu-duel[data-arena="3"] .menu-obstacles {background:radial-gradient(ellipse at 30px 77%,#2d2024 0 31px,#57302b 33px,transparent 36px) 0 0/150px 100%;}
 
-.menu-duel[data-arena="4"] {--jump:38px;--tilt:-25deg;--distance-end:-328px,-303px;}
 .menu-duel[data-arena="4"] .menu-distance {background:radial-gradient(circle at 18px 18px,#bacfff 1px,transparent 2px) 0 0/82px 53px,radial-gradient(circle at 25px 39px,#597cba 1px,transparent 2px) 0 0/101px 69px;}
 .menu-duel[data-arena="4"] .menu-ground {background:repeating-linear-gradient(90deg,#38bdf84d 0 1px,#0c213844 1px 34.5px);border-top:1px solid #38bdf86e;}
 .menu-duel[data-arena="4"] .menu-obstacles {top:61%;background:radial-gradient(ellipse at 42px 61%,#44516f 0 8px,#202c48 9px 14px,transparent 15px) 0 0/207px 100%;}
 
 @media (prefers-reduced-motion:no-preference) {
-  .menu-distance {animation:menu-distant 26s linear infinite;}
-  .menu-ground,.menu-obstacles {animation:menu-travel 7.4s linear infinite;}
-  .menu-fighter {animation:menu-player-round var(--round) linear infinite;}
-  .menu-foe {animation:menu-enemy-round var(--round) linear infinite;}
-  .menu-impact {animation:menu-strike var(--round) linear infinite;}
-  .menu-duel :is(.arm-r,.arm-l,.leg-r) {transform-box:fill-box;transform-origin:50% 5%;}
-  .menu-fighter .arm-r,.menu-foe .arm-r {animation:menu-jab var(--round) linear infinite;}
-  .menu-fighter .arm-l {animation:menu-guard var(--round) linear infinite;}
-  .menu-fighter .leg-r {animation:menu-kick var(--round) linear infinite;}
-  .menu-duel canvas {animation:menu-hand-reveal var(--round) linear infinite;}
+  .menu-duel :is(.arm-r,.arm-l,.leg-r,.leg-l) {transform-box:fill-box;transform-origin:50% 5%;}
 }
-@keyframes menu-distant {to {background-position-x:var(--distance-end,-192px);}}
-@keyframes menu-travel {to {background-position-x:var(--travel-end,-220px);}}
-.menu-duel[data-arena="1"] {--travel-end:-216px;}
-.menu-duel[data-arena="2"] {--travel-end:-164px;}
-.menu-duel[data-arena="3"] {--travel-end:-150px;}
-.menu-duel[data-arena="4"] {--travel-end:-207px;}
-@keyframes menu-player-round {
-  0%,82%,100% {transform:none;}
-  14% {transform:translate(12cqw,calc(-.65 * var(--jump))) rotate(var(--tilt));}
-  24% {transform:translate(16cqw,calc(-1 * var(--lift-0,0px))) rotate(var(--lean-0,0deg));}
-  34% {transform:translateX(17cqw);}
-  42% {transform:translate(19cqw,calc(-1 * var(--lift-1,0px))) rotate(var(--lean-1,0deg));}
-  48% {transform:translateX(17cqw);}
-  59% {transform:translate(var(--stride),calc(-1 * var(--lift-2,0px))) rotate(var(--lean-2,0deg));}
-  64% {transform:translateX(19cqw);}
-  72% {transform:translate(10cqw,calc(-.8 * var(--jump))) rotate(16deg);}
-}
-@keyframes menu-enemy-round {
-  0% {transform:translateX(49cqw);opacity:0;}
-  9% {opacity:1;}
-  30%,42% {transform:translateX(2cqw);opacity:1;}
-  45% {transform:translateX(-3cqw);opacity:1;}
-  53% {filter:none;transform:translateX(2cqw);opacity:1;}
-  59% {filter:brightness(1.65) saturate(1.5);transform:translate(8cqw,-10px);opacity:1;}
-  72% {filter:none;transform:translate(29cqw,23px) rotate(80deg);opacity:0;}
-  100% {transform:translateX(49cqw);opacity:0;}
-}
-@keyframes menu-jab {0%,30%,47%,100%{transform:none}39%,43%{transform:rotate(-78deg);}}
-@keyframes menu-guard {0%,32%,49%,100%{transform:none}40%,45%{transform:rotate(103deg);}}
-@keyframes menu-kick {0%,47%,66%,100%{transform:none}55%,58%{transform:rotate(-75deg);}}
-@keyframes menu-hand-reveal {0%,12%,67%,100%{opacity:0}22%,57%{opacity:1}}
-@keyframes menu-strike {0%,39%,46%,55%,65%,100%{opacity:0;scale:.4}42%,59%{opacity:1;scale:1}}
 #lobby > .lobby-header {position:relative;display:block;}
 .lobby-header:has(#privateBox:not([hidden])) #leaveBtn {position:absolute;left:6px;top:6px;z-index:1;}
 .lobby-header #privateBox {width:100%;padding:9px 8px 7px;text-align:center;}
@@ -1087,7 +1042,6 @@ button.pack-item {cursor:pointer;}
 .pack-item canvas,.pack-fighter {width:54px;height:54px;border-radius:4px;}
 .pack-fighter svg {width:100%;height:100%;}
 
-.menu-duel[data-arena="1"] {--distance-end:-420px,-420px,0px;}
 .menu-duel[data-arena="3"] .menu-ground {background:repeating-linear-gradient(90deg,#84211c 0 13px,#e44e17 19px,#ffb248 22px,#a4291c 25px);}
 .menu-duel[data-arena="4"] .menu-distance {background-repeat:repeat;}
 .menu-duel[data-arena="2"] .menu-ground {background:repeating-linear-gradient(90deg,#546378 0 2px,#39465a 2px 60px,#222f43 60px 62px,#354052 62px 132px,transparent 132px 164px);}
@@ -1099,9 +1053,6 @@ button.pack-item {cursor:pointer;}
 }
 
 @media (prefers-reduced-motion:no-preference) {
-  .menu-duel:not([data-arena="4"]) .menu-fighter .arm-r {animation-name:title-right-arm;}
-  .menu-duel:not([data-arena="4"]) .menu-fighter .arm-l {animation-name:title-left-arm;}
-  .menu-duel:not([data-arena="4"]) .menu-fighter .leg-r {animation-name:title-right-leg;}
   .menu-duel[data-arena="4"] :is(.menu-fighter,.menu-foe) {
     animation:none;left:0;top:0;bottom:auto;height:72%;
     transform:translate(calc(var(--space-x,23cqw) - 50%),calc(var(--space-y,55cqh) - 50%)) rotate(var(--space-tilt,0deg));
@@ -1117,7 +1068,7 @@ button.pack-item {cursor:pointer;}
   content:"";position:absolute;top:19%;left:31%;right:31%;height:30%;pointer-events:none;
   border:2px solid #c5effab0;border-radius:48%;background:linear-gradient(145deg,#dcf8ff33,transparent 53%,#60a5fa33);box-shadow:0 0 3px #bfdbfe;
 }
-@keyframes space-strike {to {transform:rotate(-122deg);}}
+@keyframes space-strike {0%{transform:rotate(32deg)}75%,100%{transform:rotate(-92deg) scale(1,1.18)}}
 @keyframes title-right-arm {0%,18%,30%,36%,48%,52%,68%,100%{transform:none}24%{transform:rotate(var(--arm-0))}42%{transform:rotate(var(--arm-1))}59%{transform:rotate(var(--arm-2))}}
 @keyframes title-left-arm {0%,18%,30%,36%,48%,52%,68%,100%{transform:none}24%{transform:rotate(var(--guard-0))}42%{transform:rotate(var(--guard-1))}59%{transform:rotate(var(--guard-2))}}
 @keyframes title-right-leg {0%,18%,30%,36%,48%,52%,68%,100%{transform:none}24%{transform:rotate(var(--leg-0))}42%{transform:rotate(var(--leg-1))}59%{transform:rotate(var(--leg-2))}}
@@ -1133,3 +1084,90 @@ button.pack-item {cursor:pointer;}
   #menu:has(.menu-duel[data-arena="4"]) > .menu-dock {margin-top:auto;}
   .menu-duel[data-arena="4"] :is(.menu-fighter,.menu-foe) {height:clamp(100px,17dvh,155px);}
 }
+
+.match-stage {flex:0 0 clamp(100px,24dvh,205px);position:relative;display:flex;justify-content:center;align-items:stretch;gap:0;isolation:isolate;container-type:inline-size;pointer-events:none;}
+.match-actor {width:clamp(96px,41%,168px);position:relative;min-width:0;}
+.match-stage .fighter {--reach:clamp(46px,22cqw,112px);--recoil:-20px;position:absolute;inset:16px 0 0;}
+.match-stage #topFighter {--reach:clamp(-112px,-22cqw,-46px);--recoil:20px;}
+.match-stage #topFighter > svg {transform:scaleX(-1);}
+.match-stage .fsvg {max-width:100%;}
+.match-hand {position:absolute;z-index:4;top:0;left:50%;translate:-50% 0;width:clamp(42px,13vw,62px);border:1px solid #b9d4fd;border-radius:9px;box-shadow:0 2px 8px #0009;}
+.match-stage .fighter.punch {animation:match-lunge .58s cubic-bezier(.2,.7,.28,1);}
+.match-stage .fighter.punch .arm-r {animation:match-arm .58s ease-out;transform-origin:98px 62px;}
+.match-stage .fighter.punch .arm-r .fist {animation:match-fist .58s ease-out;}
+.match-stage .fighter.hit .body {animation:match-recoil .55s ease-out;}
+.match-stage .fighter.block .body {animation:match-parry .58s ease-out;}
+.match-stage .fighter.block .arm-r,.match-stage .fighter.block .arm-l {animation:match-guard .58s ease-out;transform-box:fill-box;transform-origin:center top;}
+.match-stage .fighter.ko {animation:match-ko 1s forwards;}
+@keyframes match-lunge {0%{transform:none}18%{transform:translateX(calc(var(--reach) * -.17)) rotate(-6deg)}41%{transform:translateX(var(--reach)) scale(1.11)}65%{transform:translateX(calc(var(--reach) * .43))}100%{transform:none}}
+@keyframes match-arm {0%,100%{transform:none}19%{transform:rotate(28deg)}41%,48%{transform:rotate(-84deg) scale(1,1.23)}}
+@keyframes match-fist {41%{transform:scale(1.27)}}
+@keyframes match-recoil {12%{transform:translateX(var(--recoil)) rotate(-9deg);filter:brightness(2) saturate(.45)}52%{transform:translateX(calc(var(--recoil) * .6)) rotate(6deg)}}
+@keyframes match-parry {22%{transform:translateX(calc(var(--recoil) * .4)) scale(.98)}}
+@keyframes match-guard {9%,52%{transform:rotate(var(--guard-angle,-110deg))}}
+@keyframes match-ko {to{transform:translateX(var(--recoil)) rotate(82deg);opacity:.65;filter:grayscale(.7)}}
+@media (prefers-reduced-motion:reduce) {
+  .match-stage .fighter,.match-stage .fighter :is(.body,.arm-r,.arm-l,.fist) {animation:none;}
+  .match-stage .fighter.hit {filter:brightness(1.5);}
+  .match-stage .fighter.ko {opacity:.6;}
+}
+
+/* Pixel-sized repeating textures wrap at their own period, independently of combat. */
+.menu-duel .menu-distance {animation:none;background-position-x:var(--scroll-distance,0px);}
+.menu-duel .menu-ground {animation:none;background-position-x:var(--scroll-ground,0px);}
+.menu-duel .menu-obstacles {animation:none;background-position-x:var(--scroll-obstacles,0px);}
+.menu-duel[data-arena="2"] .menu-ground {top:auto;bottom:0;height:80px;background:url('../assets/rooftop-strip.svg') repeat-x left bottom/400px 80px;clip-path:none;background-position-x:var(--scroll-ground,0px);}
+.menu-duel[data-arena="2"] .menu-obstacles {display:none;}
+.menu-duel[data-arena="2"] :is(.menu-fighter,.menu-foe) {bottom:17%;}
+@media (prefers-reduced-motion:no-preference) {
+  .menu-duel:not([data-arena="4"]) :is(.menu-fighter,.menu-foe) {
+    left:0;animation:none;opacity:var(--actor-opacity,1);
+    transform:translate(calc(var(--actor-x,24cqw) - 50%),var(--actor-y,0px)) rotate(var(--actor-rotate,0deg));
+  }
+  .menu-duel:not([data-arena="4"]) .menu-foe {--actor-x:70cqw;}
+  .menu-duel:not([data-arena="4"]) :is(.arm-r,.arm-l,.leg-r,canvas,.menu-impact) {animation:none;}
+  .menu-duel.ground-fight #menuFighterArt {animation:ground-advance 2.2s ease-in-out;}
+  .menu-duel.ground-fight .menu-fighter .arm-r {animation:title-right-arm 2.2s linear;}
+  .menu-duel.ground-fight .menu-fighter .arm-l {animation:title-left-arm 2.2s linear;}
+  .menu-duel.ground-fight .menu-fighter .leg-r {animation:title-right-leg 2.2s linear;}
+  .menu-duel.ground-fight .menu-foe .arm-r {animation:ground-defend 2.2s ease-out;}
+  .menu-duel.ground-fight .menu-foe .body {animation:ground-flinch 2.2s ease-out;}
+  .menu-duel.ground-fight .menu-impact {left:var(--ground-hit-x,50%);animation:ground-impact 2.2s linear;}
+  .menu-duel:not([data-arena="4"]) canvas {opacity:0;transition:opacity .22s;}
+  .menu-duel.ground-fight canvas {opacity:1;}
+  .menu-duel[data-arena="4"] :is(.menu-fighter,.menu-foe) {transition:rotate .16s;}
+  .menu-duel[data-arena="4"] :is(.menu-fighter,.menu-foe) .fsvg {transform:scaleX(var(--space-facing,1));}
+  .menu-duel[data-arena="4"] .menu-foe {--space-facing:-1;}
+}
+@keyframes ground-advance {
+  0%,12%,32%,48%,75%,100%{translate:0;rotate:0deg}
+  24%{translate:11px calc(-1 * var(--lift-0,0px));rotate:var(--lean-0,0deg)}
+  42%{translate:15px calc(-1 * var(--lift-1,0px));rotate:var(--lean-1,0deg)}
+  59%{translate:21px calc(-1 * var(--lift-2,0px));rotate:var(--lean-2,0deg)}
+}
+@keyframes ground-defend {0%,12%,33%,48%,70%,100%{transform:none}22%,41%{transform:rotate(-112deg)}59%{transform:rotate(62deg)}}
+@keyframes ground-flinch {0%,43%,53%,100%{transform:none;filter:none}45%{transform:translateX(-3px) rotate(-5deg)}64%{transform:translateX(-13px) rotate(-16deg);filter:brightness(1.75)}}
+@keyframes ground-impact {0%,24%,30%,42%,48%,60%,69%,100%{opacity:0;scale:.5}26%,44%{opacity:.55;scale:.62}63%{opacity:1;scale:1}}
+.menu-duel[data-arena="0"] .menu-distance {background-size:32px 100%;}
+.menu-duel[data-arena="0"] .menu-ground {background-size:55px 100%;}
+.menu-duel[data-arena="1"] .menu-distance {background-size:60px 100%,14px 12px,100% 100%;}
+.menu-duel[data-arena="1"] .menu-ground {background-size:72px 100%;}
+.menu-duel[data-arena="1"] .menu-obstacles {background-size:216px 100%;}
+.menu-duel[data-arena="2"] .menu-distance {background-size:67px 100%;}
+.menu-duel[data-arena="3"] .menu-ground {background-size:25px 100%;}
+.menu-duel[data-arena="4"] .menu-ground {background-size:34.5px 100%;}
+@media (prefers-reduced-motion:no-preference) {
+  .menu-duel.ground-walk:not(.ground-fight) :is(.leg-l,.arm-r),
+  .menu-duel.ground-walk .menu-fighter .leg-l {animation:ground-step .32s ease-in-out infinite alternate;}
+  .menu-duel.ground-walk:not(.ground-fight) :is(.leg-r,.arm-l) {animation:ground-step .32s -.32s ease-in-out infinite alternate;}
+  .menu-duel[data-arena="1"]:not(.ground-fight) :is(.arm-r,.arm-l,.leg-r,.leg-l) {animation:none;}
+}
+@keyframes ground-step {from{transform:rotate(-19deg)}to{transform:rotate(19deg)}}
+#game #banner {justify-content:flex-start;padding-top:max(76px,14dvh,env(safe-area-inset-top));}
+.match-stage .fighter.block .arm-l {--guard-angle:104deg;}
+.match-stage .fighter.block::after {
+  content:"";position:absolute;top:34%;left:55%;width:31%;height:48%;border-right:3px solid #bae6fd;
+  border-radius:50%;filter:drop-shadow(0 0 6px #7dd3fc);animation:parry-arc .48s ease-out both;
+}
+.match-stage #topFighter.block::after {left:14%;scale:-1 1;}
+@keyframes parry-arc {0%,100%{opacity:0}26%{opacity:1;transform:scale(1.08)}}

@@ -2234,21 +2234,80 @@ function setMenuMoves(scene){
   });
 }
 
-let spaceFrame=0;
-let spaceTime=0;
+let menuFrame=0;
+let menuTime=0;
+let menuTravel=0;
+let groundFight=null;
 let spaceContact=0;
 const drifters=[{x:.16,y:.58,vx:.17,vy:-.10},{x:.87,y:.38,vx:-.19,vy:.08}];
-function driftInSpace(now){
-  spaceFrame=0;
-  if(currentScreen!=='menu'||fav.bg!==4||!matchMedia('(prefers-reduced-motion:no-preference)').matches){
-    spaceTime=0;
+const arenaPeriods=[
+  [[32],[55],[220]],[[60,14,1],[72],[216]],[[67],[400],[400]],
+  [[290],[25],[150]],[[82,101],[34.5],[207]],
+];
+function animateMenu(now){
+  menuFrame=0;
+  if(currentScreen!=='menu'||!matchMedia('(prefers-reduced-motion:no-preference)').matches){
+    menuTime=0;
     return;
   }
-  const dt=spaceTime?Math.min(.05,(now-spaceTime)/1000):0;
-  spaceTime=now;
+  const dt=menuTime?Math.min(.05,(now-menuTime)/1000):0;
+  menuTime=now;
+  menuTravel+=dt;
+  const scene=$('menuDuel');
+  const width=scene.clientWidth;
+  if(width){
+    const names=['distance','ground','obstacles'];
+    arenaPeriods[fav.bg].forEach((layer,i)=>{
+      const rate=[12,31,43][i];
+      const offset=layer.map(period=>-(menuTravel*rate%period)+'px').join(',');
+      scene.style.setProperty('--scroll-'+names[i],offset);
+    });
+    if(fav.bg===4)driftInSpace(now,dt,width,scene.clientHeight);
+    else moveGroundFighters(now,dt,width);
+  }
+  menuFrame=requestAnimationFrame(animateMenu);
+}
+function moveGroundFighters(now,dt,width){
+  const scene=$('menuDuel');
+  const home=width*.24;
+  groundFight??={player:home,foe:width+72,contact:0};
+  const position=groundFight;
+  const reach=Math.min(72,width*.18);
+  if(!position.contact){
+    position.player=Math.min(width*.44,position.player+dt*52);
+    position.foe-=dt*109;
+    if(position.foe-position.player<=reach){
+      position.foe=position.player+reach;
+      position.contact=now;
+      scene.classList.add('ground-fight');
+    }
+  }
+  const fight=position.contact?now-position.contact:0;
+  const progress=Math.max(0,Math.min(1,(fight-1480)/720));
+  const recoil=progress*progress;
+  const returning=Math.max(0,Math.min(1,(fight-1620)/650));
+  const roofX=(position.player+menuTravel*31)%400;
+  const parkour=fav.bg===2&&!fight&&roofX>138&&roofX<236?
+    Math.sin((roofX-138)/98*Math.PI)*34:0;
+  scene.classList.toggle('ground-walk',!fight||fight>1620&&fight<2270);
+  const hop=parkour||(fav.bg===3?Math.sin(now*.005)*4:!fight?Math.sin(now*.017)*3:0);
+  $('menuFighter').style.setProperty('--actor-x',(position.player+(home-position.player)*returning)+'px');
+  $('menuFighter').style.setProperty('--actor-y',-hop+'px');
+  $('menuFoe').style.setProperty('--actor-x',(position.foe+recoil*(width*.46+45))+'px');
+  $('menuFoe').style.setProperty('--actor-rotate',(recoil*95)+'deg');
+  $('menuFoe').style.setProperty('--actor-opacity',1-recoil);
+  scene.style.setProperty('--ground-hit-x',(position.player+reach*.57)+'px');
+  if(fight>2400){
+    groundFight=null;
+    scene.classList.remove('ground-fight');
+    nextMenuOpponent();
+  }
+}
+
+function driftInSpace(now,dt,width,height){
   const [player,foe]=drifters;
   const dx=foe.x-player.x,dy=foe.y-player.y;
-  const distance=Math.hypot(dx,dy*1.45);
+  const distance=Math.hypot(dx*width,dy*height);
   if(spaceContact){
     const elapsed=now-spaceContact;
     if(elapsed>1550){
@@ -2256,7 +2315,7 @@ function driftInSpace(now){
       Object.assign(foe,{x:.87,y:.22+Math.random()*.56,vx:-.21,vy:Math.random()<.5?.10:-.10});
       nextMenuOpponent();
     }
-  }else if(distance<.18){
+  }else if(distance<Math.min(76,width*.19)){
     spaceContact=now;
   }
   const fight=spaceContact?now-spaceContact:0;
@@ -2271,10 +2330,15 @@ function driftInSpace(now){
     }
     const node=$(i?'menuFoe':'menuFighter');
     const knock=i?Math.max(0,(fight-870)/680):0;
-    const strike=fight&&fight<900?Math.sin(fight*.018)*7:0;
-    node.style.setProperty('--space-x',(fighter.x*100+knock*48)+'cqw');
-    node.style.setProperty('--space-y',(fighter.y*100+knock*20)+'cqh');
-    node.style.setProperty('--space-tilt',(strike+knock*155+(fighter.vy*44))+'deg');
+    const direction=i?-1:1;
+    const facesRight=direction*dx>=0;
+    const angle=Math.atan2(direction*dy*height,Math.max(1,Math.abs(dx)*width))*180/Math.PI;
+    const striking=fight>0&&fight<900;
+    const thrust=striking?Math.sin(fight*.025)**2*8:0;
+    node.style.setProperty('--space-facing',facesRight?1:-1);
+    node.style.setProperty('--space-x','calc('+(fighter.x*100+knock*48)+'cqw + '+(Math.sign(dx)*direction*thrust)+'px)');
+    node.style.setProperty('--space-y','calc('+(fighter.y*100+knock*20)+'cqh + '+(Math.sign(dy)*direction*thrust)+'px)');
+    node.style.setProperty('--space-tilt',((striking?angle*(facesRight?1:-1):fighter.vy*44)+knock*155)+'deg');
     node.style.setProperty('--space-opacity',1-knock);
   }
   const scene=$('menuDuel');
@@ -2282,7 +2346,6 @@ function driftInSpace(now){
   scene.classList.toggle('space-hit',fight>880&&fight<1130);
   scene.style.setProperty('--hit-x',((player.x+foe.x)*50)+'%');
   scene.style.setProperty('--hit-y',((player.y+foe.y)*50)+'%');
-  spaceFrame=requestAnimationFrame(driftInSpace);
 }
 
 let menuFoePreset;
@@ -2308,14 +2371,13 @@ function nextMenuOpponent(){
   paintMenuHand('menuFoeHand',getSkin(skins[Math.floor(Math.random()*skins.length)]),menuFoeFingers);
   paintMenuHand('menuPlayerHand',getSkin(store_get('ff-puppet')||'cartoon'),1+Math.floor(Math.random()*5));
 }
-$('menuFoe').onanimationiteration=event=>{
-  if(event.target===$('menuFoe')&&event.animationName==='menu-enemy-round')nextMenuOpponent();
-};
 function paintMenuFighters(){
   const scene=$('menuDuel');
-  if(currentScreen==='menu'&&fav.bg===4&&!spaceFrame&&globalThis.requestAnimationFrame&&globalThis.matchMedia?.('(prefers-reduced-motion:no-preference)').matches){
+  if(currentScreen==='menu'&&!menuFrame&&globalThis.requestAnimationFrame&&globalThis.matchMedia?.('(prefers-reduced-motion:no-preference)').matches){
+    groundFight=null;
     spaceContact=0;
-    spaceFrame=requestAnimationFrame(driftInSpace);
+    scene.classList.remove('ground-fight','space-fight','space-hit');
+    menuFrame=requestAnimationFrame(animateMenu);
   }
   const player=$('menuFighterArt');
   const art=fighterSVG('host',fighterLook,{effects:false});
@@ -2329,7 +2391,7 @@ $('menuFighter').onclick=()=>{
   $('profileBtn').onclick();
   $('fighterOptions').open=true;
   renderFighterEditor();
-  $('fighterOptions').scrollIntoView?.({block:'start'});
+  $('profile').scrollTop=0;
 };
 paintFighterMini();
 const defaultFighterChoice={
@@ -2884,7 +2946,7 @@ function startGame() {
   $('topName').textContent = labelOf(other(me));
   $('botName').textContent = labelOf(me);
   renderHp('host'); renderHp('guest');
-  for (const side of ['host', 'guest']) contentEl(side).replaceChildren();
+  for (const side of ['host', 'guest']) {contentEl(side).replaceChildren();$(panelOf(side)+'HandBadge').hidden=true;}
   $('roundLabel').textContent = 'ROUND 1';
   $('roleLabel').textContent = '';
   $('timerNum').textContent = settings.seconds;
@@ -2924,7 +2986,7 @@ function beginRound(n) {
   $('timerNum').textContent = settings.seconds;
   $('timerWrap').classList.remove('urgent');
   $('timerBar').firstElementChild.style.transform = 'scaleX(1)';
-  for (const side of ['host', 'guest']) { contentEl(side).replaceChildren(); fighterEl(side).className = 'fighter idle'; }
+  for (const side of ['host', 'guest']) { contentEl(side).replaceChildren(); fighterEl(side).className = 'fighter idle'; $(panelOf(side)+'HandBadge').hidden=true; }
   releaseCamera();
   if(n===1&&!SIM&&!document.hidden&&cam)round.cameraPrep=prepareRoundCamera(cam);
   fx.wipe();
@@ -3180,7 +3242,18 @@ function buildPicture(msg) {
 // The same filter applies to both players in the reveal and the results history.
 const hideGesturePicture = msg => hideRude && looksRude(msg);
 
+function showMatchHand(side,msg,missing){
+  const badge=$(panelOf(side)+'HandBadge');
+  badge.hidden=missing||hideGesturePicture(msg);
+  if(!badge.hidden){
+    const hands=msg.hands?.length?msg.hands:statesFromCount(msg.count??msg.guess);
+    drawFromMessage(badge.getContext('2d'),96,72,{...msg,hands,view:'puppet'});
+  }
+}
+
 function showReveal(pointer, reveal, guessMsg, result) {
+  showMatchHand(pointer,reveal,reveal.noHand);
+  showMatchHand(other(pointer),guessMsg,guessMsg.guess===null);
   // the pointer's side: picture, number
   const card = el('div', 'reveal');
   if (!reveal.noHand && !hideGesturePicture(reveal)) card.append(buildPicture(reveal));
@@ -3225,15 +3298,23 @@ function playResult(result, reveal, before) {
   if (!result.target) {
     streak = { side: null, n: 0 };
     // a wrong guess is a BLOCK (the pointer defended); no hand / no guess is a plain miss
-    if (result.reason === 'miss') { sfx.block(); const p = centerOf(round.pointer); fx.burst(p.x, p.y, { color: '#93c5fd', power: 0.5 }); }
-    else sfx.miss();
-    fighterEl(round.pointer).classList.add('taunt');
-    later(500, () => showBanner(result.reason === 'miss' ? 'BLOCKED' : 'MISS', text, 2500));
+    if(result.reason==='miss'){
+      const defender=round.pointer;
+      later(500,()=>{fighterEl(other(defender)).classList.add('punch');sfx.whoosh();});
+      later(735,()=>{
+        fighterEl(defender).classList.add('block');sfx.block();
+        const p=centerOf(defender);fx.burst(p.x,p.y,{color:'#93c5fd',power:.5});
+        showBanner('BLOCKED',text,2000);
+      });
+    }else{
+      sfx.miss();
+      later(500,()=>showBanner('MISS',text,2000));
+    }
     return finishRound(2800);
   }
   const target = result.target, attacker = other(target);
   later(500, () => { fighterEl(attacker).classList.add('punch'); sfx.whoosh(); });
-  later(850, () => {
+  later(735, () => {
     fighterEl(target).classList.add('hit');
     // strength: 1 for a normal hit, more when it takes the last hit point, and a little more along a streak
     streak = streak.side === attacker ? { side: attacker, n: streak.n + 1 } : { side: attacker, n: 1 };

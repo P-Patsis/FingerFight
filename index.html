@@ -264,15 +264,17 @@
     <div id="top" class="panel opp">
       <div class="hud"><span class="pname" id="topName"></span><div class="hp" id="topHp"></div></div>
       <div class="content" id="topContent"></div>
-      <div class="arena"><div class="fighter" id="topFighter"></div></div>
     </div>
     <div id="mid">
       <div id="roundLabel">ROUND 1</div>
       <div id="timerWrap"><div id="timerNum">5</div><div id="timerBar"><i></i></div></div>
       <div id="roleLabel"></div>
     </div>
+    <div id="matchStage" class="match-stage" aria-hidden="true">
+      <div class="match-actor"><canvas id="bottomHandBadge" class="match-hand" width="96" height="72" hidden></canvas><div class="fighter" id="bottomFighter"></div></div>
+      <div class="match-actor"><canvas id="topHandBadge" class="match-hand" width="96" height="72" hidden></canvas><div class="fighter" id="topFighter"></div></div>
+    </div>
     <div id="bottom" class="panel me">
-      <div class="arena"><div class="fighter" id="bottomFighter"></div></div>
       <div class="content" id="bottomContent"></div>
       <div class="hud"><span class="pname" id="botName"></span><div class="hp" id="botHp"></div></div>
     </div>
