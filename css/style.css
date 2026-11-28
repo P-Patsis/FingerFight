@@ -1002,7 +1002,7 @@ body > #wearCard, body > #wearTop, body > #catColor, body > #wearListBox { displ
 #lobbyArena #bgPicker,#lobbyMusic #musicPicker {margin-top:5px;}
 #previewZone {scroll-margin-top:12px;}
 
-#menu > .menu-actions {display:grid;justify-items:center;gap:11px;margin-block:auto;}
+#menu > .menu-actions {display:grid;justify-items:center;gap:11px;margin-block:auto;padding-block-start:clamp(10px,calc(12dvh - 65px),44px);}
 .menu-actions > .btn,#menu #joinBtn {font-size:17px;padding:9px 16px;min-width:0;}
 .menu-actions > .btn.big {font-size:22px;}
 #menu > .menu-duel {margin-top:0;container-type:size;}
