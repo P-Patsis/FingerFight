@@ -1,3 +1,4 @@
+import { TERRAIN, sampleTerrain, terrainImage } from './arena-terrain.js';
 import { panoramaHTML } from './arena-art.js';
 import { arenaTrack } from './arena-catalog.js';
 import {MatchFriends} from './match-friends.js';
@@ -203,7 +204,7 @@ function setBackground(i) {
   currentBg = i;
   $('stage').className = 'bg-' + i;
   $('scenery').innerHTML = backgroundHTML(i);
-  $('titleScenery').innerHTML = i===1||i>=5?$('scenery').innerHTML:panoramaHTML(i)+(i===3?backgroundHTML(i):'');      // fixed artwork, no user text
+  $('titleScenery').innerHTML = panoramaHTML(i);
 }
 
 // ---- favourite background + song (Profile): the menus wear the background and play the song; a new room starts with both (the host can still change them in the lobby)
@@ -2259,7 +2260,12 @@ function animateMenu(now){
   const width=scene.clientWidth;
   if(width){
     const names=['distance','ground','obstacles'];
+    const surface=TERRAIN[fav.bg];
     arenaPeriods[fav.bg].forEach((layer,i)=>{
+      if(i===1&&surface){
+        scene.style.setProperty('--scroll-ground',-(menuTravel*surface.speed%surface.width)+'px');
+        return;
+      }
       const rate=[12,31,43][i];
       const offset=layer.map(period=>-(menuTravel*rate%period)+'px').join(',');
       scene.style.setProperty('--scroll-'+names[i],offset);
@@ -2275,13 +2281,18 @@ function moveGroundFighters(now,dt,width){
   groundFight??={player:home,foe:width+66,contact:0};
   const position=groundFight;
   const reach=Math.min(fav.bg===2?52:66,width*.17);
+  const terrain=TERRAIN[fav.bg];
+  const surfaceAt=x=>terrain?sampleTerrain(terrain,x+menuTravel*terrain.speed):{height:0,lift:0,airborne:false};
   if(!position.contact){
     position.player=Math.min(home+14,position.player+dt*12);
     position.foe-=dt*126;
     if(position.foe-position.player<=reach){
       position.foe=position.player+reach;
-      position.contact=now;
-      scene.classList.add('ground-fight');
+      const player=surfaceAt(position.player),foe=surfaceAt(position.foe);
+      if(!player.airborne&&!foe.airborne&&Math.abs(player.height-foe.height)<=20){
+        position.contact=now;
+        scene.classList.add('ground-fight');
+      }
     }
   }
   const fight=position.contact?now-position.contact:0;
@@ -2289,18 +2300,21 @@ function moveGroundFighters(now,dt,width){
   const returning=Math.max(0,Math.min(1,(fight-COMBO_MS*.78)/560));
   const playerX=position.player+(home-position.player)*returning;
   const foeX=position.foe-knocked*112;
-  const gapHop=x=>{
-    if(fav.bg!==2)return 0;
-    const roof=(x+menuTravel*31)%820;
-    return roof>325&&roof<477?Math.sin((roof-325)/152*Math.PI)*29:0;
-  };
+  const playerSurface=surfaceAt(playerX),foeSurface=surfaceAt(foeX);
   const platformBob=fav.bg===3||fav.bg===10?Math.sin(now*.004)*5:0;
-  scene.classList.toggle('ground-walk',FOOT_ARENAS.has(fav.bg)&&!fight);
+  scene.classList.toggle('ground-walk',FOOT_ARENAS.has(fav.bg)&&!fight&&!playerSurface.airborne);
+  scene.classList.toggle('terrain-jump',playerSurface.airborne);
   const player=$('menuFighter'),foe=$('menuFoe');
+  const y=(surface,previous)=>{
+    const target=-surface.height-surface.lift;
+    return surface.airborne||previous===undefined?target:previous+(target-previous)*(1-Math.exp(-dt*26));
+  };
+  position.playerY=y(playerSurface,position.playerY);
+  position.foeY=y(foeSurface,position.foeY);
   player.style.setProperty('--actor-x',playerX+'px');
-  player.style.setProperty('--actor-y',(-gapHop(playerX)+platformBob)+'px');
+  player.style.setProperty('--actor-y',(position.playerY+platformBob)+'px');
   foe.style.setProperty('--actor-x',foeX+'px');
-  foe.style.setProperty('--actor-y',(knocked?8:-gapHop(foeX)-platformBob)+'px');
+  foe.style.setProperty('--actor-y',(knocked?-foeSurface.height+8:position.foeY-platformBob)+'px');
   foe.style.setProperty('--actor-rotate',knocked?'86deg':'0deg');
   scene.style.setProperty('--ground-hit-x',(position.player+reach*.57)+'px');
   if(knocked&&foeX < -85){
@@ -2391,6 +2405,14 @@ function paintMenuFighters(){
   if(player.innerHTML!==art)player.innerHTML=art;
   if(currentScreen==='menu'&&(scene.dataset.arena!==String(fav.bg)||!$('menuFoeArt').innerHTML)){
     scene.dataset.arena=fav.bg;
+    const terrain=TERRAIN[fav.bg];
+    scene.classList.toggle('menu-terrain',!!terrain);
+    if(terrain){
+      const ground=scene.querySelector('.menu-ground');
+      ground?.style.setProperty('--terrain-image',`url("${terrainImage(terrain)}")`);
+      ground?.style.setProperty('--terrain-height',terrain.height+'px');
+      ground?.style.setProperty('--terrain-width',terrain.width+'px');
+    }
     nextMenuOpponent();
   }
 }

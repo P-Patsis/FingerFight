@@ -1116,7 +1116,6 @@ button.pack-item {cursor:pointer;}
 .menu-duel .menu-distance {animation:none;background-position-x:var(--scroll-distance,0px);}
 .menu-duel .menu-ground {animation:none;background-position-x:var(--scroll-ground,0px);}
 .menu-duel .menu-obstacles {animation:none;background-position-x:var(--scroll-obstacles,0px);}
-.menu-duel[data-arena="2"] .menu-ground {top:auto;bottom:0;height:80px;background:url('../assets/rooftop-strip.svg') repeat-x left bottom/400px 80px;clip-path:none;background-position-x:var(--scroll-ground,0px);}
 .menu-duel[data-arena="2"] .menu-obstacles {display:none;}
 .menu-duel[data-arena="2"] :is(.menu-fighter,.menu-foe) {bottom:17%;}
 @media (prefers-reduced-motion:no-preference) {
@@ -1172,21 +1171,15 @@ button.pack-item {cursor:pointer;}
 .match-stage #topFighter.block::after {left:14%;scale:-1 1;}
 @keyframes parry-arc {0%,100%{opacity:0}26%{opacity:1;transform:scale(1.08)}}
 
-#titleScenery {position:absolute;inset:0;overflow:hidden;pointer-events:none;}
+#titleScenery {position:fixed;inset:0;overflow:hidden;pointer-events:none;}
 #menu > :is(.menu-logo,.who,.menu-invite,.menu-actions,.menu-dock) {position:relative;z-index:1;}
 #menu > .menu-duel {z-index:1;}
 #titleScenery::after {content:"";position:absolute;inset:0;background:linear-gradient(#06091895 8%,#080b1bc9 36%,#080b1b44 78%,#080b1bd9);}
-.arena-art {position:absolute;inset:0;overflow:hidden;background:var(--arena-sky);}
-.arena-art i {position:absolute;inset:0;background:var(--tile) repeat-x left center/600px 100%;}
-.arena-preview .arena-art i {background-size:100% 100%;}
 .city-rain {position:absolute;inset:0;pointer-events:none;opacity:.37;background:repeating-linear-gradient(110deg,transparent 0 20px,#92d4f06f 20px 21px,transparent 21px 34px),repeating-linear-gradient(0deg,transparent 0 19px,#15234499 20px 33px);background-size:90px 114px,100% 66px;mix-blend-mode:screen;}
 .arena-preview .city-rain {display:none;}
 @media (prefers-reduced-motion:no-preference) {
-  #titleScenery .arena-art i {animation:panorama 46s linear infinite;}
-  #titleScenery .arena-art i+i {animation-duration:24s;}
   #titleScenery .city-rain,#scenery .city-rain {animation:city-rainfall .65s linear infinite;}
 }
-@keyframes panorama {to{background-position-x:-600px}}
 @keyframes city-rainfall {to{background-position:-90px 114px,0 66px}}
 
 .menu-duel[data-arena="1"] .menu-distance,.menu-duel[data-arena="2"] .menu-distance {opacity:.35;}
@@ -1223,3 +1216,39 @@ button.pack-item {cursor:pointer;}
   #titleScenery .snow-flurry {animation:snow-flurry 5.4s linear infinite;}
 }
 @keyframes snow-flurry {to{background-position:-97px 101px,-143px 151px}}
+
+/* Two mirrored panels make one period. Four panels keep the next period ready
+   as the strip moves, including the frame where it wraps. */
+.painted-panorama {position:absolute;inset:0;overflow:hidden;background:#162235;pointer-events:none;}
+.painted-track {width:100%;height:100%;display:flex;}
+#titleScenery .painted-track {width:calc(4 * clamp(680px,200dvh,2200px));}
+.painted-frame {display:block;flex:0 0 100%;background:var(--painting) center center/cover no-repeat;}
+.painted-frame:nth-child(even) {transform:scaleX(-1);}
+#titleScenery .painted-frame {flex-basis:25%;}
+#titleScenery::after {background:linear-gradient(#04081740 0%,#081425a0 30%,#08142588 57%,#08142520 84%,#081425b3);}
+.menu-duel.menu-terrain .menu-ground {
+  position:absolute;inset:auto 0 0;width:auto;height:var(--terrain-height);
+  background:var(--terrain-image) repeat-x var(--scroll-ground,0px) bottom/var(--terrain-width) var(--terrain-height);
+  box-shadow:none;border:0;clip-path:none;z-index:1;
+}
+.menu-duel.menu-terrain :is(.menu-distance,.menu-obstacles) {display:none;}
+.menu-duel.menu-terrain :is(.menu-fighter,.menu-foe) {bottom:0;height:clamp(80px,14dvh,115px);width:clamp(57px,17vw,84px);}
+.menu-duel.menu-terrain .menu-foe {z-index:2;}
+.menu-duel.menu-terrain .menu-fighter {z-index:3;}
+.menu-duel.menu-terrain:not(.ground-fight) .menu-fighter {transition:none;}
+@media (prefers-reduced-motion:no-preference) {
+  #titleScenery .painted-track {animation:painted-pan 92s linear infinite;will-change:transform;}
+  .menu-duel.terrain-jump:not(.ground-fight) .menu-fighter .leg-r {transform:rotate(-46deg);}
+  .menu-duel.terrain-jump:not(.ground-fight) .menu-fighter .leg-l {transform:rotate(30deg);}
+}
+@media (prefers-reduced-motion:reduce) {
+  .menu-duel.menu-terrain :is(.menu-fighter,.menu-foe) {bottom:57px;}
+}
+@keyframes painted-pan {to {transform:translate3d(-50%,0,0);}}
+
+#menu > .menu-duel.menu-terrain {height:clamp(188px,29dvh,263px);}
+.volcano-glow {position:absolute;inset:58% 0 0;background:radial-gradient(ellipse at 50% 100%,#fd7c4055,transparent 67%);pointer-events:none;}
+@media (prefers-reduced-motion:no-preference) {
+  #titleScenery .volcano-glow {animation:ember-glow 5s ease-in-out infinite alternate;}
+}
+@keyframes ember-glow {to{opacity:.1;}}
