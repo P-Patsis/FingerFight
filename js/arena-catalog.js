@@ -1,5 +1,5 @@
 export const BACKGROUNDS = Object.freeze([
-  'Dojo', 'Neon Street', 'Rooftop Sunset', 'Volcano Arena', 'Space Station',
+  'Dojo', 'Cyberpunk', 'Rooftop Sunset', 'Volcano Arena', 'Space Station',
   'Midnight Express', 'Snow Summit', 'Desert Ruins', 'Forest Canopy',
   'Toy Room', 'Open Ocean', 'Freefall', 'Endless Staircase', 'Assembly Line',
 ]);

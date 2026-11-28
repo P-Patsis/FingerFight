@@ -496,7 +496,7 @@ function helmetCover(hat,style,outfit){
   return hat==='helm'||hat==='auto'&&style==='human'&&!!HELMETS[outfit];
 }
 
-export function fighterSVG(side,value,{effects=true,part=null}={}) {
+export function fighterSVG(side,value,{effects=true,part=null,grounded=false}={}) {
   const look=cleanFighterLook(value),c=fighterColors(side,look);
   const style=look.headStyle||'human',head=HEADS[style],outfitId=look.outfit||'classic',outfit=OUTFITS[outfitId];
   const hat=look.hatStyle||'auto',expression=look.expression||'auto',mouth=look.mouth||'auto',shape=look.shape||'circle';
@@ -608,10 +608,12 @@ export function fighterSVG(side,value,{effects=true,part=null}={}) {
     }
     if(item)return `<svg class="fsvg fighter-part-thumb" viewBox="${item[0]}" aria-hidden="true">${item[1]}</svg>`;
   }
-  return `<svg class="fsvg${outfit.effect?' fighter-effect-'+outfit.effect:''}" viewBox="-16 -48 152 220" aria-hidden="true">
+  const sole=161+((seated?165:mobility==='crutches'?166:shoe==='skate'?165:163)-161)*bodyScale;
+  const viewport=grounded?`viewBox="-16 -48 152 ${sole+48}" preserveAspectRatio="xMidYMax meet" data-sole="${sole}"`:'viewBox="-16 -48 152 220"';
+  return `<svg class="fsvg${outfit.effect?' fighter-effect-'+outfit.effect:''}" ${viewport} aria-hidden="true">
     ${effects?`<svg x="0" y="-10" width="120" height="182" viewBox="0 -10 120 182" overflow="hidden">${outfitEffect(effect)}</svg>`:''}
-    <ellipse class="shadow" cx="60" cy="168" rx="36" ry="5" fill="#0007"/>
-    <g class="body"><g class="fighter-body-size" transform="translate(60 161) scale(${bodyScale}) translate(-60 -161)">
+    ${grounded?'':'<ellipse class="shadow" cx="60" cy="168" rx="36" ry="5" fill="#0007"/>'}
+    <g class="stage-character"><g class="body"><g class="fighter-body-size" transform="translate(60 161) scale(${bodyScale}) translate(-60 -161)">
       ${prop.back?propArt:''}
       ${seated?chair:''}
       ${seated?`<path d="M45 120h32l13 8 7 13-7 5-15-12H48Z" fill="${c.bottom}" stroke="#23334c" stroke-width="2"/><path d="M88 141l15 6v7H88Z" fill="${c.shoes}"/>`:
@@ -632,7 +634,7 @@ export function fighterSVG(side,value,{effects=true,part=null}={}) {
       </g></g></g>
       ${mobility==='crutches'?crutches:''}
       ${!prop.back?propArt:''}
-    </g></g>
+    </g></g></g>
   </svg>`;
 }
 

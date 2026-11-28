@@ -1,4 +1,4 @@
-import { TERRAIN, sampleTerrain, terrainImage } from './arena-terrain.js';
+import { TERRAIN, stageSurface, terrainImage, groundedFall } from './arena-terrain.js';
 import { arenaThumbnail, panoramaHTML } from './arena-art.js';
 import { arenaTrack, playableArena, PLAYABLE_ARENAS } from './arena-catalog.js';
 import {MatchFriends} from './match-friends.js';
@@ -205,6 +205,7 @@ function setBackground(index) {
   currentBg = i;
   $('stage').className = 'bg-' + i;
   $('scenery').innerHTML = backgroundHTML(i);
+  $('titleScenery').dataset.arena=i;
   $('titleScenery').innerHTML = panoramaHTML(i,{scroll:true});
 }
 
@@ -2249,11 +2250,32 @@ let menuTravel=0;
 let groundFight=null;
 let spaceContact=0;
 const drifters=[{x:.16,y:.58,vx:.17,vy:-.10,spin:34,angle:0},{x:.87,y:.38,vx:-.19,vy:.08,spin:-51,angle:25}];
-const arenaPeriods=[
-  [[32],[55],[220]],[[60,14,1],[72],[216]],[[67],[820],[820]],
-  [[290],[25],[150]],[[82,101],[34.5],[207]],
-  ...Array.from({length:9},()=>[[600],[600],[600]]),
-];
+const rideHeight={1:12,3:15,6:4,10:10};
+
+function paintedTrainHeight(scene,now){
+  if(!groundFight)return 65;
+  const cached=groundFight.trainHeight;
+  if(cached&&now-cached.time<250)return cached.height;
+  const image=$('titleScenery').querySelector('.painted-frame');
+  if(!image?.naturalWidth)return 65;
+  const frame=image.getBoundingClientRect();
+  const artHeight=Math.max(frame.height,frame.width*image.naturalHeight/image.naturalWidth);
+  const roof=frame.top+frame.height/2+(.615-.5)*artHeight;
+  const height=scene.getBoundingClientRect().bottom-roof;
+  groundFight.trainHeight={height,time:now};
+  return height;
+}
+function poseKnockout(foe,position,knocked){
+  foe.classList.toggle('deck-ko',knocked>0);
+  if(!knocked)return;
+  const svg=foe.querySelector('.fsvg');
+  const body=svg?.querySelector('.stage-character');
+  if(!body)return;
+  position.koBounds??=body.getBBox();
+  const angle=Math.min(90,knocked*310);
+  body.setAttribute('transform',groundedFall(position.koBounds,angle,Number(svg.dataset.sole)||163));
+}
+
 function animateMenu(now){
   menuFrame=0;
   if(currentScreen!=='menu'||!matchMedia('(prefers-reduced-motion:no-preference)').matches){
@@ -2266,17 +2288,8 @@ function animateMenu(now){
   const scene=$('menuDuel');
   const width=scene.clientWidth;
   if(width){
-    const names=['distance','ground','obstacles'];
     const surface=TERRAIN[fav.bg];
-    arenaPeriods[fav.bg].forEach((layer,i)=>{
-      if(i===1&&surface){
-        scene.style.setProperty('--scroll-ground',-(menuTravel*surface.speed%surface.width)+'px');
-        return;
-      }
-      const rate=[12,31,43][i];
-      const offset=layer.map(period=>-(menuTravel*rate%period)+'px').join(',');
-      scene.style.setProperty('--scroll-'+names[i],offset);
-    });
+    if(surface)scene.style.setProperty('--scroll-ground',-(menuTravel*surface.speed%surface.width)+'px');
     if(fav.bg===4)driftInSpace(now,dt,width,scene.clientHeight);
     else moveGroundFighters(now,dt,width);
   }
@@ -2289,7 +2302,11 @@ function moveGroundFighters(now,dt,width){
   const position=groundFight;
   const reach=Math.min(fav.bg===2?52:66,width*.17);
   const terrain=TERRAIN[fav.bg];
-  const surfaceAt=x=>terrain?sampleTerrain(terrain,x+menuTravel*terrain.speed):{height:0,lift:0,airborne:false};
+  const trainRoof=fav.bg===5?paintedTrainHeight(scene,now):null;
+  const surfaceAt=x=>{
+    if(trainRoof!==null)return {height:trainRoof,lift:0,airborne:false};
+    return terrain?stageSurface(terrain,x+menuTravel*terrain.speed):{height:0,lift:0,airborne:false};
+  };
   if(!position.contact){
     position.player=Math.min(home+14,position.player+dt*12);
     position.foe-=dt*126;
@@ -2308,21 +2325,17 @@ function moveGroundFighters(now,dt,width){
   const playerX=position.player+(home-position.player)*returning;
   const foeX=position.foe-knocked*112;
   const playerSurface=surfaceAt(playerX),foeSurface=surfaceAt(foeX);
-  const platformBob=fav.bg===3||fav.bg===10?Math.sin(now*.004)*5:0;
+  const deck=rideHeight[fav.bg]||0;
   scene.classList.toggle('ground-walk',FOOT_ARENAS.has(fav.bg)&&!fight&&!playerSurface.airborne);
   scene.classList.toggle('terrain-jump',playerSurface.airborne);
   const player=$('menuFighter'),foe=$('menuFoe');
-  const y=(surface,previous)=>{
-    const target=-surface.height-surface.lift;
-    return surface.airborne||previous===undefined?target:previous+(target-previous)*(1-Math.exp(-dt*26));
-  };
-  position.playerY=y(playerSurface,position.playerY);
-  position.foeY=y(foeSurface,position.foeY);
+  const y=surface=>-surface.height-surface.lift-deck;
   player.style.setProperty('--actor-x',playerX+'px');
-  player.style.setProperty('--actor-y',(position.playerY+platformBob)+'px');
+  player.style.setProperty('--actor-y',y(playerSurface)+'px');
   foe.style.setProperty('--actor-x',foeX+'px');
-  foe.style.setProperty('--actor-y',(knocked?-foeSurface.height+8:position.foeY-platformBob)+'px');
-  foe.style.setProperty('--actor-rotate',knocked?'86deg':'0deg');
+  // A fallen opponent follows the surface, without taking the obstacle jump.
+  foe.style.setProperty('--actor-y',(knocked?-foeSurface.height-deck+(foeSurface.drop||0):y(foeSurface))+'px');
+  poseKnockout(foe,position,knocked);
   scene.style.setProperty('--ground-hit-x',(position.player+reach*.57)+'px');
   if(knocked&&foeX < -85){
     groundFight=null;
@@ -2391,7 +2404,8 @@ function nextMenuOpponent(){
   menuFoePreset=roster.length?roster[Math.floor(Math.random()*roster.length)]:arenaFoes[fav.bg][0];
   const foe=$('menuFoe');
   foe.classList.toggle('ufo',menuFoePreset==='ufo');
-  $('menuFoeArt').innerHTML=fighterSVG('guest',FIGHTER_PRESETS[menuFoePreset==='ufo'?'alien':menuFoePreset],{effects:false});
+  foe.classList.remove('deck-ko');
+  $('menuFoeArt').innerHTML=fighterSVG('guest',FIGHTER_PRESETS[menuFoePreset==='ufo'?'alien':menuFoePreset],{effects:false,grounded:fav.bg!==4});
   const scene=$('menuDuel');
   setMenuMoves(scene);
   menuFoeFingers=pickDifferent([1,2,3,4,5],menuFoeFingers);
@@ -2408,16 +2422,19 @@ function paintMenuFighters(){
     menuFrame=requestAnimationFrame(animateMenu);
   }
   const player=$('menuFighterArt');
-  const art=fighterSVG('host',fighterLook,{effects:false});
+  const art=fighterSVG('host',fighterLook,{effects:false,grounded:fav.bg!==4});
   if(player.innerHTML!==art)player.innerHTML=art;
   if(currentScreen==='menu'&&(scene.dataset.arena!==String(fav.bg)||!$('menuFoeArt').innerHTML)){
     scene.dataset.arena=fav.bg;
+    if(fav.bg!==4)scene.style.setProperty?.('--ride-height',(rideHeight[fav.bg]||0)+'px');
     const terrain=TERRAIN[fav.bg];
     scene.classList.toggle('menu-terrain',!!terrain);
     if(terrain){
+      scene.style.setProperty?.('--rest-floor',(stageSurface(terrain,0).height+(rideHeight[fav.bg]||0))+'px');
       const ground=scene.querySelector('.menu-ground');
       ground?.style.setProperty('--terrain-image',`url("${terrainImage(terrain)}")`);
-      ground?.style.setProperty('--terrain-height',terrain.height+'px');
+      ground?.style.setProperty('--terrain-height',(terrain.height+(terrain.bleed||0))+'px');
+      ground?.style.setProperty('--terrain-bleed',(terrain.bleed||0)+'px');
       ground?.style.setProperty('--terrain-width',terrain.width+'px');
     }
     nextMenuOpponent();
