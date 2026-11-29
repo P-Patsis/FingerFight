@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android" android:duration="620">
+ <propertyValuesHolder android:propertyName="scaleX" android:valueFrom=".53" android:valueTo=".60" android:valueType="floatType"/>
+ <propertyValuesHolder android:propertyName="scaleY" android:valueFrom=".53" android:valueTo=".60" android:valueType="floatType"/>
+</objectAnimator>

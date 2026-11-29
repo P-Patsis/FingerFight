@@ -42,3 +42,54 @@ CREATE INDEX IF NOT EXISTS contact_cards_expiry ON contact_cards(expires);
 
 CREATE TABLE IF NOT EXISTS google_identities(subject TEXT PRIMARY KEY,user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS google_handoffs(hash TEXT PRIMARY KEY,creator TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,creator_session TEXT NOT NULL,challenge TEXT NOT NULL,nonce TEXT NOT NULL,platform TEXT NOT NULL,action TEXT NOT NULL,expires INTEGER NOT NULL,subject TEXT,grant_hash TEXT);
+
+-- Friend request push migration. Apply this block before deploying the Worker.
+CREATE TABLE IF NOT EXISTS friend_push_outbox(
+  id TEXT PRIMARY KEY, device_id TEXT NOT NULL REFERENCES push_devices(id) ON DELETE CASCADE,
+  friend_id TEXT NOT NULL REFERENCES friends(id) ON DELETE CASCADE,
+  attempts INTEGER NOT NULL DEFAULT 0, next_attempt INTEGER NOT NULL,
+  UNIQUE(device_id,friend_id)
+);
+CREATE INDEX IF NOT EXISTS friend_push_outbox_due ON friend_push_outbox(next_attempt);
+CREATE TRIGGER IF NOT EXISTS queue_friend_request_push AFTER INSERT ON friends
+WHEN NEW.status='pending' BEGIN
+  INSERT OR IGNORE INTO friend_push_outbox(id,device_id,friend_id,next_attempt)
+  SELECT lower(hex(randomblob(16))),d.id,NEW.id,unixepoch() FROM push_devices d
+  JOIN sessions s ON s.hash=d.session_hash AND s.user_id=d.user_id
+  WHERE d.user_id=NEW.recipient AND s.expires>unixepoch();
+END;
+
+CREATE TABLE IF NOT EXISTS async_matches(
+ id TEXT PRIMARY KEY REFERENCES matches(id) ON DELETE CASCADE,
+ revision INTEGER NOT NULL DEFAULT 0,
+ phase TEXT NOT NULL DEFAULT 'invite',
+ answer INTEGER,
+ deadline INTEGER NOT NULL,
+ last_round TEXT
+);
+CREATE TABLE IF NOT EXISTS async_push(
+ id TEXT PRIMARY KEY,
+ match_id TEXT NOT NULL REFERENCES async_matches(id) ON DELETE CASCADE,
+ revision INTEGER NOT NULL,
+ device_id TEXT NOT NULL REFERENCES push_devices(id) ON DELETE CASCADE,
+ attempts INTEGER NOT NULL DEFAULT 0,
+ next_attempt INTEGER NOT NULL,
+ UNIQUE(match_id,revision,device_id)
+);
+
+CREATE TABLE IF NOT EXISTS live_turn_checkpoints(
+ match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+ player TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ settings TEXT NOT NULL,
+ rounds TEXT NOT NULL,
+ length INTEGER NOT NULL,
+ PRIMARY KEY(match_id,player)
+);
+
+CREATE TABLE IF NOT EXISTS async_room_codes(
+ code TEXT PRIMARY KEY,
+ match_id TEXT NOT NULL UNIQUE,
+ host TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ settings TEXT NOT NULL,
+ expires INTEGER NOT NULL
+);

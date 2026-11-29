@@ -22,7 +22,7 @@ test('default matches have two lives and shrink after round four to two fingers'
 
 test('players get the exact notice only when fingers actually decrease',()=>{
   const s=normalizeSettings({maxFingers:5});
-  assert.deepEqual([1,4,5,6,7,8,9,10,99].map(r=>shrinkNotice(s,r)),['','','Fingers reduced to 4','','Fingers reduced to 3','','Fingers reduced to 2','','']);
+  assert.deepEqual([1,4,5,6,7,8,9,10,99].map(r=>shrinkNotice(s,r)),['','','Up to 4 fingers','','Up to 3 fingers','','Up to 2 fingers','','']);
   assert.equal(shrinkNotice({...s,shrink:false},6),'');
 });
 
@@ -34,14 +34,14 @@ test('photo warning text is exact and only photo views carry it', () => {
 });
 
 test('turn messages', () => {
-  assert.equal(TURN_SHOW, 'Your turn to show fingers'); assert.equal(TURN_GUESS, 'Your turn to guess');
-  assert.equal(turnMessage(true), 'Your turn to show fingers'); assert.equal(turnMessage(false), 'Your turn to guess');
+  assert.equal(TURN_SHOW, 'Show fingers'); assert.equal(TURN_GUESS, 'Guess the count');
+  assert.equal(turnMessage(true), 'Show fingers'); assert.equal(turnMessage(false), 'Guess the count');
 });
 
-test('HIT! feedback stays half a second longer than before (1300 ms)', () => {
-  assert.equal(HIT_MS, 1300 + 500);
+test('Hit feedback allows another second to read the outcome', () => {
+  assert.equal(HIT_MS, 2800);
   const src = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
-  assert.ok(src.includes("showBanner('HIT!', text, HIT_MS, 'good')"), 'the banner says HIT! for HIT_MS');
+  assert.ok(src.includes("showBanner('Hit', '', HIT_MS, 'good')"), 'the banner says Hit for HIT_MS');
 });
 
 test('camera auto-start: one try, never while busy or after a failure, never when ready', () => {
@@ -52,11 +52,11 @@ test('camera auto-start: one try, never while busy or after a failure, never whe
   assert.equal(autoCameraWanted(), true);
 });
 
-test('the lobby starts the camera by itself and shows the button only on failure', () => {
+test('the lobby starts camera preparation and exposes retry through Ready', () => {
   const src = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
   assert.ok(/autoCameraWanted\(\{ ready: camReady, busy: camBusy, failed: camAutoFailed \}\)\) enableCamera\(\)/.test(src));
-  assert.ok(src.includes("$('camBtn').hidden = camReady || camBusy;"));
-  assert.ok(src.includes("camAutoFailed = true; $('camBtn').disabled = false"), 'failure shows the button again');
+  assert.match(src,/camAutoFailed\?'Retry camera'/);
+  assert.doesNotMatch(src,/startBtn'\)\.disabled[^;]*!camReady/);
 });
 
 function fakeCtx() {

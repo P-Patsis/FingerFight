@@ -33,13 +33,45 @@ test('debug signing stays within FingerFight', () => {
   assert.match(gradle, /storeFile file\("\.\.\/\.\.\/\.android-tools\/debug.keystore"\)/);
   assert.doesNotMatch(gradle, /\.\.\/\.\.\/\.\.\/\.android-tools/);
 });
-test('startup themes show puppet/name artwork on older Android and launcher artwork plus branding on Android 12+',()=>{
+test('startup title stays with the centered hand on all Android versions, with no bottom branding',()=>{
  const styles=new Map();
  const overlay=path=>{for(const m of read(path).matchAll(/<style name="([^"]+)" parent="([^"]+)"\s*(?:\/>|>([\s\S]*?)<\/style>)/g))styles.set(m[1],{parent:m[2],items:Object.fromEntries([...(m[3]||'').matchAll(/<item name="([^"]+)">([^<]+)<\/item>/g)].map(x=>[x[1],x[2]]))});};
  const resolve=(name,seen=new Set())=>{if(!styles.has(name))return{};assert.ok(!seen.has(name),'theme parent cycle');seen.add(name);const s=styles.get(name);return{...resolve(s.parent,seen),...s.items};};
  overlay('android/app/src/main/res/values/styles.xml');let theme=resolve('AppTheme.NoActionBarLaunch');assert.equal(theme.windowSplashScreenAnimatedIcon,'@drawable/startup_mark');assert.equal(theme.postSplashScreenTheme,'@style/AppTheme.NoActionBar');
- overlay('android/app/src/main/res/values-v31/styles.xml');theme=resolve('AppTheme.NoActionBarLaunch');assert.equal(theme.windowSplashScreenAnimatedIcon,'@null');assert.equal(theme['android:windowSplashScreenAnimatedIcon'],'@null');assert.equal(theme['android:windowSplashScreenBrandingImage'],'@drawable/startup_name');
- overlay('android/app/src/main/res/values-v33/styles.xml');theme=resolve('AppTheme.NoActionBarLaunch');assert.equal(theme['android:windowSplashScreenBehavior'],'icon_preferred');assert.equal(theme['android:windowSplashScreenBrandingImage'],'@drawable/startup_name');
- for(const path of ['android/app/src/main/res/drawable/startup_mark.xml','android/app/src/main/res/drawable/startup_name.xml']){const art=read(path);assert.match(art,/Finger Fight startup artwork/);assert.match(art,/android:pathData=/);}
+ overlay('android/app/src/main/res/values-v31/styles.xml');theme=resolve('AppTheme.NoActionBarLaunch');assert.equal(theme.windowSplashScreenAnimatedIcon,'@drawable/startup_roulette');assert.equal(theme['android:windowSplashScreenAnimatedIcon'],'@drawable/startup_roulette');assert.equal(theme['android:windowSplashScreenBrandingImage'],'@null');
+ overlay('android/app/src/main/res/values-v33/styles.xml');theme=resolve('AppTheme.NoActionBarLaunch');assert.equal(theme['android:windowSplashScreenBehavior'],'icon_preferred');assert.equal(theme['android:windowSplashScreenBrandingImage'],'@null');
+ for(const path of ['android/app/src/main/res/drawable/startup_mark.xml']){const art=read(path);assert.match(art,/Finger Fight startup artwork/);assert.match(art,/android:pathData=/);}
  assert.doesNotMatch(read('android/app/src/main/res/values/styles.xml'),/@drawable\/fingerfight/);
+});
+
+test('startup uses the native roulette and original puppet paths',()=>{
+  const html=read('index.html');
+  assert.doesNotMatch(html,/id="startupSplash"|js\/splash\.js/);
+  const art=read('android/app/src/main/res/drawable-v31/startup_roulette.xml');
+  assert.match(art,/<animated-vector/);
+  const poses=['cartoon_5','robot_2','frog_4','goldhand_3','neon_1','paw_5','dragon_2','duck_4'];
+  for(const [i,id] of poses.entries()){
+    const puppet=read('android/app/src/main/res/drawable/puppet_'+id+'.xml');
+    const path=puppet.match(/android:pathData="([^"]+)"/)[1];
+    assert.ok(art.includes(path));
+    assert.ok(art.includes('@animator/startup_pose_'+i));
+    assert.match(read('android/app/src/main/res/animator/startup_pose_'+i+'.xml'),/android:duration="2240"/);
+  }
+  const activity=read('android/app/src/main/java/io/github/ppatsis/fingerfight/MainActivity.java');
+  assert.match(activity,/SplashScreen.installSplashScreen/);
+  assert.match(activity,/splash.setKeepOnScreenCondition/);
+});
+
+test('splash and title screen use the same gradient and letter outlines',()=>{
+ const title=read('assets/title.svg');
+ const art=read('android/app/src/main/res/drawable-v31/startup_roulette.xml');
+ assert.match(read('index.html'),/src="assets\/title.svg" alt="Finger Fight"/);
+ for(const color of ['#fde047','#f97316','#dc2626']){
+  assert.ok(title.includes(color));
+  assert.ok(art.includes(color));
+ }
+ for(const [,path] of title.matchAll(/ d="([^"]+)"/g))assert.ok(art.includes(path));
+ assert.match(art,/name="splash_logo" android:animation="@animator\/startup_logo_motion"/);
+ const last=read('android/app/src/main/res/animator/startup_pose_7.xml');
+ assert.match(last,/android:fraction="1" android:value="1"/);
 });

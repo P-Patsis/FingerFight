@@ -338,10 +338,10 @@ test('no ad SDK or payment code anywhere in the web app', () => {
   for (const f of files) assert.ok(!/adsbygoogle|googletag|admob|ca-app-pub|stripe\.com|paypal|billingclient|googlesyndication/i.test(read(f).replace(/\/\/.*$/gm, '')), f + ' has no ad/payment SDK');
 });
 
-test('the end screen reserves a labelled inactive ad slot below the carousel, with no ad code', () => {
+test('the end screen keeps the inactive ad slot hidden, with no ad code', () => {
   const html = read('index.html');
   const over = html.slice(html.indexOf('<section id="over"'), html.indexOf('</section>', html.indexOf('<section id="over"')));
-  assert.ok(/<div id="adSlot"[^>]*>Advertisement<\/div>/.test(over), 'a visible labelled placeholder');
+  assert.ok(/<div id="adSlot"[^>]* hidden[^>]*>Advertisement<\/div>/.test(over), 'the inactive slot is hidden');
   assert.ok(over.indexOf('id="adSlot"') > over.indexOf('id="collage"')&&over.indexOf('id="adSlot"')<over.indexOf('id="againBtn"'), 'below the photos, above match actions');
   assert.ok(!/<(script|iframe|img|ins)\b/.test(over));
   assert.match(read('css/style.css'), /\.ad-slot \{[^}]*min-height: 50px/);
@@ -445,37 +445,29 @@ test('items can be loaded from any base path and a broken item is skipped, not f
 test('Store unlocks unowned items; Customise equips and reorders the owned collection with colours and effects', async () => {
   unlock.setUnlockProvider(unlock.stubProvider);
   await loadCatalog(); resetItems(); await loadCatalog();
-  assert.ok($('storeBtn') && $('storeBack') && $('storeGrid') && $('storePreview'));
   $('storeBtn').onclick();
-  assert.deepEqual(b.visible(), ['store']);
-  assert.equal($('wearCard').parentElement, $('wearSlotStore'), 'the Wearing card lives in the Store');
-  let gridId = 'storeGrid';
-  const cards = () => $(gridId).children.filter(c => c.matches('.item-card'));
-  await until(() => cards().length === catalog().filter(e=>!e.free).length, 'one card per item');
-  const card = id => cards().find(c => c.dataset.id === id);
-  const unlockBtn = id => card(id).children.find(c => c.dataset?.act === 'unlock');
+  const items=row=>row.children[1].children;
+  const packs=$('puppetPackList').children;
+  const sizes=packs.map(row=>items(row).length);
+  assert.ok(Math.max(...sizes)-Math.min(...sizes)<=1,'pack sizes stay balanced');
+  assert.deepEqual(new Set(packs.flatMap(row=>items(row).map(tile=>tile.dataset.id))),new Set(catalog().filter(item=>!item.free).map(item=>item.id)));
+  const pack=packs.find(row=>items(row).some(tile=>tile.dataset.id==='ruby'));
+  const granted=items(pack).map(tile=>tile.dataset.id);
+  assert.match(pack.children[2].textContent,/Watch ad.*demo/);
   const stackIds = () => JSON.parse(globalThis.localStorage.getItem('ff-stack') || '[]').map(x => x.id);
-  const rows = () => $('wearList').children.filter(li => !li.classList.contains('base')).map(li => li.dataset.id);   // top first
+  const rows = () => $('wearList').children.filter(li => !li.classList.contains('base')).map(li => li.dataset.id);
   const row = id => $('wearList').children.find(li => li.dataset.id === id);
   const btn = (id, act) => row(id).children.find(c => c.dataset?.act === act);
-  // no Equip / Take off buttons any more; locked items have the unlock button, owned ones are plain tappable cards
-  for (const c of cards()) assert.ok(!c.children.some(x => /^(equip|off)$/.test(x.dataset?.act || '')));
-  assert.ok(unlockBtn('ruby') && !card('goldring')); assert.match(unlockBtn('ruby').textContent, /Watch ad.*demo/);
-  assert.ok(cards().every(c=>c.classList.contains('locked')));
-  // filters
-  const chip = (box, v) => $(box).children.find(x => x.dataset.value === v);
-  chip('storeCats', 'animal').onclick();
-  assert.deepEqual(cards().map(c => c.dataset.id), filterCatalog(catalog(), { category: 'animal' }).filter(e=>!e.free).map(e => e.id));
-  chip('storeCats', 'all').onclick(); chip('storeLayers', 'ring').onclick();
-  assert.deepEqual(cards().map(c => c.dataset.id), filterCatalog(catalog(),{layer:'ring'}).filter(e=>!e.free).map(e=>e.id));
-  await unlockBtn('ruby').onclick();
-  await until(()=>!card('ruby'),'obtained item leaves Store');
-  assert.match($('storeMsg').textContent,/Ruby ring unlocked/);
+  const cards=()=>$('profileGrid').children.filter(c=>c.matches('.item-card')&&c.dataset.id!=='skeleton');
+  const card=id=>cards().find(c=>c.dataset.id===id);
+  const chip=(box,v)=>$(box).children.find(x=>x.dataset.value===v);
+  await pack.children[2].onclick();
+  assert.match($('storeMsg').textContent,/Puppet pack unlocked/);
   assert.deepEqual(stackIds(),[],'unlock does not equip');
-  $('storeCustomise').onclick();gridId='profileGrid';
-  assert.deepEqual(b.visible(),['profile']);
+  $('storeCustomise').onclick();
+  assert.equal($('styleCard').parentElement,$('handEditorBody'));
   chip('profileLayers','ring').onclick();
-  assert.ok(card('ruby')&&!card('ornate'),'Customise contains owned items only');
+  assert.ok(card('ruby')&&Boolean(card('ornate'))===granted.includes('ornate'),'Customise contains owned items only');
   // TAP: wear, in tap order; the second ring stacks too; tapping again takes that one off
   card('goldring').onclick(); card('silverring').onclick();
   assert.deepEqual(stackIds(), ['goldring', 'silverring']);
@@ -490,7 +482,7 @@ test('Store unlocks unowned items; Customise equips and reorders the owned colle
   card('ruby').onclick();
   assert.deepEqual(stackIds(), ['silverring', 'goldring', 'ruby']);
   assert.match($('storeLoadout').textContent, /Ruby ring/);
-  assert.deepEqual(JSON.parse(globalThis.localStorage.getItem('ff-owned')), ['ruby']);
+  assert.deepEqual(JSON.parse(globalThis.localStorage.getItem('ff-owned')), granted);
   // MANUAL REORDER with the arrows
   assert.deepEqual(rows(), ['ruby', 'goldring', 'silverring']);
   assert.equal(btn('ruby', 'up').disabled, true, 'already on top'); assert.equal(btn('silverring', 'down').disabled, true, 'already next to the hand');
@@ -518,54 +510,40 @@ test('Store unlocks unowned items; Customise equips and reorders the owned colle
   assert.ok($('catColor').children.some(c => c.classList.contains('cprow')), 'rings have their own colour picker now');
   // EFFECTS: pick them like any item
   chip('profileLayers', 'effect').onclick();
-  assert.deepEqual(cards().map(c => c.dataset.id), ['sparkles', 'bubbles', 'glow', 'embers']);
+  assert.ok(['sparkles','bubbles','glow','embers'].every(id=>card(id)));
   card('bubbles').onclick(); card('glow').onclick();
   assert.deepEqual(stackIds().slice(-2), ['bubbles', 'glow']);
   assert.ok($('catColor').children.some(c => c.dataset?.act === undefined && c.classList.contains('ctl')), 'the Effect category has its colour panel');
-  // the preview and the Test snap button: the simulator has no camera, so it says so and still bursts the preview
-  await $('storeSnap').onclick();
-  assert.match($('wearMsg').textContent, /simulator has no camera/);
-  // PROFILE: the same card and the owned items
-  $('profileBack').onclick();
-  $('profileBtn').onclick();
-  chip('profileLayers','base').onclick();
-  assert.deepEqual(b.visible(), ['profile']);
-  assert.equal($('wearTop').parentElement, $('cWearTop'), 'the preview moved to the Profile customise area');
-  const pcards = () => $('profileGrid').children.filter(c => c.matches('.item-card'));
-  assert.deepEqual(new Set(pcards().map(c => c.dataset.id)), new Set(['cartoon', 'robot', 'neon', 'paw', 'gauntlet', 'lowpoly', 'frog', 'duck', 'toybrick', 'floppy', 'gridmesh', 'bone', 'sand', 'inksketch', 'hook', 'comic', 'elemental', 'chameleon', 'ghost']), 'the Hand category holds the hands you own (there is no separate hand row)');
-  $('profileLayers').children.find(x => x.dataset.value === 'glove').onclick();
-  pcards().find(c => c.dataset.id === 'whiteglove').onclick();
-  assert.equal(stackIds().at(-1), 'whiteglove');
-  pcards().find(c => c.dataset.id === 'whiteglove').onclick();
-  assert.ok(!stackIds().includes('whiteglove'));
-  assert.ok(row('goldring') && btn('goldring', 'up'), 'reorder works here too');
-  $('profileBack').onclick();
-  $('storeBtn').onclick();
-  assert.equal($('wearTop').parentElement, $('sWearTop'));
+  $('handEditorDone').onclick();
+  assert.deepEqual(b.visible(),['store']);
+  assert.equal($('wearTop').parentElement,$('sWearTop'));
   $('storeClear').onclick();
-  assert.deepEqual(stackIds(), []); assert.equal(globalThis.localStorage.getItem('ff-puppet') !== null || true, true);
+  assert.deepEqual(stackIds(),[]);
   $('storeBack').onclick();
   assert.deepEqual(b.visible(), ['menu']);
 });
 
-test('Store keeps refused unlocks, hides obtained items and explains an exhausted category', async () => {
+test('A refused pack unlock preserves already owned items and allows a retry', async () => {
+  resetItems();await loadCatalog();
   $('storeBtn').onclick();
-  $('storeLayers').children.find(c=>c.dataset.value==='ring').onclick();
-  const card=()=>$('storeGrid').children.find(c=>c.dataset.id==='ornate');
-  const unlockButton=()=>card().children.find(c=>c.dataset.act==='unlock');
-  assert.ok(card());
+  const locked=$('puppetPackList').children.flatMap(row=>row.children[1].children).find(tile=>tile.children[2].textContent==='Locked');
+  const sampled=locked.dataset.id;
+  const pack=()=>$('puppetPackList').children.find(row=>row.children[1].children.some(tile=>tile.dataset.id===sampled));
+  const ownedBefore=localStorage.getItem('ff-owned');
   try {
     unlock.setUnlockProvider({name:'refused',request:async()=>({granted:false,error:'not completed'})});
-    await unlockButton().onclick();assert.ok(card());assert.match($('storeMsg').textContent,/Not unlocked/);
-    unlock.setUnlockProvider(unlock.stubProvider);await unlockButton().onclick();
-    assert.equal(card(),undefined);
-    assert.ok(!$('storeGrid').children.some(c=>c.dataset.id));
-    assert.match($('storeGrid').children[0].textContent,/own everything/);
+    await pack().children[2].onclick();
+    assert.match($('storeMsg').textContent,/not completed/i);
+    assert.equal(pack().children[2].disabled,false);
+    assert.equal(localStorage.getItem('ff-owned'),ownedBefore);
+    unlock.setUnlockProvider(unlock.stubProvider);
+    await pack().children[2].onclick();
+    assert.equal(pack().children[2].textContent,'Unlocked');
     $('storeCustomise').onclick();
-    $('profileLayers').children.find(c=>c.dataset.value==='ring').onclick();
-    assert.ok($('profileGrid').children.some(c=>c.dataset.id==='ornate'));
-    $('profileBack').onclick();
-  } finally { unlock.resetUnlockProvider(); }
+    $('profileLayers').children.find(c=>c.dataset.value===entryOf(sampled).layer).onclick();
+    assert.ok($('profileGrid').children.some(c=>c.dataset.id===sampled));
+    $('handEditorDone').onclick();$('storeBack').onclick();
+  } finally {unlock.resetUnlockProvider();}
 });
 
 test('the service worker precaches every new module and every item and skin file, so the Store works offline', async () => {

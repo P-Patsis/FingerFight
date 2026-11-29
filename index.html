@@ -81,13 +81,14 @@
       </div>
       <p id="nameNote" class="fine"></p>
     </div>
-    <div id="fighterSlotProfile"><details id="fighterOptions" class="card"><summary><span id="fighterMini" aria-hidden="true"></span><span>Customise Fighter</span></summary><div class="fighter-preview-layout"><div id="fighterPreview" aria-label="Fighter preview"></div><div class="fighter-controls"><button id="randomFighter" class="btn small ghost" type="button">Randomise fighter</button><div id="fighterTabs" class="fighter-tabs" aria-label="Fighter categories"></div></div></div><div id="fighterPalettes"></div></details></div>
-    <div id="styleSlotProfile"></div>
-    <div class="card" id="favCard">
-      <h3 class="card-h">Favourites</h3>
-      <div class="set col"><div class="set"><span>Favourite background</span><button id="randomFavArena" class="btn small ghost arena-dice" type="button" aria-label="Randomise favourite arena" title="Randomise favourite arena">⚄</button></div><div id="favBgPicker" class="hrow fav-row" aria-label="Favourite background"></div></div>
-      <div class="set col"><span>Favourite song</span><div id="favSongPicker" class="hrow fav-row" aria-label="Favourite song"></div></div>
+    <div class="lobby-tiles profile-tiles">
+      <button id="profileFighter" class="lobby-tile" type="button" aria-haspopup="dialog"><span id="profileFighterMini" class="lobby-tile-art" aria-hidden="true"></span><strong>Fighter</strong></button>
+      <button id="profileArena" class="lobby-tile" type="button" aria-haspopup="dialog"><span id="profileArenaMini" class="lobby-tile-art arena-preview" aria-hidden="true"></span><strong>Arena</strong><small id="profileArenaLabel"></small></button>
+      <button id="profileMusic" class="lobby-tile" type="button" aria-haspopup="dialog"><span class="lobby-tile-art lobby-music-art" aria-hidden="true">♫</span><strong>Music</strong><small id="profileMusicLabel"></small></button>
     </div>
+    <div id="fighterSlotProfile" hidden><details id="fighterOptions" class="card"><summary><span id="fighterMini" aria-hidden="true"></span><span>Customise Fighter</span></summary><div class="fighter-preview-layout"><div id="fighterPreview" aria-label="Fighter preview"></div><div class="fighter-controls"><button id="randomFighter" class="btn small ghost" type="button">Randomise fighter</button><div id="fighterTabs" class="fighter-tabs" aria-label="Fighter categories"></div></div></div><div id="fighterPalettes"></div></details></div>
+    <button id="profileHand" class="lobby-summary hand-summary" type="button" aria-haspopup="dialog"><canvas id="profileHandMini" width="80" height="60" aria-hidden="true"></canvas><strong>Hand Appearance</strong><span id="profileHandMode"></span><span class="lobby-chevron" aria-hidden="true">›</span></button>
+    <div id="styleSlotProfile" hidden></div>
     <details class="card" id="profileAppSettings"><summary>App settings</summary>
       <div id="appSlotProfile"></div><button id="firstCamera" class="btn small ghost" hidden>Allow camera</button><p id="firstStatus" class="msg" role="status" hidden></p>
       <div id="profileNotifySlot" hidden></div>
@@ -98,7 +99,7 @@
 
   <section id="social" class="screen" hidden>
     <div class="topbar"><button id="socialBack" class="btn small">← Back</button></div>
-    <h2 id="socialTitle">Friends</h2>
+    <h2 id="socialTitle" class="logo small">Friends</h2>
     <div id="friendsContent">
       <div class="row wrap" id="friendIdentity"><p id="socialIdentity"></p><button id="accountCopyCode" class="btn small ghost" hidden>Copy</button></div><button id="friendShare" class="btn" hidden>Invite a friend</button>
       <div id="socialMembers" hidden>
@@ -136,15 +137,12 @@
     <div class="topbar"><button id="storeBack" class="btn small">← Back</button></div>
     <h2 class="logo small">STORE</h2>
     <details id="storeDevTools" class="card" hidden><summary>Developer tools</summary><button id="storeReset" type="button" class="btn small danger">Reset Store unlocks</button></details>
-    <button id="storeCustomise" class="btn ghost">Customise owned items</button>
+    <button id="storeCustomise" class="btn">Customise owned items</button>
     <div id="storeSticky" class="store-sticky stuck">
     <div id="wearSlotStore"></div>
-    <div id="storeCats" class="chips hrow" aria-label="Category"></div>
-    <div id="storeLayers" class="chips hrow" aria-label="Item type"></div>
     </div>
     <details id="fighterOutfitStore" class="card" hidden><summary>Fighter outfit packs</summary><div id="fighterPackList"></div></details>
     <details id="puppetPackStore" class="card" hidden><summary>Puppet packs</summary><div id="puppetPackList"></div></details>
-    <div id="storeGrid" class="store-grid hrow items-row"></div>
     <div id="sWearList"></div>
     <p id="storeMsg" class="msg" role="status"></p>
     <p class="fine">Preview items for free before unlocking. Equip your collection in Customise.</p>
@@ -155,65 +153,109 @@
     <div class="topbar"><button id="statsBack" class="btn small">← Back</button></div>
     <h2 class="logo small">STATS</h2>
     <div class="card" id="statsCard">
-      <div class="set"><span>Matches</span><b id="stMatches">0</b></div>
-      <div class="set"><span>Wins</span><b id="stWins">0</b></div>
-      <div class="set"><span>Losses</span><b id="stLosses">0</b></div>
-      <div class="set"><span>Win rate</span><b id="stRate">-</b></div>
-      <div class="set"><span>Favourite number <em class="fine-inline">(shown most)</em></span><b id="stFavShown">-</b></div>
-      <div class="set"><span>Favourite guess <em class="fine-inline">(guessed most)</em></span><b id="stFavGuess">-</b></div>
-      <p id="practiceStats"></p>
+      <h3 class="card-h">Multiplayer</h3>
+      <div class="stats-feature"><div class="stats-rate" id="statsRateGraphic"><b id="stRate">-</b><span>Win rate</span></div>
+        <dl class="stats-totals"><div><dt>Matches</dt><dd id="stMatches">0</dd></div><div><dt>Wins</dt><dd id="stWins">0</dd></div><div><dt>Losses</dt><dd id="stLosses">0</dd></div></dl></div>
+      <div class="stats-favourites"><div><b id="stFavShown">-</b><span>Favourite number</span></div><div><b id="stFavGuess">-</b><span>Favourite guess</span></div></div>
     </div>
+    <div class="card stats-practice"><h3 class="card-h">Against computer</h3><p id="practiceStats"></p></div>
     <details class="card"><summary id="socialBoardTitle">Friend leaderboard</summary><div id="socialBoard"></div></details>
     <button id="statsReset" class="btn small ghost">Reset stats</button>
   </section>
 
   <!-- ===== Lobby ===== -->
   <section id="lobby" class="screen" hidden>
-    <header class="lobby-header"><button id="leaveBtn" class="btn small ghost">← Back</button>
-    <div class="lobby-top" id="privateBox">
-      <div class="room-label">MATCH CODE</div>
-      <div class="code-row">
-        <div id="roomCode" class="room-code">----</div>
-        <button id="copyBtn" class="btn small">Copy code</button>
-        <button id="shareBtn" class="btn small ghost">Share link</button>
-        <button id="inviteFriendsBtn" class="btn small ghost">Invite friend</button>
+    <div id="lobbyMain" class="lobby-main">
+      <header class="lobby-header">
+        <button id="leaveBtn" class="btn small" type="button">← Back</button>
+        <div id="privateBox" class="lobby-code"><span class="room-label">Match code</span><strong id="roomCode" class="room-code">----</strong><button id="copyBtn" class="btn small ghost" type="button" aria-label="Copy match code">Copy</button></div>
+        <h2 id="lobbyTitle" class="lobby-title" hidden>Fight lobby</h2><span id="randomNote" hidden>Random opponent</span>
+      </header>
+      <div class="lobby-invite-actions">
+        <button id="inviteFriendsBtn" class="btn small ghost" type="button" aria-haspopup="dialog">Invite friend</button>
+        <button id="shareBtn" class="btn small ghost" type="button">Share link</button>
+        <button id="lobbyAddFriend" class="btn small ghost" hidden>Add friend</button>
       </div>
+      <div class="players lobby-versus">
+        <article id="hostPlayerRow" class="pl lobby-player">
+          <span id="hostLobbyArt" class="lobby-player-art" aria-hidden="true"></span>
+          <strong id="nameHost">Host</strong><div class="lobby-ready-status"><span class="dot" id="dotHost"></span><em id="stHost"></em></div>
+        </article>
+        <span class="lobby-vs" aria-label="versus">VS</span>
+        <article id="guestPlayerRow" class="pl lobby-player">
+          <span id="guestLobbyArt" class="lobby-player-art" aria-hidden="true"></span>
+          <strong id="nameGuest">Waiting…</strong><div class="lobby-ready-status"><span class="dot" id="dotGuest"></span><em id="stGuest"></em></div>
+        </article>
+      </div>
+      <div id="lobbyJoinSlot"><div class="card lobby-join" id="joinPrompt" hidden>
+        <div id="joinText"></div>
+        <div class="row center"><button id="acceptBtn" class="btn small">Accept</button><button id="rejectBtn" class="btn small ghost">Decline</button></div>
+      </div></div>
+      <button id="openRules" class="lobby-summary" type="button" aria-haspopup="dialog"><strong>Settings</strong><span id="rulesSummary"></span><span class="lobby-chevron" aria-hidden="true">›</span></button>
+      <div class="lobby-tiles">
+        <button id="openFighter" class="lobby-tile" type="button" aria-haspopup="dialog"><span id="lobbyFighterMini" class="lobby-tile-art" aria-hidden="true"></span><strong>Fighter</strong></button>
+        <button id="openArena" class="lobby-tile" type="button" aria-haspopup="dialog"><span id="arenaMini" class="lobby-tile-art arena-preview" aria-hidden="true"></span><strong>Arena</strong><small id="arenaPickSummary"></small></button>
+        <button id="openMusic" class="lobby-tile" type="button" aria-haspopup="dialog"><span class="lobby-tile-art lobby-music-art" aria-hidden="true">♫</span><strong>Music</strong><small id="musicPickSummary"></small></button>
+      </div>
+      <button id="openHand" class="lobby-summary hand-summary" type="button" aria-haspopup="dialog"><canvas id="lobbyHandMini" width="80" height="60" aria-hidden="true"></canvas><strong>Hand Appearance</strong><span id="handPickSummary"></span><span class="lobby-chevron" aria-hidden="true">›</span></button>
+      <p id="lobbyFriendMsg" class="msg lobby-status" role="status"></p>
+      <div id="privateStart"><p id="createPrivateStatus" class="msg lobby-status" role="status"></p></div>
+      <p id="lobbyMsg" class="msg lobby-status" role="status"></p>
+      <footer id="playerActions" class="lobby-footer">
+        <p id="camStatus" class="msg lobby-status" role="status"></p>
+        <button id="startBtn" class="btn big lobby-ready" type="button" disabled>Ready to Fight</button>
+      </footer>
     </div>
-    </header>
-    <div id="friendInvitePicker" class="card" hidden><div class="row"><b>Invite a friend</b><button id="friendInviteClose" class="btn small ghost">Close</button></div><div id="friendInviteList"></div><button id="friendInviteCancel" class="btn small ghost" hidden>Cancel invitation</button><p id="friendInviteMsg" class="msg" role="status"></p></div>
-    <button id="lobbyAddFriend" class="btn small ghost" hidden>Add friend</button><p id="lobbyFriendMsg" class="msg" role="status"></p>
-    <p id="randomNote" class="msg" hidden>Random opponent.</p>
-    <div class="card" id="joinPrompt" hidden>
-      <div id="joinText"></div>
-      <div class="row center"><button id="acceptBtn" class="btn small">Accept</button><button id="rejectBtn" class="btn small ghost">Decline</button></div>
-    </div>
-    <div class="players">
-      <div id="hostPlayerRow" class="pl"><span class="dot" id="dotHost"></span><span id="nameHost">-</span><em id="stHost"></em></div>
-      <div id="guestPlayerRow" class="pl"><span class="dot" id="dotGuest"></span><span id="nameGuest">Waiting…</span><em id="stGuest"></em></div>
-      <div id="playerActions" class="row wrap"><button id="startBtn" class="btn small" disabled>Ready</button></div>
-    </div>
-    <p id="camStatus" class="msg" role="status"></p>
-    <details class="card match-settings" id="settingsCard"><summary>Match settings</summary><div class="match-settings-grid">
-      <div id="turnDurationRow" class="set"><span id="turnDurationLabel">Turn duration</span><button id="turnDuration" class="toggle" type="button" aria-label="Turn-based play" aria-pressed="false"><span>Live</span><span>Turn-based</span></button></div>
-      <div id="secondsToGuess" class="set"><span>Seconds to guess</span>
-        <div class="stepper"><button data-step="seconds:-1" class="step">−</button><b id="valSeconds">5</b><button data-step="seconds:1" class="step">+</button></div></div>
+    <section id="rulesOverlay" class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="rulesHeading" hidden>
+      <div class="lobby-panel"><header><h2 id="rulesHeading">Settings</h2><button id="closeRules" class="btn small ghost" type="button">Done</button></header>
+      <div class="lobby-panel-body"><h3 class="lobby-group-title">Match Rules</h3><p id="rulesReadOnly" class="lobby-panel-note" hidden>Rules set by the host.</p>
+    <div class="match-settings card" id="settingsCard"><div class="match-settings-grid">
+      <div id="turnDurationRow" class="lobby-duration">
+        <button id="selectLive" class="duration-choice" type="button" aria-pressed="true"><strong>Live</strong><small>Play together now</small></button>
+        <button id="turnDuration" class="duration-choice" type="button" aria-label="Turn-based play" aria-pressed="false"><strong>Turn-based</strong><small>Play on your own time</small></button>
+      </div>
+      <div id="secondsToGuess" class="set"><span>Round timer <small id="timerModeLabel">seconds</small></span>
+        <div class="stepper"><button type="button" data-step="seconds:-1" class="step" aria-label="Decrease round timer">−</button><b id="valSeconds">5</b><button type="button" data-step="seconds:1" class="step" aria-label="Increase round timer">+</button></div></div>
+      <div class="set" id="adaptiveTimerRow"><span>Adaptive round timer</span><button id="adaptiveTimerBtn" class="toggle on" type="button">On</button></div>
       <div class="set"><span>Hits to win</span>
-        <div class="stepper"><button data-step="hits:-1" class="step">−</button><b id="valHits">2</b><button data-step="hits:1" class="step">+</button></div></div>
+        <div class="stepper"><button type="button" data-step="hits:-1" class="step" aria-label="Decrease hits to win">−</button><b id="valHits">2</b><button type="button" data-step="hits:1" class="step" aria-label="Increase hits to win">+</button></div></div>
       <div class="set"><span>Max fingers</span>
-        <div class="stepper"><button data-step="maxFingers:-1" class="step">−</button><b id="valMax">5</b><button data-step="maxFingers:1" class="step">+</button></div></div>
-      <div class="set"><span>Fewer fingers as the match goes on</span><button id="shrinkBtn" class="toggle on">On</button></div>
+        <div class="stepper"><button type="button" data-step="maxFingers:-1" class="step" aria-label="Decrease max fingers">−</button><b id="valMax">5</b><button type="button" data-step="maxFingers:1" class="step" aria-label="Increase max fingers">+</button></div></div>
+      <div class="set"><span>Progressive difficulty <small>Fewer fingers in later rounds</small></span><button id="shrinkBtn" class="toggle on">On</button></div>
       <div class="set" id="continueTurnRow" hidden><span>Continue by turns if disconnected</span><button id="continueTurnToggle" class="toggle">Off</button></div>
-    </div></details>
-    <div id="privateStart" class="set col" hidden><p id="createPrivateStatus" class="msg" role="status"></p></div>
-    <div class="lobby-editors">
-      <div id="fighterSlotLobby"></div>
-      <details id="lobbyArena" class="card"><summary><span id="arenaMini" class="arena-preview" aria-hidden="true"></span><span>Arena</span></summary>
-        <button id="randomArena" class="btn small ghost arena-dice" type="button" aria-label="Randomise arena" title="Randomise arena">⚄</button>
-        <div id="bgPicker" class="bg-picker hrow"></div>
-      </details>
-      <details id="lobbyMusic" class="card"><summary><span aria-hidden="true">♫</span><span>Music</span></summary><div id="musicPicker" class="chips hrow"></div></details>
-    </div>
-    <div id="styleSlot"><div class="card" id="styleCard">
+    </div></div>
+        <h3 class="lobby-group-title">App Settings</h3>
+    <div id="appSlot"><div class="card" id="appCard">
+      <div class="sound-row"><span>Sound</span><button id="muteBtn" class="toggle on">On</button><label class="vol">Volume <input id="volSlider" type="range" min="0" max="100" step="5" value="45" aria-label="Volume"></label></div>
+      <div class="set"><span>Hide rude gestures</span><button id="rudeBtn" class="toggle on">On</button></div>
+      <div class="set" id="photoRow"><span>Show my opponent's photos</span><button id="photoBtn" class="toggle on">On</button></div>
+    </div></div>
+      </div></div>
+    </section>
+    <section id="friendInvitePicker" class="lobby-overlay lobby-sheet" role="dialog" aria-modal="true" aria-labelledby="inviteHeading" hidden>
+      <div class="lobby-panel"><header><h2 id="inviteHeading">Invite Friend</h2><button id="friendInviteClose" class="btn small ghost" type="button">Done</button></header>
+      <div class="lobby-panel-body"><div id="friendInviteList"></div><button id="friendInviteCancel" class="btn small ghost" hidden>Cancel invitation</button><p id="friendInviteMsg" class="msg" role="status"></p></div></div>
+    </section>
+  </section>
+
+    <section id="lobbyArena" class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="arenaHeading" hidden>
+      <div class="lobby-panel"><header><h2 id="arenaHeading">Arena</h2><button id="closeArena" class="btn small ghost" type="button">Done</button></header>
+      <div class="lobby-panel-body">
+        <button id="randomArena" class="btn small ghost arena-dice" type="button" aria-label="Randomise arena">⚄ Randomise</button>
+        <div id="bgPicker" class="bg-picker hrow" aria-label="Arenas"></div>
+        <button id="randomFavArena" class="btn small ghost arena-dice" type="button" hidden>⚄ Randomise</button>
+        <div id="favBgPicker" class="bg-picker hrow fav-row" aria-label="Favourite arena" hidden></div>
+      </div></div>
+    </section>
+    <section id="lobbyMusic" class="lobby-overlay lobby-sheet" role="dialog" aria-modal="true" aria-labelledby="musicHeading" hidden>
+      <div class="lobby-panel"><header><h2 id="musicHeading">Music</h2><button id="closeMusic" class="btn small ghost" type="button">Done</button></header>
+      <div class="lobby-panel-body"><p id="musicPreviewNote" class="lobby-panel-note" role="status" hidden></p><div id="musicPicker" class="chips hrow"></div><div id="favSongPicker" class="chips hrow fav-row" aria-label="Favourite music" hidden></div></div></div>
+    </section>
+    <section id="fighterOverlay" class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="fighterHeading" hidden>
+      <div class="lobby-panel"><header><h2 id="fighterHeading">Customise Fighter</h2><button id="closeFighter" class="btn small ghost" type="button">Done</button></header>
+      <div class="lobby-panel-body" id="fighterSlotLobby"></div></div>
+    </section>
+    <div id="styleSlot" hidden><div class="card" id="styleCard">
       <h3 class="card-h">How my opponent sees my hand</h3>
       <div id="modePicker" class="mode-picker"></div>
       <div id="stickyTop" class="sticky-top">
@@ -223,7 +265,7 @@
             <div id="liveBox" class="wear-box live-box" hidden></div>
             <div id="cWearTop" hidden></div>
           <div id="custOnly" class="cust-only preview-actions viewer-actions">
-            <button id="randomPuppet" class="btn ghost" type="button" aria-label="Randomise puppet" title="Randomise puppet">⚄</button>
+            <button id="randomPuppet" class="btn ghost" type="button" aria-label="Randomise puppet" title="Randomise puppet"><span aria-hidden="true">⚄</span> Randomise</button>
             <button id="custBtn" class="viewer-label btn ghost" type="button" aria-label="Customise" title="Customise"><span aria-hidden="true">✎</span> Customise</button>
             <button id="tryBtn" class="viewer-label btn" type="button" aria-label="Try on with camera" title="Try on with camera">📷 Try on</button>
             <button id="tryNow" class="viewer-label btn" type="button" aria-label="Try on with camera" title="Try on with camera" hidden>📷 Try on</button>
@@ -247,38 +289,47 @@
         <div id="cWearList"></div>
       </div>
     </div></div>
-    <div id="appSlot"><div class="card" id="appCard">
-      <h3 class="card-h">App settings</h3>
-      <div class="sound-row"><span>Sound</span><button id="muteBtn" class="toggle on">On</button><label class="vol">Volume <input id="volSlider" type="range" min="0" max="100" step="5" value="45" aria-label="Volume"></label></div>
-      <div class="set"><span>Hide rude gestures</span><button id="rudeBtn" class="toggle on">On</button></div>
-      <div class="set" id="photoRow"><span>Show my opponent's photos</span><button id="photoBtn" class="toggle on">On</button></div>
-    </div></div>
-    <p id="lobbyMsg" class="msg" role="status"></p>
+  <section id="handEditor" class="lobby-overlay editor-overlay" role="dialog" aria-modal="true" aria-labelledby="handEditorHeading" hidden>
+    <div class="lobby-panel"><header><h2 id="handEditorHeading">Hand Appearance</h2><button id="handEditorDone" class="btn small" type="button">Done</button></header>
+    <div id="handEditorBody" class="lobby-panel-body"></div></div>
   </section>
 
   <!-- ===== Game ===== -->
   <section id="game" class="screen" hidden>
-    <button id="gameMenuBtn" class="game-menu-btn btn small ghost" type="button" aria-label="Match menu">☰</button>
-    <div id="gameMenu" class="game-menu card" hidden><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><p class="fine">The round timer keeps running.</p></div>
+    <header class="match-toolbar">
+      <button id="gameMenuBtn" class="game-menu-btn btn small" type="button" aria-label="Match menu">☰</button>
+      <span id="roundLabel">ROUND 1</span>
+      <div id="matchCameraSlot"></div>
+    </header>
+    <div id="gameMenu" class="game-menu card" hidden><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="copyMatchDiagnostics" class="btn small ghost" type="button" hidden>Copy diagnostics</button><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><p class="fine">The round timer keeps running.</p></div>
     <div id="top" class="panel opp">
-      <div class="hud"><span class="pname" id="topName"></span><div class="hp" id="topHp"></div></div>
+      <div class="match-context" id="opponentContext"></div>
       <div class="content" id="topContent"></div>
     </div>
-    <div id="mid">
-      <div id="roundLabel">ROUND 1</div>
-      <div id="timerWrap"><div id="timerNum">5</div><div id="timerBar"><i></i></div></div>
-      <div id="roleLabel"></div>
-    </div>
-    <div id="matchStage" class="match-stage" aria-hidden="true">
-      <div class="match-actor"><canvas id="bottomHandBadge" class="match-hand" width="96" height="72" hidden></canvas><div class="fighter" id="bottomFighter"></div></div>
-      <div class="match-actor"><canvas id="topHandBadge" class="match-hand" width="96" height="72" hidden></canvas><div class="fighter" id="topFighter"></div></div>
+    <div id="mid" data-phase="ready" hidden></div>
+    <div id="matchStage" class="match-stage">
+      <div id="timerWrap"><div id="timerNum">5</div><div id="timerBar" role="presentation"><i></i></div></div>
+      <div class="match-hud">
+        <div class="hud local-hud"><span class="pname" id="botName"></span><div class="hp" id="botHp"></div></div>
+        <div class="hud opponent-hud"><span class="pname" id="topName"></span><div class="hp" id="topHp"></div></div>
+      </div>
+      <div id="rangeChange" role="status" aria-live="polite" hidden><b>MAX FINGERS REDUCED</b><span id="rangeChangeNumbers"></span></div>
+      <div id="matchGround" aria-hidden="true"></div>
+      <div id="banner" role="status" aria-live="polite"></div>
+      <div id="fx"></div>
+      <div class="match-actor"><div class="fighter" id="bottomFighter"></div></div>
+      <div class="match-actor"><div class="fighter" id="topFighter"></div></div>
     </div>
     <div id="bottom" class="panel me">
       <div class="content" id="bottomContent"></div>
-      <div class="hud"><span class="pname" id="botName"></span><div class="hp" id="botHp"></div></div>
+      <div class="match-context" id="localContext">
+        <div id="fingerRange"><div id="fingerPips" aria-hidden="true"></div><span id="fingerRangeLabel"></span></div>
+        <p id="cameraPrepLine" role="status" hidden></p>
+        <div id="roleLabel" role="status" aria-live="polite"></div>
+        <div id="liveReadout" hidden><b id="liveCount">–</b><span id="liveCountLabel">Show your hand</span></div>
+        <div id="roleDemo" aria-hidden="true" hidden><canvas id="demoClosed" width="80" height="60"></canvas><canvas id="demoOpen" width="80" height="60"></canvas></div>
+      </div>
     </div>
-    <div id="banner" role="status" aria-live="polite"></div>
-    <div id="fx"></div>
   </section>
 
   <!-- ===== Game over ===== -->
@@ -286,7 +337,7 @@
     <div class="topbar"><button id="overLeave" class="btn small danger">← Leave room</button></div>
     <h2 id="overTitle" class="logo small">K.O.</h2>
     <p id="matchRecordStatus" class="msg" role="status" hidden></p><p id="overText" class="tag"></p>
-    <div id="collage" class="collage" hidden></div>
+    <div id="collage" class="collage" tabindex="0" aria-label="Round photos. Scroll for more rounds." hidden></div>
     <div id="adSlot" class="ad-slot" hidden data-slot="end-banner" aria-label="Advertisement space">Advertisement</div>
     <div id="overStyleSlot" hidden></div>
     <div id="overActions">
@@ -326,7 +377,6 @@
     <video id="video" playsinline muted autoplay></video>
     <canvas id="overlayCanvas"></canvas>
     <div id="camCaption"></div>
-    <div id="liveCount">0</div>
     <div id="liveGesture"></div>
     <button id="flipBtn" class="btn small ghost" type="button">Flip</button>
     <button id="dbgBtn" class="btn small ghost" type="button">Debug</button>

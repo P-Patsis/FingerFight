@@ -74,3 +74,33 @@ test('an unknown style or skin falls back safely', () => {
   assert.equal(m.view, 'puppet'); assert.match(m.skin, /^[a-z]{1,12}$/);
   assert.ok(validReveal(m, false));
 });
+
+test('snapshot sends relative depth and per-finger nail visibility with the pose',()=>{
+  const hand=makeHand(ALL).map(p=>({...p,z:.2}));
+  hand[8].z=.1;
+  const camera=camWith([hand]);
+  for(const sample of camera.samples)sample.scores=[{side:'Right'}];
+  const msg=camera.snap({mode:'puppet'});
+  assert.equal(msg.dz[0][0],0);
+  assert.equal(msg.dz[0][8],-100);
+  assert.equal(msg.nv[0].length,5);
+  assert.equal(validReveal(msg,false),true);
+  assert.equal(validReveal({...msg,dz:[[0]]},false),false);
+  assert.equal(validReveal({...msg,nv:[[0,0,0,0,0]]},false),false);
+});
+
+test('a stable fist survives a short tracking gap but expires or fails a positive minimum', () => {
+  const cam = camWith([makeHand({})], { frames: 2 });
+  cam.samples = [
+    ...cam.samples.map((sample, index) => ({ ...sample, at: 200 + index * 50 })),
+    { has: false, count: 0, hands: [], at: 800 },
+  ];
+  const look = { mode: 'puppet' };
+  const policy = { freshnessMs: 800, now: 900, min: 0 };
+  const recent = cam.snap(look, policy);
+  assert.equal(recent.noHand, false);
+  assert.equal(recent.count, 0);
+  assert.equal(recent.photo, '');
+  assert.equal(cam.snap(look, { ...policy, min: 1 }).noHand, true);
+  assert.equal(cam.snap(look, { ...policy, now: 1200 }).noHand, true);
+});

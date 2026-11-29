@@ -18,7 +18,7 @@ const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 const CONN = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12],
   [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
-const SAMPLES = 15;         // frames kept for the snap (TUNING.frames of them vote)
+const SAMPLES = 40;         // frames kept for the snap (TUNING.frames of them vote)
 const PHOTO_WIDTH = 240;
 const MAX_BAD_FRAMES = 40;    // consecutive failing frames before the tracking loop gives up and says so
 
@@ -197,7 +197,7 @@ export class HandCam {
         const now = performance.now();
         this.frameTimes.push(now); if (this.frameTimes.length > 20) this.frameTimes.shift();
         if (this.frameTimes.length > 1) this.fps = (this.frameTimes.length - 1) * 1000 / (now - this.frameTimes[0]);
-        const s = { has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
+        const s = { at: now, has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
         if (this.overlay.skin === 'painting') {
           const dt = this.lastPaint ? (now - this.lastPaint) / 1000 : 0;
           this.lastPaint = now;
@@ -353,12 +353,17 @@ export class HandCam {
    * one of VIEWS. Always returns the structured finger data (`hands`, and `lm` landmarks) so the receiver can draw a
    * cartoon or skeleton itself; `photo` is a JPEG only for the photo-based modes, otherwise ''.
    */
-  snap(style = {}) {
+  snap(style = {}, {freshnessMs, min=0, now=performance.now()}={}) {
     const mode = viewOf(style.mode);
     const recent = this.samples.slice(-Math.round(TUNING.frames));
-    const seen = recent.filter(s => s.has);
-    const noHand = recent.length === 0 || seen.length * 2 < recent.length;
-    const count = noHand ? 0 : mode_(seen.map(s => s.count)).value;
+    const candidates=freshnessMs===undefined?recent:this.samples;
+    const seen = candidates.filter(s=>s.has&&s.count>=min&&
+      (freshnessMs===undefined||now-s.at<=freshnessMs&&now>=s.at)).slice(-Math.round(TUNING.frames));
+    const winningCount=mode_(seen.map(s=>s.count)).value;
+    const noHand = freshnessMs===undefined
+      ? recent.length===0||seen.length*2<recent.length
+      : seen.length<2||seen.filter(s=>s.count===winningCount).length<2;
+    const count = noHand ? 0 : winningCount;
     const v = this.video;
     const ar = v.videoWidth && v.videoHeight ? Math.min(3, Math.max(0.3, v.videoWidth / v.videoHeight)) : 1.333;
     // the frame whose finger count matches the answer, so the picture agrees with the number
@@ -386,7 +391,11 @@ export class HandCam {
     const q = x => Math.max(0, Math.min(1000, Math.round(x * 1000)));
     const lm=points.length?points.map(hand=>hand.map(p=>[q(mirror?1-p.x/ar:p.x/ar),q(p.y)])):null;
     const photoMode = mode.startsWith('photo-');
-    const photo = photoMode && hands.length ? this.#photo(hands, states, mode, ar, skinIdOf(style.skin), style.stack, style.baseColor, style.skel, backs, style.skelStyle, nails, points, screenNormals) : '';
+    let photo='';
+    if(photoMode&&hands.length&&(freshnessMs===undefined||recent.at(-1)?.has&&now-best.at<=180)){
+      try{photo=this.#photo(hands,states,mode,ar,skinIdOf(style.skin),style.stack,style.baseColor,style.skel,backs,style.skelStyle,nails,points,screenNormals);}
+      catch(error){console.warn('[FingerFight] round photo unavailable',error?.name||'Error');}
+    }
     // photo-based views without a photo (no hand) are shown as a cartoon by the receiver
     if (this.lastPts) this.particles.trigger('snap', this.lastPts);   // the snap effect of an equipped item (the live view is about to switch off; the reveal shows a still of it)
     return { count, gesture, noHand, photo, view: mode, skin: skinIdOf(style.skin), ...genWire(skinIdOf(style.skin)), ...(style.skin === 'comic' && this.comic.snapshot().length ? { cb: this.comic.snapshot(mirror) } : {}), lay: stackToWire(style.stack), bc: cleanColor(style.baseColor), sk: cleanColor(style.skel) || undefined, ss: cleanSkelStyle(style.skelStyle) || undefined, bk: backs.some(x => x !== undefined) ? backs.map(x => (x === undefined ? null : x)) : undefined, hands: states, lm, ar, dz: depths.some(Boolean)?depths:undefined, nv:nails.some(Boolean)?nails:undefined, pd:renderDepth.some(Boolean)?renderDepth:undefined, nf:screenNormals.some(Boolean)?screenNormals.map(frame=>frame?.map(n=>n&&[n.x,n.y,n.z].map(v=>Math.round(v*100)))??null):undefined };

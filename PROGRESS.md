@@ -1,5 +1,11 @@
 # Finger Fight: progress
 
+## 2026-11-19 — Fix Google public-key verification in production
+
+- Reproduced HTTP 500 on `/auth/google/verify` after Google browser setup. Cloudflare Workers rejects `redirect: 'error'` during request construction. The Google key fetch now uses `redirect: 'manual'` and rejects non-success responses, including redirects. Network and malformed key responses return a retryable 503.
+- Deployed the Google verification change with production public bindings and all four encrypted bindings preserved. The same live probe now fetches Google's public keys and rejects the intentionally invalid signature with HTTP 401. Removed the temporary device profile after each probe.
+- APK 0.2.5 can retry without reinstalling. Real Google account selection, browser return and retention of the existing friends list still need phone acceptance.
+
 ## 2026-11-19 — Owner saved Google authorized origin
 
 - Owner confirmed adding the Worker origin to the matching Google Web OAuth client. Server configuration is already deployed; APK 0.2.5 requires no reinstall. Actual Google browser sign-in, return to the app and preservation of friends still need owner phone acceptance. A server-side Google button probe cannot substitute for that browser ceremony.
@@ -815,3 +821,39 @@ Newest first.
   - Two real phones over the internet (PeerJS, mobile NAT) and the camera/hand model on a phone.
   - Visual polish of fighters, arenas and animations has never been looked at on a screen.
   - Hosting: needs a public GitHub Pages repo (camera needs https).
+
+### 0.2.48 gameplay presentation
+
+- The live match has separate regions for camera status, the opponent hand, round instructions and results, both fighters’ health, the arena, and the local camera. The hand panels keep their dimensions when the selection locks or a still replaces the camera.
+- The live prompt explains choosing and guessing, shows the permitted range for that round, and demonstrates a hand pose during the first two round introductions. The camera readout distinguishes a detected zero from a missing hand and explains when a detected count is capped. Turn-based turns retain their existing tap-to-submit flow.
+- Each playable arena uses its original backdrop and a standing surface positioned for the match screen. Assembly Line reuses the conveyor artwork and its surface height. Match sparring uses the title-screen move library and stops when the timer locks. Result effects and health changes still follow the existing scored outcome and timing.
+- Camera flip stays available. Tracking debug requires a development build opened with `?dev=1`. The hand appearance tiles preview the selected Puppet or Photo + Puppet mode. The photo preview uses the existing stand-in art.
+- Hand Appearance opens directly into the editor from Profile and the lobby. Inventory tabs show item types. Reset restores the equipped hand and fit while preserving saved looks and ownership.
+- Verified the match layout in 412 × 800 and 360 × 650 browser fixtures and reviewed the standing surfaces in all 13 playable arena fixtures. The 484 app tests and 57 backend tests passed. Physical camera framing, animation feel, and two-phone play still need device verification.
+
+### 0.2.49 continuous arenas
+
+- The live fight uses a single full-screen panorama. The fighter floor aligns to a point in each painting, including the Assembly Line belt and the Midnight Express roof. Open Ocean uses a narrow raft.
+- Health and round information float over the arena. Results animate between the fighters, the expired timer hides, and revealed counts remain in their existing hand regions.
+- The results photos slowly scroll when more rounds are available. Touch, wheel input and keyboard focus take priority, and reduced motion keeps scrolling manual.
+- Reviewed all 13 match compositions in browser fixtures at 412 × 800, with a second 360 × 650 layout check. The live camera and fight animation still need physical Android playtesting.
+
+### 0.2.50 diagonal match cameras
+
+- The local camera sits at bottom-left and the opponent reveal at upper-right. The two square windows retain their dimensions between camera, lock, and reveal. Video and overlay scale together with letterboxing, using the existing camera dimensions and mirroring.
+- Role instructions, detected counts, and scored feedback sit beside the relevant hand. Health stays above the fighters, and the centered countdown remains separate from the hand guidance.
+- Progressive difficulty shows the old and new maximum and dims the newly unavailable fingers during the existing round introduction. The compact permitted-range indicator stays visible afterward.
+- All 485 app tests passed. Reviewed tracking, result, and difficulty layouts in 412 × 800 and 360 × 650 browser fixtures. The signed debug APK was checked against the current Android web assets. Live camera framing still needs physical-device verification.
+
+### 0.2.51 camera-gated live rounds
+
+- An active round waits for a successfully processed video frame and a browser paint. A visible hand is optional. In live multiplayer both peers report readiness and acknowledge a start time scheduled by the host. The timed exchange estimates clock offset so both peers share one deadline. A camera startup or handshake failure returns the players to the lobby after a bounded 15-second readiness window.
+- The camera stream and model stay warm between rounds. The preview and tracking pause after a selection locks, and the stream releases on backgrounding, leaving, a camera failure, or the end of a match. Live multiplayer requires both players to use this build or another build with the same camera handshake.
+- New live defaults use 6, 5, 5, 4, 4, 3 seconds and then 3 seconds. Progressive limits start dropping in round 3, every two rounds, down to 2. The existing minimum-finger rule applies at the floor. The private lobby exposes an adaptive timer toggle, and editing the timer selects fixed timing. Turn-based settings and the deployed score validator retain their compatible wire format.
+- The compact range now sits beside the local camera. An over-limit readout shows the effective count and annotates the raw count. Arena-coloured camera frames, a lock illustration, and the relocated countdown and result callouts keep the existing diagonal layout.
+- Controlled tests inject a 4.7-second cold frame wait, check six full seconds of usable input after readiness, confirm the warm five-second second round, and exercise synchronisation with skewed clocks, a readiness timeout, backgrounding, and the flip control. The native camera pipeline logs time to usable preview and actual input-window duration for physical-device checks. The controlled results do not establish real hardware startup latency.
+
+### 0.2.53 multiplayer stability playtest
+
+- See [MULTIPLAYER.md](MULTIPLAYER.md#0253-stability-playtest) for the failure analysis, timeout and reconnect rules, protocol compatibility, and remaining release blockers.
+- The release touches `js/main.js`, `js/hands.js`, `index.html`, the service-worker stamp, Android version metadata, and multiplayer/snapshot tests. The live Worker was not changed for this build.

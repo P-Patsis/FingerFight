@@ -33,7 +33,11 @@ test('only a participant may concede and it always credits the other participant
 
 test('accepted friend invitations activate exactly the linked match and return its ID',async()=>{
  const s=await setup();try{const [a,b]=s.users,m=await s.call('/matches',a.token,{opponent:b.user.id,settings:{hits:1}}),inv=await s.call('/invites',a.token,{target:b.user.id,code:'ABCDEFGHJKLMNPQR',match:m.body.id});assert.equal(inv.status,201,JSON.stringify(inv.body));
- const accepted=await s.call('/invites/'+inv.body.id,b.token,{accept:true},'PATCH');assert.equal(accepted.status,200);assert.equal(accepted.body.match,m.body.id);assert.equal((await s.DB.prepare('SELECT state FROM matches WHERE id=?').bind(m.body.id).first()).state,'active');
+ const accepted=await s.call('/invites/'+inv.body.id,b.token,{accept:true},'PATCH');assert.equal(accepted.status,200);assert.equal(accepted.body.match,m.body.id);
+ const retry=await s.call('/invites/'+inv.body.id,b.token,{accept:true},'PATCH');
+ assert.deepEqual(retry.body,accepted.body,'a failed room connection can retry the same invitation');
+ assert.equal((await s.call('/invites',b.token,undefined,'GET')).body.invites[0].status,'accepted');
+ assert.equal((await s.DB.prepare('SELECT state FROM matches WHERE id=?').bind(m.body.id).first()).state,'active');
  }finally{s.DB.close();}
 });
 
@@ -42,5 +46,22 @@ test('a confirmed queue match ends its lease cleanly without undoing the recorde
  const paired=await s.call('/queue/poll',a.token,{client:ca}),id=paired.body.pair.id;await s.call('/queue/ack',a.token,{client:ca,pair:id});await s.call('/queue/ack',b.token,{client:cb,pair:id});
  const data={settings:normalizeSettings({}),rounds:[[2,2],[2,2],[2,2]]};await s.call('/matches/'+id+'/result',a.token,data);assert.equal((await s.call('/matches/'+id+'/result',b.token,data)).body.confirmed,true);
  assert.equal((await s.call('/queue/poll',a.token,{client:ca})).body.state,'finished');await s.call('/queue/cancel',a.token,{client:ca});assert.equal((await s.DB.prepare('SELECT state FROM matches WHERE id=?').bind(id).first()).state,'done');
+ }finally{s.DB.close();}
+});
+
+test('private matches with the agreed idle exemption score past three missed detections',async()=>{
+ const s=await setup();
+ try{
+  const [host,guest]=s.users,path='/matches/'+s.id+'/result';
+  const transcript={
+   settings:normalizeSettings({hits:1}),
+   rounds:[[3,null],[null,2],[3,null],[3,3]],
+   skipIdle:true,
+  };
+  assert.equal((await s.call(path,host.token,{...transcript,skipIdle:undefined})).status,400);
+  assert.equal((await s.call(path,host.token,transcript)).body.confirmed,false);
+  const result=await s.call(path,guest.token,transcript);
+  assert.equal(result.body.confirmed,true);
+  assert.equal(result.body.winner,host.user.id);
  }finally{s.DB.close();}
 });

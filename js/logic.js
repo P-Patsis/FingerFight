@@ -35,6 +35,8 @@ export function normalizeSettings(s = {}) {
     background,
     music: s.music==null?arenaTrack(background):arenaTrack(Math.max(0,Math.min(MUSIC_TRACKS-1,n('music')))),
     ...(s.continueByTurn===true?{continueByTurn:true}:{}),
+    ...(s.quickRounds===true?{quickRounds:true}:{}),
+    ...(s.adaptiveTimer===true?{adaptiveTimer:true}:{}),
     shrink: s.shrink === undefined ? DEFAULTS.shrink : s.shrink === true,                                // explicit false disables the default reduction
   };
 }
@@ -43,6 +45,15 @@ export function normalizeSettings(s = {}) {
 // Rounds 1–4 retain the limit. Following pairs of turns use 4, then 3, then 2 (for default settings).
 export const SHRINK_AFTER = 4;
 export const SHRINK_EVERY = 2;
+export const QUICK_SHRINK_AFTER = 2;
+export function withoutLivePacing(settings){
+  const {quickRounds,adaptiveTimer,...unchanged}=settings;
+  return unchanged;
+}
+export const LIVE_TIMERS = Object.freeze([6,5,5,4,4,3]);
+export function liveRoundSeconds(settings,round){
+  return settings.adaptiveTimer===true ? LIVE_TIMERS[Math.min(LIVE_TIMERS.length-1,Math.max(0,round-1))] : normalizeSettings(settings).seconds;
+}
 export const SHRINK_FLOOR = 2;
 
 /** Text for the banner when the ceiling is lower in round [round] than in the round before; '' when it did not change. */
@@ -57,7 +68,8 @@ export function shrinkNotice(settings, round) {
 export function effectiveMax(settings, round) {
   const normalized=normalizeSettings(settings),max = normalized.maxFingers;
   if (!normalized.shrink) return max;
-  const drop = Math.max(0, Math.floor((Math.max(1, Number(round) || 1) - SHRINK_AFTER + SHRINK_EVERY - 1) / SHRINK_EVERY));
+  const after=normalized.quickRounds?QUICK_SHRINK_AFTER:SHRINK_AFTER;
+  const drop = Math.max(0, Math.floor((Math.max(1, Number(round) || 1) - after + SHRINK_EVERY - 1) / SHRINK_EVERY));
   return Math.min(max, Math.max(SHRINK_FLOOR, max - drop));
 }
 

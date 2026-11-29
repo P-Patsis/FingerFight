@@ -1,6 +1,26 @@
-# Invite notifications — current setup
+# Finger Fight push notifications
 
-Accounts and friends work independently of notifications. Browser/PWA Web Push is configured on the Worker. Users explicitly enable it in Account & friends. Android Firebase configuration is now recognised by the live Worker. Configured APK 0.2.3/code 14 is delivered in phone Downloads; physical delivery acceptance is pending; foreground polling is not used as a substitute for background push.
+Android uses Firebase Cloud Messaging HTTP v1 with a native notification payload, an event ID for routing and deduplication, and a TTL. Android can display background notifications without the WebView. Foreground notifications use Capacitor’s native presentation. Browser Web Push is separate. In-app invite polling is independent of both delivery paths.
+
+## Android playtest checklist
+
+- Use APK 0.2.15 or newer. In **Profile & Settings**, enable **Friend and match notifications** and allow Android’s notification permission. Android Settings lists **Friend requests** and **Match invitations** channels. Check that the app and both channels are allowed, and check lock-screen visibility separately.
+- On a second device, send a fresh friend request. Verify the sender’s name in the Android notification shade and tap it to open the pending request. Accept it to make the match-invite test possible.
+- Send a match invite from the accepted friend. Verify the sender’s name and tap the notification to open the correct invitation. Joining requires an explicit tap on **Join**.
+- Repeat both event types with the receiving app foregrounded, backgrounded, and closed by swiping it away from Recents. Use a fresh request each time. Include a locked-screen test with visibility allowed.
+- Turn the profile switch off and send fresh events. Confirm that no new system notifications arrive. Remove or decline a queued event and verify that retries skip it. Match invites expire after ten minutes.
+- Android **Force stop** in the system settings is a separate condition. Open the app again before testing delivery. Device settings, manufacturer background restrictions, and a missing or disabled Google Play services installation can affect delivery.
+
+## Diagnostics
+
+- Worker logs use `component=fingerfight-push` with registration, recipient device count, dispatch attempt, OAuth/FCM HTTP status, and an allowlist of FCM error codes. The event ID correlates the enqueue and send stages. OAuth and FCM success establish server acceptance only.
+- On a connected test phone, inspect `adb logcat -s FingerFightPush Capacitor/Console`. The app reports notification permission, app-wide enablement, both channel importance values, FCM token acquisition and server registration, and foreground receipt or notification tap. Neither bearer tokens nor FCM tokens are printed. Android handles background display through Firebase, so a passive background receipt may have no app log until the user taps it.
+- Live token refresh is picked up through Capacitor’s registration event while the app runs. If the app process was inactive during rotation, refresh runs the next time the app opens or resumes. The Worker prunes subscriptions Firebase reports as unregistered and invalidates subscriptions on revocation or session expiry.
+- The additive D1 migration at the end of `backend/schema.sql` creates the friend-request outbox and trigger. Apply it before deploying an updated Worker. The existing match outbox remains in place.
+
+Platform references: [Firebase message routing](https://firebase.google.com/docs/cloud-messaging/android/receive-messages), [Android notification permission](https://developer.android.com/develop/ui/compose/notifications/notification-permission), [FCM response codes](https://firebase.google.com/docs/cloud-messaging/error-codes).
+
+## Initial project configuration and setup history
 
 ## Owner Firebase step
 
@@ -57,3 +77,5 @@ The owner-supplied Web client ID is now configured as the public GOOGLE_CLIENT_I
 Remaining owner setting: https://console.cloud.google.com/apis/credentials?project=fingerfight-830b2 → select the matching Web OAuth client → Authorized JavaScript origins → add `https://fingerfight-api.fingerfight-ppatsis.workers.dev` → Save. Keep existing entries; no path or trailing slash. Live API availability/start/options can be verified independently, but do not claim real Google sign-in accepted until this origin is authorized and browser/phone acceptance succeeds.
 
 2026-11-19: Owner confirmed saving the authorized JavaScript origin on the matching Web client. Proceed with real phone sign-in acceptance; no APK reinstall is required. Google account selection, app return and preservation of friends remain unverified until exercised.
+
+2026-11-19: Deployed the Worker fix for the HTTP 500 during Google's public-key lookup. A live verification probe now reaches Google's keys and rejects an intentionally invalid signature with HTTP 401. On the existing APK, open Friends → Account & sync → Continue with Google. Select the account, confirm the browser returns to Finger Fight, and check that the existing friends list is still there.

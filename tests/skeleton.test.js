@@ -1,3 +1,4 @@
+import {selectHandPreview} from './harness.js';
 import { pickColor, originalColor } from './pickerhelp.js';
 // The Skeleton category: six distinct styles, the chosen style id travels as `ss` (validated like any cosmetic id), the Hand cards live in the Hand
 // category, and picking an opponent view opens the matching category.
@@ -54,13 +55,15 @@ test('Skeleton category: six style cards, tapping one saves it and marks it, the
   $('profileBtn').onclick(); $('custBtn').onclick();
   await until(() => !$('custArea').hidden, 'customise open');
   const chip = v => $('profileLayers').children.find(x => x.dataset.value === v);
-  chip('skeleton').onclick();
-  const cards = () => $('profileGrid').children.filter(c => c.matches('.item-card'));
-  assert.deepEqual(cards().map(c => c.dataset.id), L.SKELETON_STYLE_IDS);
-  assert.deepEqual(cards().filter(c => c.classList.contains('eq')).map(c => c.dataset.id), ['classic'], 'classic until a style is picked');
-  cards().find(c => c.dataset.id === 'bold').onclick();
-  assert.equal(globalThis.localStorage.getItem('ff-skelstyle'), 'bold');
-  assert.deepEqual(cards().filter(c => c.classList.contains('eq')).map(c => c.dataset.id), ['bold']);
+  chip('base').onclick();
+  const cards=()=>$('profileGrid').children.filter(c=>c.dataset.id==='skeleton');
+  assert.equal(cards().length,1);
+  cards()[0].onclick();
+  const choices=$('catColor').children.find(c=>c.getAttribute('aria-label')==='Skeleton style');
+  assert.deepEqual(choices.children.map(c=>c.dataset.value),L.SKELETON_STYLE_IDS);
+  choices.children.find(c=>c.dataset.value==='bold').onclick();
+  assert.equal(localStorage.getItem('ff-skelstyle'),'bold');
+  assert.equal(cards()[0].classList.contains('eq'),true);
   const row = $('catColor').children.find(c => c.classList.contains('cprow'));
   assert.equal(row.dataset.layer, 'skeleton'); pickColor($('catColor'), '#e42525');
   assert.equal(globalThis.localStorage.getItem('ff-skel'), '#e42525');
@@ -68,42 +71,24 @@ test('Skeleton category: six style cards, tapping one saves it and marks it, the
   $('custDone').onclick(); $('profileBack').onclick();
 });
 
-test('picking an opponent view opens the matching category: skeleton views -> Skeleton, puppet views -> Hand; chips can still be tapped after', async () => {
+test('skeletons appear in Hand, and choosing one preserves the photo option', async () => {
   $('profileBtn').onclick(); $('custBtn').onclick();
   await until(() => !$('custArea').hidden, 'customise open');
-  const mode = m => $('modePicker').children.find(x => x.dataset.mode === m).onclick();
-  const open = () => $('profileLayers').children.filter(x => x.classList.contains('sel')).map(x => x.dataset.value)[0];
-  for (const [m, layer] of [['skeleton', 'skeleton'], ['puppet', 'base'], ['photo-skeleton', 'skeleton'], ['photo-puppet', 'base']]) { mode(m); assert.equal(open(), layer, m); }
-  mode('skeleton'); $('profileLayers').children.find(x => x.dataset.value === 'nails').onclick();
-  assert.equal(open(), 'nails', 'manual choice after the automatic one');
-  assert.deepEqual($('profileLayers').children.map(x => x.dataset.value), L.PROFILE_LAYERS);
+  selectHandPreview($,'photo-skeleton');
+  assert.equal(localStorage.getItem('ff-mode'),'photo-skeleton');
+  assert.equal($('modePicker').children.find(node=>node.classList.contains('sel')).dataset.mode,'photo-puppet');
+  assert.deepEqual($('profileLayers').children.map(node=>node.dataset.value).filter(Boolean),L.PROFILE_LAYERS.filter(layer=>layer!=='skeleton'));
+  $('profileLayers').children.find(node=>node.dataset.value==='nails').onclick();
+  assert.equal(localStorage.getItem('ff-mode'),'photo-skeleton');
+  selectHandPreview($,'puppet');
+  assert.equal(localStorage.getItem('ff-mode'),'puppet');
   $('custDone').onclick(); $('profileBack').onclick();
-});
-
-test('view <-> category sync works BOTH ways: the Hand chip switches the view to puppet, the Skeleton chip to skeleton (a photo choice stays a photo choice); other chips leave the view alone', async () => {
-  $('profileBtn').onclick(); $('custBtn').onclick();
-  await until(() => !$('custArea').hidden, 'customise open');
-  const chip = v => $('profileLayers').children.find(x => x.dataset.value === v);
-  const sel = () => $('modePicker').children.filter(x => x.classList.contains('sel')).map(x => x.dataset.mode)[0];
-  const mode = m => $('modePicker').children.find(x => x.dataset.mode === m).onclick();
-  mode('puppet');
-  chip('skeleton').onclick();
-  assert.equal(sel(), 'skeleton'); assert.equal(globalThis.localStorage.getItem('ff-mode'), 'skeleton');
-  assert.equal($('viewPreviewLabel').textContent, 'Preview: skeleton of your hand', 'the preview follows');
-  chip('base').onclick();
-  assert.equal(sel(), 'puppet'); assert.match($('viewPreviewLabel').textContent, /your puppet/);
-  chip('tattoo').onclick(); assert.equal(sel(), 'puppet', 'Tattoo does not change the view');
-  mode('photo-puppet'); chip('skeleton').onclick(); assert.equal(sel(), 'photo-skeleton', 'photo + puppet -> photo + skeleton');
-  chip('base').onclick(); assert.equal(sel(), 'photo-puppet');
-  chip('ring').onclick(); assert.equal(sel(), 'photo-puppet');
-  mode('skeleton'); assert.equal($('profileLayers').children.filter(x => x.classList.contains('sel')).map(x => x.dataset.value)[0], 'skeleton', 'and the view still picks the category');
-  mode('puppet'); $('custDone').onclick(); $('profileBack').onclick();
 });
 
 test('Customise without the camera keeps the placeholder picture for photo views (person + puppet), and the puppet pane only for plain puppet views', async () => {
   $('profileBtn').onclick(); $('custBtn').onclick();
   await until(() => !$('custArea').hidden, 'customise open');
-  const mode = m => $('modePicker').children.find(x => x.dataset.mode === m).onclick();
+  const mode = m => selectHandPreview($,m);
   const shown = () => ({ placeholder: !$('viewPreviewBox').hidden, sway: !$('cWearTop').hidden, live: !$('liveBox').hidden });
   mode('photo-puppet'); assert.deepEqual(shown(), { placeholder: true, sway: false, live: false }, 'photo + puppet: the static placeholder (silhouette + puppet)');
   assert.match($('viewPreviewLabel').textContent, /camera picture \+ puppet/);

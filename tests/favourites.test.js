@@ -1,3 +1,4 @@
+import { PLAYABLE_ARENAS, arenaTrack } from '../js/arena-catalog.js';
 // Favourite background + song: independent pickers in the Profile, live preview, the menus wear/play them, a new room preselects them, persisted.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,10 +23,10 @@ test('Profile: two independent horizontally scrolling pickers; any background wi
   $('profileBtn').onclick();
   const bg = $('favBgPicker'), song = $('favSongPicker');
   assert.match(bg.className, /\bhrow\b/); assert.match(song.className, /\bhrow\b/);
-  assert.equal(bg.children.length, 5); assert.equal(song.children.length, 6, 'five songs plus "No song"');
+  assert.equal(bg.children.length, PLAYABLE_ARENAS.length); assert.equal(song.children.length, PLAYABLE_ARENAS.length+1, 'playable songs plus "No song"');
   assert.deepEqual([bg.children.filter(x => x.classList.contains('sel')).map(x => x.dataset.value), song.children.filter(x => x.classList.contains('sel')).map(x => x.dataset.value)], [['3'], ['2']]);
-  bg.children[1].onclick();                                          // Neon Street background, the song stays
-  assert.equal($('stage').className, 'bg-1', 'live preview of the background'); assert.equal(ls.getItem('ff-favbg'), '1'); assert.equal(ls.getItem('ff-favsong'), '2', 'the song is its own choice');
+  bg.children[1].onclick();                                          // Neon Street background and soundtrack
+  assert.equal($('stage').className, 'bg-1', 'live preview of the background'); assert.equal(ls.getItem('ff-favbg'), '1'); assert.equal(ls.getItem('ff-favsong'), '1', 'the background selects its soundtrack');
   $('favSongPicker').children[5].onclick();                          // Space Station song with the Neon Street background
   assert.equal(played.at(-1), 4, 'live preview of the song'); assert.equal(ls.getItem('ff-favsong'), '4'); assert.equal($('stage').className, 'bg-1', 'the background stays');
   assert.deepEqual($('favBgPicker').children.filter(x => x.classList.contains('sel')).map(x => x.dataset.value), ['1'], 'the picker marks the choice');
@@ -45,9 +46,16 @@ test('hosting preselects the favourites; the lobby can still override them witho
   assert.equal([...$('musicPicker').children].findIndex(x => x.classList.contains('sel')), 2, 'and my favourite song');
   const conn = new Conn(); hostPeer().emit('connection', conn); conn.emit('open');
   conn.emit('data', { t: 'hello', v: 2, kind: 'private', name: 'Pal' }); $('acceptBtn').onclick();
-  $('bgPicker').children[4].onclick(); $('musicPicker').children[0].onclick();
-  assert.deepEqual(conn.sent.filter(m => m.t === 'settings').at(-1).settings.background, 4);
+  $('bgPicker').children.find(tile=>tile.dataset.value==='12').onclick();
+  assert.equal(played.at(-1),12,'the new arena selects its own soundtrack');
+  $('musicPicker').children[0].onclick();
+  assert.deepEqual(conn.sent.filter(m => m.t === 'settings').at(-1).settings.background, 12);
   assert.equal(ls.getItem('ff-favbg'), '1'); assert.equal(ls.getItem('ff-favsong'), '2', 'the favourites are untouched by a lobby change');
+  $('randomArena').onclick();
+  const random=conn.sent.filter(m=>m.t==='settings').at(-1).settings;
+  assert.notEqual(random.background,12);
+  assert.equal(random.music,arenaTrack(random.background));
+  assert.equal(ls.getItem('ff-favbg'),'1');
   $('leaveBtn').onclick();
   await until(() => b.visible()[0] === 'menu', 'menu');
   assert.equal($('stage').className, 'bg-1', 'after the match the menus wear the favourite again');
@@ -55,7 +63,7 @@ test('hosting preselects the favourites; the lobby can still override them witho
 });
 
 test('a favourite song of "none" starts rooms on the arena\'s own track; junk in storage falls back safely', async () => {
-  $('profileBtn').onclick(); $('favSongPicker').children[0].onclick(); $('favBgPicker').children[2].onclick(); $('profileBack').onclick();
+  $('profileBtn').onclick(); $('favBgPicker').children[2].onclick(); $('favSongPicker').children[0].onclick(); $('profileBack').onclick();
   await $('createBtn').onclick();
   assert.equal([...$('musicPicker').children].findIndex(x => x.classList.contains('sel')), 2, 'no favourite song: the background\'s own track');
   $('leaveBtn').onclick();

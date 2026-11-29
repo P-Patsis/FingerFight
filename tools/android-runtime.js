@@ -9,8 +9,11 @@ App.addListener('backButton', () => {
   else App.exitApp();
 });
 
-const accountUrl=url=>{if(typeof url==='string')window.dispatchEvent(new CustomEvent('ff-app-url',{detail:{url}}));};
-App.addListener('appUrlOpen',({url})=>accountUrl(url));
-if(App.getLaunchUrl)App.getLaunchUrl().then(result=>accountUrl(result?.url)).catch(()=>{});
+const appUrl=url=>{if(typeof url==='string')window.dispatchEvent(new CustomEvent('ff-app-url',{detail:{url}}));};
+App.addListener('appUrlOpen',({url})=>appUrl(url));
+Promise.resolve(App.getLaunchUrl?.()).then(result=>{
+  appUrl(result?.url);
+  if(!result?.url)window.dispatchEvent(new Event('ff-native-resume-room'));
+}).catch(()=>window.dispatchEvent(new Event('ff-native-resume-room')));
 
 window.dispatchEvent(new Event('ff-native-ready'));

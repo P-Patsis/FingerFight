@@ -23,10 +23,11 @@ await writeFile(hands, (await readFile(hands, 'utf8'))
   .replace("'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14'", "new URL('../vendor/vision', import.meta.url).href")
   .replace("'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'", "new URL('../vendor/vision/hand_landmarker.task', import.meta.url).href"));
 // Developer controls are available in the prototype, disabled in Play bundles.
-if(process.env.FF_ANDROID_RELEASE==='1')await writeFile(new URL('js/dev-tools.js',out),'export const DEVELOPMENT_TOOLS = false;\n');
+const release=process.env.FF_ANDROID_RELEASE==='1';
+await writeFile(new URL('js/dev-tools.js',out),
+  'export const DEVELOPMENT_TOOLS = '+!release+';\nexport const PLAYTEST_UNLOCKS = '+!release+';\n');
 const main = new URL('js/main.js', out);
-await writeFile(main, (await readFile(main, 'utf8')).replace("if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator", "if (false && typeof navigator !== 'undefined' && 'serviceWorker' in navigator")
-  .replace("location.origin + location.pathname + '#room='", "'https://p-patsis.github.io/FingerFight/#room='"));
+await writeFile(main, (await readFile(main, 'utf8')).replace("if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator", "if (false && typeof navigator !== 'undefined' && 'serviceWorker' in navigator"));
 console.log('Android web shell assembled; local hand model; no service worker.');
 
 await copyFile(new URL('../node_modules/@capacitor/core/dist/capacitor.js', import.meta.url), new URL('vendor/capacitor.js', out));

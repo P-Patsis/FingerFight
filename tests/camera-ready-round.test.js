@@ -1,0 +1,184 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { installBrowser, until, peers, Conn, FakePeer } from './harness.js';
+import { HandCam } from '../js/hands.js';
+import { effectiveMax, effectiveMin, liveRoundSeconds, normalizeSettings } from '../js/logic.js';
+import { synchronizedStart } from '../js/round-clock.js';
+
+const browser=installBrowser('?'),$=id=>browser.byId.get(id);
+const listeners=new Map();
+document.addEventListener=(name,fn)=>listeners.set(name,[...listeners.get(name)||[],fn]);
+const originalNow=Date.now;
+let clock=1_000_000,camera,opens=0;
+Date.now=()=>clock;
+HandCam.prototype.load=async function(){camera=this;};
+HandCam.prototype.startCamera=async function(){
+  opens++;
+  const track={readyState:'live',stop(){this.readyState='ended';}};
+  this.stream={getTracks:()=>[track]};
+  return null;
+};
+HandCam.prototype.run=function(){this.running=true;};
+await import('../js/main.js');
+
+const phase=()=>$('mid').dataset.phase;
+function advance(ms=0, hidden=false){
+  clock+=ms;
+  document.hidden=hidden;
+  for(const fn of listeners.get('visibilitychange')||[])fn();
+}
+const frame=(has=false,count=0)=>{
+  const sample={has,count,gesture:null,hands:[]};
+  camera.samples=[sample];
+  camera.onFrame(sample);
+};
+
+test.after(()=>{Date.now=originalNow;});
+
+test('default live pacing respects the range floor and leaves explicitly set timers fixed',()=>{
+  const settings=normalizeSettings({quickRounds:true,adaptiveTimer:true});
+  assert.deepEqual([1,2,3,4,5,6,7,8].map(n=>effectiveMax(settings,n)),[5,5,4,4,3,3,2,2]);
+  assert.deepEqual([1,2,3,4,5,6,7,20].map(n=>liveRoundSeconds(settings,n)),[6,5,5,4,4,3,3,3]);
+  assert.equal(effectiveMin(settings,7),1);
+  assert.equal(effectiveMax({...settings,maxFingers:8},3),7);
+  assert.equal(effectiveMax({...settings,shrink:false},7),5);
+  assert.equal(liveRoundSeconds({...settings,adaptiveTimer:false,seconds:9},7),9);
+  assert.equal(liveRoundSeconds({seconds:5},1),5);
+});
+
+test('one host schedule maps to both clocks and rejects excessive network latency',()=>{
+  const plan=synchronizedStart(5000,2050,3450,6500,6800);
+  assert.deepEqual(plan,{start:7120,guestStart:4120});
+  assert.equal(synchronizedStart(5000,2050,3450,11000),null);
+});
+
+test('the first displayed inference gates six usable seconds and the next round reuses the stream',async()=>{
+  await $('computerBtn').onclick();
+  await until(()=>!$('startBtn').disabled&&camera,'practice lobby');
+  await $('startBtn').onclick();
+  advance(300);
+  await until(()=>camera.running,'cold camera running');
+  assert.equal(phase(),'intro');
+  assert.equal($('camBox').classList.contains('camera-starting'),true);
+  advance(4700);
+  assert.equal(phase(),'intro','stream playback alone cannot start the round');
+  frame(false);
+  await until(()=>phase()==='tracking','first processed frame was painted');
+  assert.equal($('timerNum').textContent,'6');
+  assert.equal($('camBox').classList.contains('camera-starting'),false);
+  frame(true,9);
+  assert.equal($('liveCount').textContent,'5');
+  assert.equal($('liveReadout').dataset.state,'over-limit');
+  assert.match($('liveCountLabel').textContent,/9 fingers detected/);
+  let flipped=false;
+  camera.flip=async()=>{flipped=true;return null;};
+  await $('flipBtn').onclick();
+  assert.equal(flipped,true);
+  assert.equal(phase(),'tracking');
+  assert.equal($('timerNum').textContent,'6','flipping does not reset the timer');
+  const warmOpens=opens;
+  advance(5999);
+  assert.equal(phase(),'tracking');
+  assert.equal($('timerNum').textContent,'1');
+  advance(1);
+  assert.equal(phase(),'result');
+  assert.equal(camera.cameraOn,true,'the camera stays warm after the lock');
+  advance(2500);
+  await until(()=>phase()==='intro'&&camera.running,'second camera is processing');
+  assert.equal(opens,warmOpens,'round two reuses the already open camera');
+  frame(false);
+  await until(()=>phase()==='tracking','round two visible');
+  assert.equal($('timerNum').textContent,'5');
+  advance(10,true);
+  assert.equal(camera.cameraOn,false,'backgrounding releases the stream');
+  assert.equal(phase(),'result');
+  advance(0,false);
+  $('leaveBtn').onclick();
+  assert.deepEqual(browser.visible(),['menu']);
+});
+
+test('a live host waits for remote readiness and acknowledgement before running the shared clock',async()=>{
+  await $('createBtn').onclick();
+  const peer=peers.find(p=>p.id?.startsWith('ffight-p-'));
+  const guest=new Conn();
+  peer.emit('connection',guest);
+  guest.emit('open');
+  guest.emit('data',{t:'hello',v:2,kind:'private',cameraClock:1,name:'Guest'});
+  $('acceptBtn').onclick();
+  guest.emit('data',{t:'ready',ready:true});
+  await $('startBtn').onclick();
+  advance(300);
+  await until(()=>camera.running,'local camera active');
+  const startOfRound=guest.sent.find(m=>m.t==='round');
+  assert.ok(startOfRound?.ticket);
+  frame(false);
+  await until(()=>$('cameraPrepLine').textContent.includes('both cameras'),'local frame committed');
+  advance(1600);
+  assert.equal(guest.sent.some(m=>m.t==='camera-start'),false);
+  assert.equal(phase(),'intro');
+  const offset=7000;
+  guest.emit('data',{t:'camera-ready',n:1,ticket:startOfRound.ticket,received:startOfRound.sent+50+offset,ready:clock-50+offset});
+  await until(()=>guest.sent.some(m=>m.t==='camera-start'),'peer clock scheduled');
+  const plan=guest.sent.find(m=>m.t==='camera-start');
+  assert.ok(plan);
+  assert.equal(phase(),'intro','the countdown is hidden while armed');
+  guest.emit('data',{t:'camera-armed',n:1,ticket:startOfRound.ticket});
+  advance(plan.start-offset-clock-1);
+  assert.equal(phase(),'intro');
+  advance(1);
+  assert.equal(phase(),'tracking');
+  assert.equal($('timerNum').textContent,'6');
+  $('leaveBtn').onclick();
+  assert.equal(camera.cameraOn,false);
+});
+
+test('missing usable video times out and releases the camera without scoring',async()=>{
+  await $('computerBtn').onclick();
+  await until(()=>!$('startBtn').disabled&&camera,'practice lobby ready');
+  await $('startBtn').onclick();
+  advance(300);
+  await until(()=>camera.running,'stream started');
+  assert.equal(phase(),'intro');
+  advance(15000);
+  assert.deepEqual(browser.visible(),['lobby']);
+  assert.match($('lobbyMsg').textContent,/readiness timed out/);
+  assert.equal(camera.cameraOn,false);
+  $('leaveBtn').onclick();
+});
+
+test('a live guest acknowledges only a ready camera and starts on the host deadline',async()=>{
+  let connection;
+  const host=new FakePeer('ffight-p-ABCDEFGHJKLMNPQR');
+  const settings=normalizeSettings({quickRounds:true,adaptiveTimer:true,seconds:5});
+  host.on('connection',conn=>{
+    connection=conn;
+    conn.on('data',m=>{
+      if(m.t==='hello')conn.send({t:'welcome',v:2,kind:'private',cameraClock:1,name:'Host',ready:true,settings});
+    });
+  });
+  $('codeInput').value='ABCD-EFGH-JKLM-NPQR';
+  await $('joinBtn').onclick();
+  await until(()=>connection&&$('nameHost').textContent==='Host','guest joined');
+  await $('startBtn').onclick();
+  connection.send({t:'start',settings});
+  await until(()=>browser.visible()[0]==='game','guest match started');
+  const ticket='host-round';
+  connection.send({t:'round',n:1,sent:clock-50,ticket});
+  await until(()=>phase()==='intro'&&camera.running,'guest camera is initialising');
+  connection.send({t:'camera-start',n:1,ticket,start:clock+500});
+  advance(50);
+  assert.equal(connection.received.some(m=>m.t==='camera-armed'),false);
+  assert.match($('roleLabel').children[0].textContent,/YOUR TURN TO GUESS/);
+  frame(false);
+  await until(()=>connection.received.some(m=>m.t==='camera-ready'),'guest announced readiness');
+  const start=clock+700;
+  connection.send({t:'camera-start',n:1,ticket,start});
+  await until(()=>connection.received.some(m=>m.t==='camera-armed'),'guest acknowledged the deadline');
+  advance(699);
+  assert.equal(phase(),'intro');
+  advance(1);
+  assert.equal(phase(),'tracking');
+  assert.equal($('timerNum').textContent,'6');
+  $('leaveBtn').onclick();
+  host.destroy();
+});

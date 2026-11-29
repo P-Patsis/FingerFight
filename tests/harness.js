@@ -144,3 +144,9 @@ export async function until(cond, what, ms = 20000) {
     await sleep(25);
   }
 }
+
+export function selectHandPreview($, mode) {
+  $('modePicker').children.find(node=>node.dataset.mode===(mode.startsWith('photo-')?'photo-puppet':'puppet')).onclick();
+  $('profileLayers').children.find(node=>node.dataset.value==='base').onclick();
+  $('profileGrid').children.find(node=>mode.endsWith('skeleton')?node.dataset.id==='skeleton':node.dataset.id==='cartoon').onclick();
+}

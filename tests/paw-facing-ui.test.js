@@ -48,26 +48,13 @@ test('Paw claws extend independently with fingers, retract on a fist and follow 
 });
 
 test('category switches reset card and screen scrolling after rebuild; equipping preserves position',async()=>{
-  await import('../js/main.js');$('storeBtn').onclick();
-  await until(()=>$('storeGrid').children.length,'catalog');
-  const oldRaf=globalThis.requestAnimationFrame, oldContext=$('storePreview').getContext, oldQuery=$('store').querySelector;
+  await import('../js/main.js');$('profileBtn').onclick();$('profileHand').onclick();$('custBtn').onclick();
+  await until(()=>$('profileGrid').children.length,'catalog');
+  const oldRaf=globalThis.requestAnimationFrame;
   const queue=[];globalThis.requestAnimationFrame=cb=>{queue.push(cb);return queue.length;};
-  $('storePreview').getContext=()=>null;
   const flush=()=>{for(const cb of queue.splice(0))cb();};
   try{
-    const g=$('storeGrid'),screen=$('store');
-    g.getBoundingClientRect=()=>({top:-180,height:150});
-    $('storeSticky').getBoundingClientRect=()=>({top:0,height:320});
-    g.scrollLeft=120;g.scrollTop=240;screen.scrollTop=600;
-    screen.getBoundingClientRect=()=>({top:0,height:600});
-    screen.querySelector=selector=>selector==='.topbar'?{getBoundingClientRect:()=>({top:0,height:40})}:oldQuery.call(screen,selector);
-    $('storeCats').getBoundingClientRect=()=>({top:100,height:35});
-    $('storeLayers').children.find(c=>c.dataset.value==='nails').onclick();flush();
-    assert.equal(g.scrollLeft,0);assert.equal(g.scrollTop,0);assert.equal(screen.scrollTop,92);
-    assert.ok(g.children.every(c=>!c.dataset.id||c.classList.contains('locked')));
-    assert.equal(screen.scrollTop,92,'rendering locked items does not change category alignment');
-    $('storeBack').onclick();$('profileBtn').onclick();$('custBtn').onclick();flush();
-    const profile=$('profile'),cards=$('profileGrid');
+    const profile=$('handEditorBody'),cards=$('profileGrid');
     profile.scrollTop=900;cards.scrollLeft=200;cards.scrollTop=40;
     profile.getBoundingClientRect=()=>({top:0,height:600});
     $('stickyTop').getBoundingClientRect=()=>({top:0,height:280});
@@ -77,7 +64,7 @@ test('category switches reset card and screen scrolling after rebuild; equipping
     assert.equal(profile.scrollTop,432,'first new cards align immediately below sticky controls');
     cards.children.find(c=>c.dataset.id==='paw').onclick();flush();assert.equal(profile.scrollTop,432);
     $('custDone').onclick();$('profileBack').onclick();
-  }finally{globalThis.requestAnimationFrame=oldRaf;$('storePreview').getContext=oldContext;$('store').querySelector=oldQuery;}
+  }finally{globalThis.requestAnimationFrame=oldRaf;}
 });
 
 test('Painting and slider help paragraphs are removed while slider labels remain beside controls',()=>{

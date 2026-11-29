@@ -25,10 +25,10 @@ export async function friendFromMatch(db,user,data){
  need(target!==user.id,400,'Choose another player');
  need(!await q(db,'SELECT 1 FROM blocks WHERE (actor=? AND target=?) OR (actor=? AND target=?)',user.id,target,target,user.id).first(),403,'This player is unavailable');
  const person=await q(db,'SELECT name,code FROM users WHERE id=?',target).first();need(person,404,'Player not found');
- let r=await q(db,'SELECT * FROM friends WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',user.id,target,target,user.id).first(),changed=false;
+ let r=await q(db,'SELECT * FROM friends WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',user.id,target,target,user.id).first(),changed=false,newRequest=null;
  if(data.request!==false){
-  if(!r){const id=crypto.randomUUID();await q(db,"INSERT OR IGNORE INTO friends(id,sender,recipient,status,created) VALUES(?,?,?,'pending',?)",id,user.id,target,now()).run();r=await q(db,'SELECT * FROM friends WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',user.id,target,target,user.id).first();changed=true;}
+  if(!r){const id=crypto.randomUUID();const inserted=await q(db,"INSERT OR IGNORE INTO friends(id,sender,recipient,status,created) VALUES(?,?,?,'pending',?)",id,user.id,target,now()).run();if(inserted.meta.changes===1)newRequest=id;r=await q(db,'SELECT * FROM friends WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',user.id,target,target,user.id).first();changed=true;}
   if(r.status==='pending'&&r.recipient===user.id){await q(db,"UPDATE friends SET status='accepted' WHERE id=? AND recipient=? AND status='pending'",r.id,user.id).run();r={...r,status:'accepted'};changed=true;}
  }
- return{other:target,name:person.name,code:person.code,status:r?.status||'none',incoming:r?.status==='pending'&&r.recipient===user.id,changed};
+ return{other:target,name:person.name,code:person.code,status:r?.status||'none',incoming:r?.status==='pending'&&r.recipient===user.id,changed,...(newRequest?{newRequest}:{})};
 }

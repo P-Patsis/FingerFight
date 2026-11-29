@@ -45,3 +45,36 @@ Queue allocation alone does not credit wins. The game still resolves peer hand m
 Automated tests use the real Worker handlers and SQLite transactions with fake PeerJS transport. They cover 40 simultaneous entrants, native/website CORS origins, both controller seating orders, secret/peer checks, server relay configuration, two-ack activation, cancellation during registration, ticket ownership, blocks, expiry, lease renewal and orphan cleanup. This validates the application protocol, not real ICE/TURN connectivity or device camera/FPS.
 
 As of 0.2.5, friends and invitations work with a saved device profile; sign-in is optional recovery/sync. Add an opponent in the lobby, game menu or results, then explicitly accept the friend request. Invite accepted friends directly into the existing private lobby. Guest sessions renew near expiry when used; storage loss without a linked recovery identity loses access to that device profile. Google sign-in remains gated on owner public OAuth setup; legacy passkeys remain optional.
+
+## 0.2.53 stability playtest
+
+### Failure analysis
+
+| Symptom | Reproduced or identified path | Change in this build |
+|---|---|---|
+| Track lost, round stays locked | The timer changed the phase to waiting before camera snapshot and cleanup. An exception at that point could bypass both input transmission and the watchdog. The emergency no-hand message also lacked required landmark and aspect fields and was rejected by the receiver. | Arm the watchdog first. A failed snapshot becomes a protocol-valid missed input. Photo composition can fail independently. |
+| Both previews wait indefinitely | Each input was sent once. Reconnect could clear the unresolved round, while delayed input had no round ticket. An unset peer input was required before scoring could proceed. | Compatible peers ticket, deduplicate, acknowledge, and retry the immutable lock. The finish path is scheduled before drawing the reveal. |
+| Temporary network interruption cancels the round | The old reconnect path invalidated the timer, released the camera, and rewound an unresolved round even when a client had already locked. | After a countdown starts, compatible peers keep the existing deadline and local locks. On reconnect they replay unacknowledged locks. Private and random transport recovery use a 60-second grace period. |
+| Host or guest reload cancels the fight | The saved private room previously held seat and signalling credentials only. Re-entering an occupied room had no live state and used the legacy abort handshake. | Save matching-round state, health, and locked inputs without photographs, and restore a recent compatible private checkpoint. A reload before the local lock retains the old deadline and counts that interrupted input as missed. |
+| Opponent appears as default fighter | The live renderer read in-memory lobby appearance. The start message carried no host appearance and the saved room discarded the remote look. | Carry the host look with match start and retain the validated opponent configuration in the private room checkpoint. |
+| `music.setArena is not a function` | The lobby music builder shadowed the audio controller with the picker DOM element on the guest preview path. | Rename the DOM reference and isolate arena-track failures from game transitions. |
+
+### Rules and diagnostics
+
+- A processed hand needs two agreeing samples from the current round, no more than 800 ms old, on compatible live peers. Zero is valid when the current minimum permits it. A snapshot failure or an expired sample sends a missed input with an empty photo and no landmarks. A retained pose can outlive tracking briefly but does not produce a photo when the current frame has no hand.
+- A missed guess or missed defensive selection deals no damage under the deployed scoring rules. Two misses resolve as a no-damage round. Three consecutive misses by only one player cause an idle forfeit in standard compatible live matches. A private room explicitly configured to continue by turns keeps its existing idle grace. The other player's input cannot turn a missed defensive selection into a guess of zero.
+- In a later round, a compatible player's unavailable camera can enter explicit missed-input mode after a bounded retry period. An interruption during an active countdown gets one camera recovery attempt while the existing deadline continues. Cold readiness failures still return to the lobby with a retry message.
+- A round lacking confirmation after 60 seconds ends explicitly. Private rooms retain the seat where available. The old turn-based continuation flow is still available when enabled. Reload does not renew the original locked input's watchdog.
+- In a development session opened with `?dev=1`, **Copy diagnostics** in the match menu exports a bounded ring of timestamped events. The export includes opaque diagnostic session and round identifiers, local phase, and input, transport and subsystem events. It contains no authentication tokens, private room codes, camera pixels or names.
+
+### Remaining release blockers
+
+The live score path still uses PeerJS between phones. The deployed Worker authenticates players, pairs them, issues TURN credentials and confirms terminal transcripts. It has no authoritative live clock, lock ledger or presence snapshot for these games. The new local checkpoint can restore the same compatible private round, but it cannot reliably reconcile divergent checkpoints or restore every reload phase, random match reload, or simultaneous restart. Camera readiness and terminal abandonment can still diverge under a persistent network partition. A single missed defensive selection still follows deployed no-damage scoring.
+
+For durable coordination, the next protocol revision needs a server-owned match and player-seat binding for both private and queued games, plus round phase/deadline, lock and result rows with revision-checked writes. Clients should submit immutable per-player input IDs, receive state snapshots on reconnect, and treat animations and peer photos as presentation. Resolve expired rounds and abandonment in server-side transactions, with WebRTC retained for permitted photos. Ship the migration, capability negotiation and deployed-worker tests before switching the APK to those routes. This build introduces no Worker route or migration dependency.
+
+Known coverage limits include live ICE/TURN reconnection on Android, system sleep, simultaneous reload, divergent snapshots, one-off missed-defense scoring, and delayed or failed cosmetic asset fetches. The fault harness uses the real host controller with a scripted opponent and injected PeerJS events. It is not a two-phone or two-independent-client test.
+
+### Verification
+
+The controller harness completed 100 randomized matches and 30 fault-injected matches across 1,172 rounds. The injected cases exercised missing hands, dropped acknowledgements, duplicate and stale input, latency, and token-based reconnection after input lock. Separate tests covered the grace-period expiry, reopening the host with a locked input and the guest appearance intact, and the difference between a retained fresh fist and an expired or out-of-range sample. The signed Android debug APK was checked against the current staged web assets. Physical Android playtesting remains open.

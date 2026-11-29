@@ -1,3 +1,4 @@
+import {selectHandPreview} from './harness.js';
 // The Profile restructure: skeleton colour, per-category colours, two-stop gradients (validated like any network value), effect intensity inside
 // the particle caps, user-made hands next to the built-in ones, the idle sway, and migration of per-item colours to per-category ones.
 import test from 'node:test';
@@ -42,7 +43,7 @@ test('Profile: the Skeleton category\'s colour picker saves a clean colour and i
   $('custBtn').onclick();
   await until(() => !$('custArea').hidden, 'customise open');
   const modes = $('modePicker').children;
-  modes.find(x => x.dataset.mode === 'skeleton').onclick();
+  selectHandPreview($,'skeleton');
   const row = () => $('catColor').children.find(c => c.classList.contains('cprow'));
   assert.equal(row().dataset.layer, 'skeleton', 'the skeleton view opens the Skeleton category');
   pickColor($('catColor'), '#25e46a');
@@ -178,7 +179,7 @@ test('Profile customise: the Effect panel has the intensity slider, and moving i
   assert.ok(!panelKids.find(x => x.dataset?.act === 'gradient'), 'no gradient anywhere'); assert.ok(!panelKids.find(x => x.dataset?.act === 'intensity'));
   chip('ring').onclick();
   assert.ok($('catColor').children.some(c => c.classList.contains('cprow')), 'rings have a colour row');
-  assert.deepEqual($('profileLayers').children.map(x => x.dataset.value), L.PROFILE_LAYERS, 'Hand, Skeleton, Tattoo, Nails, Ring, Glove, Effect: no Skin tone');
+  assert.deepEqual($('profileLayers').children.map(x => x.dataset.value).filter(Boolean), L.PROFILE_LAYERS.filter(layer=>layer!=='skeleton'), 'skeleton styles are inside Hand');
   assert.equal(b.byId.get('profile').children.some(c => /Your items/.test(c.textContent || '')), false, 'no standalone Your items section');
   $('custBtn').onclick();
   $('profileBack').onclick();
@@ -204,8 +205,8 @@ test('Choose your Hand: built-in hands and the player\'s own hands share one lis
   const inv = new Inventory(memStorage());
   assert.equal(inv.toggle('myhand').ok, true); assert.equal(inv.baseId, 'myhand');
   $('profileBtn').onclick();
-  $('modePicker').children.find(x => x.dataset.mode === 'puppet').onclick();
-  assert.deepEqual($('profileGrid').children.filter(c => c.matches('.item-card')).map(x => x.dataset.id), [...builtIn, 'myhand'].filter(id => C.entryOf(id).free), 'the Hand category lists built-in (the ones you own) and your own hands together');
+  $('profileLayers').children.find(x=>x.dataset.value==='base').onclick();
+  assert.deepEqual($('profileGrid').children.filter(c => c.matches('.item-card')&&c.dataset.id!=='skeleton').map(x => x.dataset.id), [...builtIn, 'myhand'].filter(id => C.entryOf(id).free), 'the Hand category lists built-in (the ones you own) and your own hands together');
   $('profileBack').onclick();
   S.resetSkins();
 });
@@ -277,14 +278,15 @@ test('opponent-view preview shows what the opponent would see: skeleton for Skel
   }
 });
 
-test('the Profile preview picture changes with the selected view (skeleton vs puppet)', () => {
+test('the Profile preview picture changes with the selected view (skeleton vs puppet)', async () => {
+  await S.loadSkins();
   $('profileBtn').onclick();
   const seen = [];
   const cv = $('viewPreview'), ctx = cv.getContext('2d');
   const orig = ctx.stroke; let strokes = 0;
   ctx.stroke = (...a) => { strokes++; return orig?.apply(ctx, a); };
   const label = () => $('viewPreviewLabel').textContent;
-  for (const m of ['skeleton', 'puppet', 'photo-skeleton', 'photo-puppet']) { $('modePicker').children.find(x => x.dataset.mode === m).onclick(); seen.push(label()); }
+  for (const m of ['skeleton', 'puppet', 'photo-skeleton', 'photo-puppet']) { selectHandPreview($,m); seen.push(label()); }
   assert.deepEqual(seen, ['Preview: skeleton of your hand', 'Preview: your puppet', 'Preview: camera picture + skeleton', 'Preview: camera picture + puppet']);
   $('modePicker').children.find(x => x.dataset.mode === 'puppet').onclick();
   $('profileBack').onclick();

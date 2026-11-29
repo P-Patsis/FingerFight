@@ -1,3 +1,4 @@
+import {selectHandPreview} from './harness.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installBrowser, until, peers } from './harness.js';
@@ -6,23 +7,28 @@ const b=installBrowser('?'), $=id=>b.byId.get(id);
 const {HandCam}=await import('../js/hands.js');
 let camera;
 HandCam.prototype.load=async function(){camera=this;};
-HandCam.prototype.startCamera=async function(){this.video.videoWidth=640;this.video.videoHeight=480;this.stream={getTracks:()=>[{readyState:'live',stop(){}}]};return null;};
-HandCam.prototype.run=function(){this.running=true;this.samples=[{has:true,count:5,gesture:null,hands:[makeHand(ALL,FAN)]}];};
+HandCam.prototype.startCamera=async function(){
+ if(b.visible()[0]==='game'){
+  assert.equal($('camBox').parentElement,$('bottomContent'),'match camera is mounted before playback');
+  assert.equal($('camBox').hidden,false);
+ }
+ this.video.videoWidth=640;this.video.videoHeight=480;this.stream={getTracks:()=>[{readyState:'live',stop(){}}]};return null;};
+HandCam.prototype.run=function(){this.running=true;this.samples=[{has:true,count:5,gesture:null,hands:[makeHand(ALL,FAN)]}];this.onFrame?.(this.samples[0]);};
 await import('../js/main.js');
 const image=n=>n.tagName==='IMG'?n:(n.children||[]).map(image).find(Boolean);
 test('computer practice offers both camera views, uses real overlay paths and displays a local camera snapshot',async()=>{
  $('profileBtn').onclick();$('photoBtn').onclick();$('profileBack').onclick(); // An earlier opponent-photo preference must not hide my own practice photo.
  await $('computerBtn').onclick();await until(()=>!$('startBtn').disabled,'camera ready');
  try {
- const choose=mode=>$('modePicker').children.find(c=>c.dataset.mode===mode);
- assert.ok($('modePicker').children.every(c=>!c.hidden),'all four view choices offered');
+ const choose=mode=>selectHandPreview($,mode);
+ assert.ok($('modePicker').children.every(c=>!c.hidden),'both photo options offered');
  $('custBtn').onclick();await $('tryNow').onclick();
  for(const mode of ['photo-puppet','photo-skeleton','puppet','skeleton']){
-  choose(mode).onclick();
+  choose(mode);
   assert.equal(camera.overlay.puppet,mode.endsWith('puppet'));
   assert.equal($('video').classList.contains('feed-hidden'),!mode.startsWith('photo-'));
  }
- choose('photo-skeleton').onclick();
+ choose('photo-skeleton');
  assert.match($('styleNote').textContent,/In random matches, no camera photo is stored or sent/);
  assert.doesNotMatch($('styleNote').textContent,/Computer practice|Warning:/);
  $('custDone').onclick();await until(()=>!$('startBtn').disabled,'ready after try-on');

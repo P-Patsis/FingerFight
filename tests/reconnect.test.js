@@ -6,6 +6,8 @@ import { installBrowser, peers, sleep, until, Conn } from './harness.js';
 
 const b = installBrowser('?sim=1');
 const $ = id => b.byId.get(id);
+const visibility=[];
+document.addEventListener=(type,listener)=>{if(type==='visibilitychange')visibility.push(listener);};
 await import('../js/main.js');
 
 const sentOf = (conn, t) => conn.sent.filter(m => m.t === t);
@@ -26,8 +28,17 @@ test('setup: host creates a match and accepts a guest who offers a resume token'
   assert.equal(saved.role, 'host'); assert.equal(saved.token, TOKEN);
 });
 
-test('a drop shows "reconnecting" and keeps the lobby; a wrong token is refused', async () => {
+test('a lobby panel survives backgrounding and a reconnect; a wrong token is refused', async () => {
+  $('openRules').onclick();
+  assert.equal($('rulesOverlay').hidden,false);
+  document.hidden=true;
+  for(const listener of visibility)listener();
+  document.hidden=false;
+  for(const listener of visibility)listener();
+  assert.equal($('rulesOverlay').hidden,false);
+  assert.equal(conn.open,true);
   conn.emit('close');
+  assert.equal($('rulesOverlay').hidden,false);
   assert.equal($('netBadge').hidden, false);
   assert.deepEqual(b.visible(), ['lobby'], 'the match is not thrown away');
   const forger = connect();
@@ -43,6 +54,9 @@ test('the real guest comes back with the token and is taken back', async () => {
   assert.equal(sentOf(c, 'resumed').length, 1);
   assert.equal($('netBadge').hidden, true);
   assert.equal(sentOf(c, 'settings').length >= 1, true, 'the host re-sends the settings');
+  assert.equal($('rulesOverlay').hidden,false,'reconnect leaves the open rules panel in place');
+  $('closeRules').onclick();
+  assert.equal($('rulesOverlay').hidden,true);
   conn = c;
 });
 
@@ -69,4 +83,17 @@ test('leaving clears the saved session', async () => {
   $('leaveBtn').onclick();
   assert.equal(globalThis.localStorage.getItem('ff-session'), null);
   assert.equal($('rejoinBtn').hidden, true);
+});
+
+test('a failed rejoin leaves the saved match available for another attempt',async()=>{
+  const saved={
+    role:'guest',code:'ABCDEFGHJKLMNPQR',token:'ABCDEFGHJKLMNPQRSTUVWXYZ',
+    names:{host:'Friend',guest:'You'},t:Date.now(),
+  };
+  localStorage.setItem('ff-session',JSON.stringify(saved));
+  await $('rejoinBtn').onclick();
+  assert.equal($('rejoinBtn').hidden,false);
+  assert.equal($('rejoinBtn').disabled,false);
+  assert.equal(JSON.parse(localStorage.getItem('ff-session')).code,saved.code);
+  assert.match($('menuMsg').textContent,/Could not rejoin/);
 });

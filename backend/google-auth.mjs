@@ -19,7 +19,19 @@ export async function verifyGoogleToken(raw,clientId,nonce){
  let header,claims;try{header=JSON.parse(new TextDecoder().decode(bytes(parts[0])));claims=JSON.parse(new TextDecoder().decode(bytes(parts[1])));}catch{throw new QueueError(401,'Invalid Google credential');}
  need(header.alg==='RS256'&&typeof header.kid==='string'&&header.kid.length<=256,401);
  need(['accounts.google.com','https://accounts.google.com'].includes(claims.iss)&&claims.aud===clientId&&claims.nonce===nonce&&Number.isInteger(claims.exp)&&claims.exp>now()&&Number.isInteger(claims.iat)&&claims.iat<=now()+60&&claims.iat>=now()-600&&typeof claims.sub==='string'&&/^[A-Za-z0-9_-]{1,255}$/.test(claims.sub),401);
- const response=await fetch('https://www.googleapis.com/oauth2/v3/certs',{redirect:'error',signal:AbortSignal.timeout(10000),cf:{cacheTtl:600,cacheEverything:true}});need(response.ok,503,'Google verification is temporarily unavailable');const keys=await response.json();need(Array.isArray(keys.keys)&&keys.keys.length<=10,503,'Google verification is temporarily unavailable');const jwk=keys.keys.find(k=>k.kid===header.kid&&k.kty==='RSA');need(jwk,401);
+ // Workers supports manual redirects; only accept keys from the configured URL.
+ let response;
+ try {
+  response=await fetch('https://www.googleapis.com/oauth2/v3/certs',{redirect:'manual',signal:AbortSignal.timeout(10000),cf:{cacheTtl:600,cacheEverything:true}});
+ } catch(error) {
+  console.error(JSON.stringify({event:'google_jwks_fetch_error',kind:error?.name}));
+  throw new QueueError(503,'Google public-key connection failed; try again');
+ }
+ const unavailable='Google verification is temporarily unavailable';
+ need(response.ok,503,unavailable);
+ const keys=await response.json().catch(()=>null);
+ need(Array.isArray(keys?.keys)&&keys.keys.length<=10,503,unavailable);
+ const jwk=keys.keys.find(k=>k?.kid===header.kid&&k.kty==='RSA');need(jwk,401);
  let valid=false;try{const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);valid=await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,bytes(parts[2]),new TextEncoder().encode(parts[0]+'.'+parts[1]));}catch{}
  need(valid,401);return claims.sub;
 }

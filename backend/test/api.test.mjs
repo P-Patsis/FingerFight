@@ -23,6 +23,12 @@ test('friend approval, expiring invites, blocks and reports are authenticated an
  assert.equal((await s.call('/invites','POST',{target:b.user.id,code:'ABCDEFGHJKLMNPQR'},a.token)).status,403);
  const r=await s.call('/friends','POST',{code:b.user.code},a.token);assert.equal(r.status,201);assert.equal((await s.call('/friends/'+r.body.id,'PATCH',{accept:true},c.token)).status,404);assert.equal((await s.call('/friends/'+r.body.id,'PATCH',{accept:true},b.token)).status,200);
  const inv=await s.call('/invites','POST',{target:b.user.id,code:'ABCDEFGHJKLMNPQR'},a.token);assert.equal(inv.status,201);assert.equal((await s.call('/invites/'+inv.body.id,'PATCH',{accept:true},c.token)).status,404);const accepted=await s.call('/invites/'+inv.body.id,'PATCH',{accept:true},b.token);assert.equal(accepted.body.code,'ABCDEFGHJKLMNPQR');
+ const cancellable=await s.call('/invites','POST',{target:b.user.id,code:'ABCDEFGHJKLMNPQR'},a.token);
+ const empty=await s.app.fetch(new Request('https://api.test/invites/'+cancellable.body.id,{
+  method:'DELETE',headers:{Authorization:'Bearer '+a.token,'Content-Type':'application/json'},body:''
+ }),s.env);
+ assert.equal(empty.status,200,'an empty DELETE body is accepted');
+
  assert.equal((await s.call('/reports','POST',{target:b.user.id,reason:'abuse',detail:'Repeated insults'},a.token)).body.status,'received');assert.equal((await s.call('/reports','GET',undefined,b.token)).status,404,'reports are not publicly readable');
  assert.equal((await s.call('/blocks','POST',{target:b.user.id},a.token)).status,200);assert.equal((await s.call('/friends','GET',undefined,a.token)).body.friends.length,0);assert.equal((await s.call('/friends','POST',{code:a.user.code},b.token)).status,403);assert.equal((await s.call('/invites','POST',{target:a.user.id,code:'ABCDEFGHJKLMNPQR'},b.token)).status,403);
  }finally{s.DB.close();}});
@@ -74,3 +80,81 @@ test('server applies the shared three-idle-round forfeit and cancelled matches n
  assert.equal(done.body.match.state,'done');assert.equal(done.body.match.winner,b.user.id);assert.equal(done.body.match.forfeit,a.user.id);assert.deepEqual(done.body.match.health,{host:2,guest:2});
  const cancelled=await s.call('/matches','POST',{opponent:b.user.id,settings:{}},a.token);assert.equal((await s.call('/matches/'+cancelled.body.id+'/cancel','POST',{},a.token)).status,200);assert.equal((await s.call('/matches/'+cancelled.body.id,'GET',undefined,a.token)).body.match.state,'abandoned');assert.equal((await s.call('/leaderboard','GET',undefined,b.token)).body.leaderboard.find(p=>p.id===b.user.id).matches,1);
  }finally{s.DB.close();}});
+
+test('turn-based matches persist private choices, reject parallel submissions and expire',async()=>{
+ const s=setup();
+ try{
+  const a=await s.user('Alice'),b=await s.user('Bob'),c=await s.user('Carol');
+  await friend(s,a,b);
+  const created=await s.call('/async-matches','POST',{opponent:b.user.id,settings:{hits:1}},a.token);
+  assert.equal(created.status,200,JSON.stringify(created.body));
+  const {match}=created.body,path='/async-matches/'+match.id;
+  assert.equal(match.yourTurn,false);
+  assert.equal((await s.call(path,'GET',undefined,c.token)).status,404);
+  assert.equal((await s.call('/matches/'+match.id+'/accept','POST',{accept:true},b.token)).status,404);
+  const list=await s.call('/async-matches','GET',undefined,b.token);
+  assert.equal(list.body.matches[0].yourTurn,true);
+  const accept=await s.call(path,'POST',{revision:0,accept:true},b.token);
+  assert.equal(accept.body.match.phase,'point');
+  const choices=await Promise.all([2,3].map(value=>s.call(path,'POST',{revision:1,value},a.token)));
+  assert.deepEqual(choices.map(response=>response.status).sort(),[200,409]);
+  const selected=choices[0].status===200?2:3;
+  const guess=await s.call(path,'GET',undefined,b.token);
+  assert.equal(guess.body.match.phase,'guess');
+  assert.equal(guess.body.match.yourTurn,true);
+  assert.equal(Object.hasOwn(guess.body.match,'answer'),false);
+  assert.equal(guess.body.match.lastRound,null);
+  const won=await s.call(path,'POST',{revision:2,value:selected},b.token);
+  assert.equal(won.body.match.won,true);
+  assert.equal(won.body.match.state,'done');
+  assert.deepEqual(won.body.match.lastRound,{round:1,answer:selected,guess:selected});
+  const expired=await s.call('/async-matches','POST',{opponent:b.user.id},a.token);
+  await s.DB.prepare('UPDATE async_matches SET deadline=0 WHERE id=?').bind(expired.body.match.id).run();
+  const expiredPath='/async-matches/'+expired.body.match.id;
+  assert.equal((await s.call(expiredPath,'GET',undefined,b.token)).body.match.state,'expired');
+  assert.equal((await s.call(expiredPath,'POST',{revision:0,accept:true},b.token)).status,409);
+ }finally{s.DB.close();}
+});
+
+test('a live rematch moves to turns using only mutually confirmed rounds',async()=>{
+ const s=setup();
+ try{
+  const a=await s.user('Alice'),b=await s.user('Bob');await friend(s,a,b);
+  const settings={hits:2,continueByTurn:true};
+  const {body:{id}}=await s.call('/matches','POST',{opponent:b.user.id,settings},a.token);
+  await s.call('/matches/'+id+'/accept','POST',{accept:true},b.token);
+  const path='/async-matches/'+id;
+  const checkpoint=(player,rounds)=>s.call(path+'/checkpoint','POST',{settings,rounds},player.token);
+  assert.equal((await checkpoint(a,[[2,2],[3,3]])).status,200);
+  assert.equal((await s.call(path+'/continue','POST',{},a.token)).status,409);
+  assert.equal((await checkpoint(b,[[2,2]])).status,200);
+  const conversion=await s.call(path+'/continue','POST',{},b.token);
+  assert.equal(conversion.status,200,JSON.stringify(conversion.body));
+  assert.equal(conversion.body.match.round,2);
+  assert.equal(conversion.body.match.yourTurn,true);
+  assert.deepEqual(conversion.body.match.health,[2,1]);
+  assert.deepEqual((await s.call(path+'/continue','POST',{},a.token)).body.match.health,[1,2]);
+  assert.equal((await s.call('/matches/'+id+'/concede','POST',{},a.token)).status,404);
+ }finally{s.DB.close();}
+});
+
+test('turn-based room codes persist settings and allow only one guest to claim the seat',async()=>{
+ const s=setup();
+ try{
+  const host=await s.user('Host'),b=await s.user('Guest B'),c=await s.user('Guest C');
+  const code='TABCDEFGHJKLMNPQR';
+  const save=(user,settings)=>s.call('/async-matches/room','POST',{code,settings},user.token);
+  assert.equal((await save(host,{hits:1})).status,200);
+  assert.equal((await save(b,{hits:5})).status,409);
+  assert.equal((await save(host,{hits:3,background:2})).status,200);
+  const claim=user=>s.call('/async-matches/redeem','POST',{code},user.token);
+  const replies=await Promise.all([claim(b),claim(c)]);
+  assert.deepEqual(replies.map(reply=>reply.status).sort(),[200,409]);
+  const first=replies.find(reply=>reply.status===200).body.match;
+  assert.deepEqual(first.health,[3,3]);
+  assert.equal(first.yourTurn,true);
+  const winner=replies[0].status===200?b:c;
+  assert.equal((await claim(winner)).body.match.id,first.id);
+  assert.equal((await s.call('/async-matches/redeem','POST',{code,opponent:b.user.id},c.token)).status,403);
+ }finally{s.DB.close();}
+});

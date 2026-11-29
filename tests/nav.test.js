@@ -20,16 +20,43 @@ let conn;
 
 test('entering a room adds one history entry; Back asks, and "stay" keeps the room, the connection and the guest', async () => {
   $('nameInput').value = 'Hank';
-  await $('createBtn').onclick();
+  const opening=$('createBtn').onclick();
+  assert.equal($('turnDuration').getAttribute('aria-pressed'),'false');
+  for(const id of ['rulesOverlay','fighterOverlay','lobbyArena','lobbyMusic','handEditor','friendInvitePicker']) assert.equal($(id).hidden,true);
+  await opening;
+  assert.match($('roomCode').textContent,/^[A-Z0-9-]+$/);
   assert.deepEqual(b.visible(), ['lobby']); assert.equal(pushes, 1);
   conn = new Conn(); hostPeer().emit('connection', conn); conn.emit('open');
   conn.emit('data', { t: 'hello', v: 2, kind: 'private', name: 'Gus', token: 'ABCDEFGHJKLMNPQRSTUVWXYZ' });
   $('acceptBtn').onclick();
+  await $('startBtn').onclick();
+  assert.equal($('startBtn').textContent,'Cancel ready');
+  const code=$('roomCode').textContent, readyCount=sentOf(conn,'ready').length;
+  $('openFighter').onclick();
+  assert.equal($('fighterOverlay').hidden,false);
+  assert.equal($('lobbyMain').inert,true);
+  conn.emit('data',{t:'fighter-look',fighter:{outfit:'karate'}});
+  assert.match($('guestLobbyArt').dataset.look,/karate/);
+  pressBack();
+  assert.equal($('fighterOverlay').hidden,true);
+  assert.equal($('lobbyMain').inert,false);
+  assert.equal(asked.length,0,'Back closes the overlay without asking to leave');
+  for(const panel of ['Rules','Arena','Music']){
+    $('open'+panel).onclick();
+    $('close'+panel).onclick();
+    assert.equal($('startBtn').textContent,'Cancel ready');
+  }
+  $('openHand').onclick();assert.equal($('custArea').hidden,false);
+  $('handEditorDone').onclick();
+  assert.equal($('startBtn').textContent,'Cancel ready');
+  assert.equal(sentOf(conn,'ready').length,readyCount);
+  assert.equal($('roomCode').textContent,code);
+  assert.equal(conn.open,true);
   answer = false;
   pressBack();
   assert.equal(asked.length, 1); assert.match(asked[0], /Leave this room/);
   assert.deepEqual(b.visible(), ['lobby'], 'still in the room');
-  assert.equal(pushes, 2, 'the history entry was put back, so the next Back asks again');
+  assert.equal(pushes, 3, 'the history entry was put back, so the next Back asks again');
   assert.equal(sentOf(conn, 'bye').length, 0, 'the opponent was not told anything');
   assert.equal($('nameGuest').textContent, 'Gus');
 });

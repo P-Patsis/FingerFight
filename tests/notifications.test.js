@@ -25,3 +25,44 @@ test('native opt-in advertises the stable notification route without changing pe
  await n.enable();assert.equal(prompts,1);assert.equal(f.calls.find(c=>c.path==='/notifications/subscribe').data.launcherSafe,true);await n.disable();assert.equal(unregistered,1);
 });
 test('switching identity revokes the old device opt-in without prompting the new profile',async()=>{const f=fixture(),n=new InviteNotifications(f.api,{...f,native:false});n.save({owner:'previous-profile',id:crypto.randomUUID(),revokeToken:'r'.repeat(43),enabled:true});await n.sync();assert.equal(n.state().enabled,false);assert.ok(f.calls.some(c=>c.path==='/notifications/revoke'));assert.ok(!f.calls.includes('permission'));});
+
+test('native push logs and routes both notification actions and refreshes a rotated device token',async()=>{
+ const f=fixture(),listeners=new Map(),events=[],channels=[];
+ f.api.token='playtest-session';
+ const request=f.api.request.bind(f.api);
+ f.api.request=async(path,...params)=>path==='/notifications/config'?{androidPush:true}:request(path,...params);
+ const emit=(name,data)=>{for(const callback of listeners.get(name)||[])callback(data);};
+ const plugin={
+  async addListener(name,callback){
+   if(!listeners.has(name))listeners.set(name,new Set());
+   listeners.get(name).add(callback);
+   return{remove(){listeners.get(name).delete(callback);}};
+  },
+  async requestPermissions(){return{receive:'granted'};},
+  async checkPermissions(){return{receive:'granted'};},
+  async createChannel(channel){channels.push(channel.id);},
+  async register(){emit('registration',{value:'original-test-token'});},
+  async unregister(){},
+ };
+ const n=new InviteNotifications(f.api,{...f,native:true,plugin,nativeConfigured:()=>true,
+  onInvite:(id,options)=>events.push({id,...options}),
+ });
+ await n.load();await n.enable();
+ assert.deepEqual(channels,['friend-invites','friend-requests']);
+ const inviteId=crypto.randomUUID(),friendId=crypto.randomUUID();
+ emit('pushNotificationReceived',{data:{type:'friend-invite',inviteId,expires:'1'}});
+ emit('pushNotificationActionPerformed',{notification:{data:{type:'friend-request',friendId}}});
+ emit('pushNotificationActionPerformed',{notification:{data:{type:'friend-invite',inviteId}}});
+ assert.deepEqual(events,[
+  {id:friendId,kind:'friend-request',opened:true},
+  {id:inviteId,kind:'friend-invite',opened:true},
+ ]);
+ emit('registration',{value:'rotated-test-token'});
+ await new Promise(resolve=>setTimeout(resolve,0));
+ assert.deepEqual(f.calls.filter(c=>c.path==='/notifications/subscribe').map(c=>c.data.token),
+  ['original-test-token','rotated-test-token']);
+ await n.disable();
+ emit('registration',{value:'after-disabled'});
+ await new Promise(resolve=>setTimeout(resolve,0));
+ assert.equal(f.calls.filter(c=>c.path==='/notifications/subscribe').length,2);
+});

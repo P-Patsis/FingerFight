@@ -54,7 +54,7 @@ test('a joiner is shown to the host; declining sends them away and the room stay
   $('rejectBtn').onclick();
   assert.equal(sentOf(stranger, 'rejected').length, 1);
   assert.equal($('joinPrompt').hidden, true);
-  assert.equal($('nameGuest').textContent, 'Waiting…');
+  assert.equal($('nameGuest').textContent, 'Waiting for the other player…');
 });
 
 test('a friend joins and is accepted; both get ready; the host configures the fight', async () => {
@@ -64,7 +64,7 @@ test('a friend joins and is accepted; both get ready; the host configures the fi
   $('acceptBtn').onclick();
   assert.equal($('nameGuest').textContent, 'Guestscript', 'markup characters stripped');
   assert.equal(sentOf(conn, 'welcome')[0].name, 'Hank');
-  assert.equal($('startBtn').textContent,'Ready');assert.equal(sentOf(conn,'start').length,0,'camera preparation never starts a match');
+  assert.equal($('startBtn').textContent,'Ready to Fight');assert.equal(sentOf(conn,'start').length,0,'camera preparation never starts a match');
   conn.emit('data', { t: 'ready', ready: true });
   await until(() => !$('startBtn').disabled, 'start enabled once both are ready');
 
@@ -77,14 +77,14 @@ test('a friend joins and is accepted; both get ready; the host configures the fi
   const { music } = await import('../js/audio.js');
   const played = []; const origArena = music.setArena.bind(music); music.setArena = i => { played.push(i); return origArena(i); };
   $('bgPicker').children[3].onclick();
-  assert.deepEqual(sentOf(conn, 'settings').at(-1).settings, { seconds: 3, hits: 1, maxFingers: 5, background: 3, music: 0, shrink: true }, 'the background alone: the music stays');
+  assert.deepEqual(sentOf(conn, 'settings').at(-1).settings, { seconds: 3, hits: 1, maxFingers: 5, background: 3, music: 3, shrink: true }, 'the arena selects its soundtrack');
   assert.equal($('stage').className, 'bg-3');
   // the music is its own choice: Sci-fi background with Dojo music, then Neon music with the same background
   $('musicPicker').children[1].onclick();
   assert.deepEqual(sentOf(conn, 'settings').at(-1).settings, { seconds: 3, hits: 1, maxFingers: 5, background: 3, music: 1, shrink: true });
   assert.equal($('stage').className, 'bg-3', 'changing the music leaves the background'); assert.equal(played.at(-1), 1, 'and plays that track');
   $('bgPicker').children[4].onclick();
-  assert.equal(sentOf(conn, 'settings').at(-1).settings.music, 1, 'changing the background leaves the music'); assert.equal(sentOf(conn, 'settings').at(-1).settings.background, 4);
+  assert.equal(sentOf(conn, 'settings').at(-1).settings.music, 4, 'selecting an arena replaces the manual soundtrack'); assert.equal(sentOf(conn, 'settings').at(-1).settings.background, 4);
   assert.equal(globalThis.localStorage.getItem('ff-favbg'), '0', 'a lobby change is for this match only: the favourites are set in the Profile');
   // a preset is a background together with its own music
   $('bgPicker').children[2].onclick();$('musicPicker').children[2].onclick();
@@ -104,7 +104,7 @@ test('game 1: the host points, the guesser is right, the host loses', async () =
   await until(() => sentOf(conn, 'reveal').length === 1, 'the pointer snaps and sends at 0', 9000);
   const rev = sentOf(conn, 'reveal')[0];
   assert.equal(rev.count, 4); assert.equal(rev.noHand, false); assert.equal(rev.gesture, null);
-  assert.equal(rev.view, 'puppet', 'default reveal style is the puppet hand'); assert.equal(rev.photo, '', 'no image leaves the phone');
+  assert.equal(rev.view, 'photo-puppet', 'private matches default to Photo + Puppet'); assert.match(rev.photo,/^data:image\/jpeg/);
   assert.equal(rev.hands[0].index && rev.hands[0].pinky, true, 'finger data for 4 fingers');
 
   for (const bad of [{ guess: 99, ...picture() }, { guess: 4, ...picture({ view: 'gif' }) }, { guess: 4, ...picture({ photo: 'http://evil/x.jpg' }) }, { guess: 4 }]) {
@@ -112,7 +112,7 @@ test('game 1: the host points, the guesser is right, the host loses', async () =
   }
   conn.emit('data', { t: 'guess', n: 7, guess: 4, ...picture() });         // wrong round
   await sleep(150);
-  assert.equal($('topContent').children[0].textContent, '✋ ???', 'still waiting: nothing invalid was accepted');
+  assert.equal($('topContent').children[0].textContent, 'Opponent’s hand is hidden', 'still waiting: nothing invalid was accepted');
 
   conn.emit('data', { t: 'guess', n: 1, guess: 4, ...picture() });         // right
   await until(() => b.visible()[0] === 'over', 'game over screen', 20000);
@@ -134,9 +134,14 @@ test('game 2 (rematch): wrong guess + middle finger is only a miss (and the filt
   simButton('[data-g]', 'middle').onclick();
   await until(() => sentOf(conn, 'reveal').length === 2, 'reveal sent', 9000);
   assert.equal(sentOf(conn, 'reveal')[1].gesture, 'middle', 'the gesture is still detected and sent');
-  conn.emit('data', { t: 'guess', n: 1, guess: 3, ...picture() });
+  conn.emit('data', { t: 'guess', n: 1, guess: 3, gesture: 'sideways', ...picture() });
   await until(() => $('topContent').children[0]?.className === 'reveal', 'reveal shown', 5000);
-  assert.ok(!/MIDDLE/i.test($('topContent').textContent), 'the filter is on by default: the gesture is not named');
+  assert.ok(!/SIDEWAYS/i.test($('topContent').textContent), 'the filter hides the guesser’s gesture label');
+  assert.ok($('topContent').children[0].children.every(node=>!['IMG','CANVAS'].includes(node.tagName)), 'the filter hides the guesser’s picture');
+  await until(()=>$('bottomFighter').classList.contains('block'),'the pointer blocks the wrong guess');
+  assert.ok($('topFighter').classList.contains('punch'));
+  assert.equal($('roleLabel').children.at(-1).textContent,'Attack blocked!');
+  assert.equal($('opponentContext').children.at(-1).textContent,'Wrong guess');
   assert.equal($('topHp').children[0].classList.contains('lost'), false, 'no damage for a wrong guess');
   await until(() => sentOf(conn, 'round').length === 3, 'round 2: the guest points', 12000);
   await until(() => simButton('[data-count]', '2'), 'guess controls');
@@ -144,9 +149,36 @@ test('game 2 (rematch): wrong guess + middle finger is only a miss (and the filt
   conn.emit('data', { t: 'reveal', n: 2, count: 2, gesture: null, noHand: false, ...picture() });
   await until(() => b.visible()[0] === 'over', 'game over', 20000);
   assert.equal($('overTitle').textContent, 'YOU WIN!');
+  const firstRound=$('collage').children[0].children[1];
+  assert.equal(firstRound.children[1].children[0].textContent,'Gesture hidden','the pointer’s image stays hidden in history');
+  assert.equal(firstRound.children[2].children[0].textContent,'Gesture hidden','the guesser’s image stays hidden in history');
   assert.ok($('topHp').children[0].classList.contains('lost'));
   const st = JSON.parse(globalThis.localStorage.getItem('ff-stats'));
   assert.deepEqual([st.w, st.l], [1, 1], 'the win is counted'); assert.equal(st.shown[4], 2); assert.equal(st.guessed[2], 1, 'my guess of 2 as the guesser');
+});
+
+test('round photos drift only while visible and pause after manual input', () => {
+  const scroller=$('collage'), originalRaf=globalThis.requestAnimationFrame;
+  let frame, scheduled=0;
+  globalThis.requestAnimationFrame=callback=>{frame=callback;return ++scheduled;};
+  try{
+    Object.assign(scroller,{scrollWidth:650,clientWidth:320,scrollLeft:0});
+    $('rudeBtn').onclick();
+    const time=performance.now()+1650;
+    frame(time);
+    frame(time+50);
+    assert.ok(scroller.scrollLeft>0&&scroller.scrollLeft<2);
+    scroller.fire('wheel');
+    const before=scroller.scrollLeft;
+    frame(time+100);
+    assert.equal(scroller.scrollLeft,before,'wheel input pauses autoplay');
+    frame(time+4600);
+    assert.ok(scroller.scrollLeft>before,'autoplay resumes gently after the pause');
+    scroller.scrollWidth=scroller.clientWidth;
+    const pending=scheduled;
+    frame(time+4650);
+    assert.equal(scheduled,pending,'autoplay stops when the photos fit');
+  }finally{globalThis.requestAnimationFrame=originalRaf;}
 });
 
 test('the opponent leaving after the fight keeps the result screen; the room stays open and can be reopened', () => {

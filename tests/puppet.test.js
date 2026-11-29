@@ -270,3 +270,46 @@ test('a saved skin choice is not lost while the skin files are still loading', a
   assert.equal(skinIdOf('neon'), 'neon');
   assert.equal(skinIdOf('retired'), 'cartoon', 'a skin that no longer exists falls back to the default');
 });
+
+test('tracked puppet surfaces differ between palm and back for every built-in skin',()=>{
+  const ids=JSON.parse(fs.readFileSync(path.join(root,'assets/skins/manifest.json'),'utf8')).skins;
+  const hand=px(makeHand(ALL)).map(point=>({...point,z:0}));
+  for(const id of ids){
+    const skin=parseSkin(skinFile(id));
+    const texture=back=>rigPlan(hand,skin,[],back).find(step=>step.part==='palm+texture')?.shapes[0];
+    assert.ok(texture(false),id+' palm');
+    assert.ok(texture(true),id+' back');
+    assert.notEqual(texture(false).d,texture(true).d,id+' side-specific marks');
+  }
+});
+
+test('occluded finger segments and attached polish draw behind the palm',()=>{
+  const hand=makeHand({thumb:true}).map(p=>({x:p.x*1000,y:p.y*1000,z:0}));
+  hand[6]={x:426,y:705,z:42};
+  hand[7]={x:444,y:746,z:55};
+  hand[8]={x:460,y:788,z:58};
+  const skin=parseSkin(skinFile('cartoon'));
+  const polish={id:'polish',layer:'nails',parts:{thumb_tip:skin.parts.thumb_tip.shapes,index_tip:skin.parts.index_tip.shapes}};
+  const plan=rigPlan(hand,skin,[polish],true,null,[true,true,false,false,false]);
+  const at=part=>plan.findIndex(step=>step.part===part);
+  assert.ok(at('index_tip')>=0&&at('index_tip')<at('palm'));
+  assert.ok(at('index_tip@polish')>=0&&at('index_tip@polish')<at('palm'));
+  assert.ok(at('thumb_tip')>at('palm'));
+  assert.ok(at('thumb_tip@polish')>at('palm'));
+});
+
+test('palm facing is stable at an edge and nail visibility follows the distal joints', async()=>{
+  const {handBack,visibleNails}=await import('../js/hand-pose.js');
+  const hand=makeHand(ALL).map(p=>({...p,z:0}));
+  assert.equal(handBack(hand,'Right'),true);
+  assert.equal(handBack(hand,'Left'),false);
+  assert.deepEqual(visibleNails(hand,'Left',CHAIN),[false,false,false,false,false]);
+  assert.deepEqual(visibleNails(hand,'Right',CHAIN),[true,true,true,true,true]);
+  const turned=hand.map(p=>({x:.5+(p.x-.5)*.02,y:p.y,z:p.x-.5}));
+  assert.equal(handBack(turned,'Right'),undefined);
+  hand[7]={...hand[6],z:.10};
+  hand[8]={x:hand[6].x,y:hand[6].y+.09,z:.10};
+  const nails=visibleNails(hand,'Right',CHAIN);
+  assert.equal(nails[1],false,'the index nail curls away');
+  assert.equal(nails[2],true,'the extended middle nail still faces the camera');
+});

@@ -6,7 +6,7 @@ import {FriendInvites} from './friend-invites.js';
 import { API_URL, ACCOUNTS_ENABLED } from './service-config.js';
 import { bindStickyScroll, revealStickyControl } from './panel-scroll.js';
 import { initialFavourites } from './preferences.js';
-import { DeadlineQueue } from './round-clock.js';
+import { DeadlineQueue, CAMERA_READY_TIMEOUT_MS, synchronizedStart } from './round-clock.js';
 import { PreviewMotion, bindPreviewDrag } from './preview-motion.js';
 import { DEVELOPMENT_TOOLS } from './dev-tools.js';
 import { Service } from './service.js';
@@ -41,7 +41,7 @@ import { unlockItem, unlockLabel, unlockProviderName } from './unlock.js';
 import { ParticleSystem } from './particles.js';
 import {
   NAME_MAX, DEFAULTS, normalizeSettings, newGame, pointerFor, other, resolveRound, applyResult, describe,
-  sanitizeName, validGuessMsg, validReveal, viewOf, safeViewOf, isSafeView, cameraWarning, RANDOM_SLOTS, RUDE_GESTURES, effectiveMax, effectiveMin, autoCameraWanted, shrinkNotice, turnMessage, HIT_MS, newIdle, trackIdle, IDLE_ROUNDS,
+  sanitizeName, validGuessMsg, validReveal, viewOf, safeViewOf, isSafeView, cameraWarning, RANDOM_SLOTS, RUDE_GESTURES, effectiveMax, effectiveMin, liveRoundSeconds, withoutLivePacing, autoCameraWanted, HIT_MS, newIdle, trackIdle, IDLE_ROUNDS,
 } from './logic.js';
 import { cleanName, uniqueName, flagEmoji, countryCode, countryFromText, isObscene } from './names.js';
 import { FIGHTER_CHOICES, FIGHTER_SHAPES, FIGHTER_HEAD_SIZES, FIGHTER_BODY_SIZES, FIGHTER_PRESETS, cleanFighterLook, fighterColors, fighterSVG, backgroundHTML, BACKGROUNDS, GESTURE_NAMES } from './fighters.js';
@@ -60,7 +60,8 @@ const $ = id => document.getElementById(id) || (missingIds.push(id), document.cr
 function showFatal(e) {
   const text = String(e?.message || e || 'unknown error');
   if (/ResizeObserver|^Script error/i.test(text)) return;
-  for (const id of ['camStatus', 'lobbyMsg', 'menuMsg']) { try { const m = $(id); m.textContent = 'Error: ' + text; m.classList.add('err'); } catch { /* not there */ } }
+  console.warn('[FingerFight] runtime failure', e?.name||'Error');
+  for (const id of ['camStatus', 'lobbyMsg', 'menuMsg']) { const m=$(id);m.textContent='Something went wrong. Check match diagnostics for details.';m.classList.add('err'); }
 }
 globalThis.addEventListener?.('error', ev => showFatal(ev.error || ev.message));
 globalThis.addEventListener?.('unhandledrejection', ev => showFatal(ev.reason));
@@ -74,7 +75,7 @@ let link = null;
 let me = null;                          // 'host' | 'guest'
 let names = { host: '', guest: '' };
 let flags = { host: '', guest: '' };       // optional 2-letter country codes the players chose to show (never derived from an IP address)
-let pendingFlag = '';
+let pendingFlag = '', peerCameraClock=false,peerInputAck=false;
 let profile = null;                     // set below: name lives in the input, the rest here (see "Profile")
 let settings = { ...DEFAULTS };                   // replaced by freshSettings() once the profile is read
 let ready = { host: false, guest: false };   // camera + hand model ready on that phone
@@ -84,6 +85,7 @@ let game = null;                        // see logic.js newGame()
 let round = null;                       // the round in progress
 let streak = { side: null, n: 0 };      // consecutive landed hits by one side (combo pulse)
 let scoreRounds=[], skipPrivateIdle=false, liveCheckpoint=null;
+let lastMatchMax=null;
 let fightLog = [];                       // every resolved round of this game, for the final collage
 let inGame = false;
 const wake = createWakeLock();                 // screen stays on while the game screen is showing
@@ -94,7 +96,7 @@ let bannerTimer = null;
 let socialController=null;
 let privateRelayTimer=null;
 let serverMatchId=null,friendOpponentId=null,serverMatchUsed=false,serverStartBusy=false;
-let computer=null,customiseReturn='menu',editingMatch=false,camPreparation=null,storePreviewId=null,storePreviewColor=null;
+let computer=null,editingMatch=false,camPreparation=null,storePreviewId=null,storePreviewColor=null;
 let matchKind = null;                   // 'private' (friends, long code) | 'random' (strangers: puppet/skeleton only)
 let roomCodeRaw = '';                   // the private match code, without dashes
 let pendingGuest = null;                // private match: a guest waiting for the host to accept
@@ -137,6 +139,67 @@ takeLoadout();
 // ---------------------------------------------------------------------------------------------
 // ---- the phone's BACK button: while in a room / fight / sub-screen we hold one extra history entry, so Back lands here instead of leaving the site
 let currentScreen = 'menu', navPushed = false, ignorePop = 0;
+let lobbyPanel=null,lobbyMusicPreview=null,panelTrigger=null,handEditorActive=false;
+const lobbyPanels={
+  rules:['rulesOverlay','openRules','closeRules'],
+  fighter:['fighterOverlay','openFighter','closeFighter'],
+  arena:['lobbyArena','openArena','closeArena'],
+  music:['lobbyMusic','openMusic','closeMusic'],
+  invite:['friendInvitePicker','inviteFriendsBtn','friendInviteClose'],
+};
+function placeJoinPrompt(){
+  const panel=currentScreen==='lobby' && (handEditorActive?$('handEditorBody'):
+    lobbyPanel?$(lobbyPanels[lobbyPanel][0]).querySelector('.lobby-panel-body'):null);
+  const prompt=$('joinPrompt');
+  if(panel&&pendingGuest){if(prompt.parentElement!==panel)panel.prepend?.(prompt);}
+  else if(prompt.parentElement!==$('lobbyJoinSlot'))$('lobbyJoinSlot').append(prompt);
+}
+function openLobbyPanel(name,trigger){
+  if(lobbyPanel||handEditorActive||!(currentScreen==='lobby'||currentScreen==='profile'&&['fighter','arena','music'].includes(name)))return;
+  lobbyPanel=name;
+  const [id,opener,close]=lobbyPanels[name];
+  panelTrigger=trigger||opener;
+  $(id).hidden=false;
+  $(currentScreen==='lobby'?'lobbyMain':currentScreen).inert=true;
+  const body=$(id).querySelector('.lobby-panel-body');
+  if(body)body.scrollTop=0;
+  const profile=currentScreen==='profile';
+  if(name==='arena'){
+    for(const id of ['randomArena','bgPicker'])$(id).hidden=profile;
+    for(const id of ['randomFavArena','favBgPicker'])$(id).hidden=!profile;
+  }
+  if(name==='music'){
+    for(const id of ['musicPreviewNote','musicPicker'])$(id).hidden=profile;
+    $('favSongPicker').hidden=!profile;
+  }
+  if(name==='fighter'){
+    $('fighterSlotLobby').append($('fighterOptions'));
+    $('fighterOptions').open=true;
+    renderFighterEditor();
+  }
+  const loading=name==='invite'?friendInvites.open():undefined;
+  if(currentScreen==='lobby')renderLobby();
+  $(close).focus?.();
+  return loading;
+}
+function closeLobbyPanel(refresh=true){
+  if(!lobbyPanel)return;
+  const name=lobbyPanel;
+  const [id]=lobbyPanels[name],opener=panelTrigger;
+  lobbyPanel=null;panelTrigger=null;
+  $(id).hidden=true;
+  $(currentScreen==='lobby'?'lobbyMain':currentScreen).inert=false;
+  if(name==='invite')friendInvites.close();
+  if(name==='music')lobbyMusicPreview=null;
+  if(name==='fighter'){
+    $('fighterOptions').open=false;
+    if(currentScreen==='profile')$('fighterSlotProfile').append($('fighterOptions'));
+  }
+  placeJoinPrompt();
+  if(!refresh)return;
+  if(currentScreen==='lobby')renderLobby();
+  $(opener).focus?.();
+}
 function navPush() { try { globalThis.history.pushState({ ff: 1 }, ''); navPushed = true; } catch { /* no history API */ } }
 function navSync(id) {
   const deep = id !== 'menu';
@@ -154,14 +217,19 @@ globalThis.addEventListener?.('popstate', () => {
   if (ignorePop > 0) { ignorePop--; return; }
   if (!navPushed) return;
   navPushed = false;                                      // the browser has already taken our entry away
+  if(handEditorActive){navPush();closeHandEditor();return;}
+  if(lobbyPanel){navPush();closeLobbyPanel();return;}
   if (currentScreen === 'lobby' || currentScreen === 'game' || currentScreen === 'over') {
     if (askLeave(currentScreen)) leave(); else navPush();   // "stay": put the entry back, the room and the connection are untouched
   }
-  else if(currentScreen==='profile'&&editingMatch)closeMatchCustomise();
   else show('menu');
 });
 
 function show(id) {
+  if(id!==currentScreen){
+    if(handEditorActive)closeHandEditor(false);
+    if(lobbyPanel)closeLobbyPanel(false);
+  }
   if(currentScreen==='profile'&&id!=='profile')finishInstallSetup();
   if(id!==currentScreen&&['profile','social'].includes(currentScreen)){socialController?.close();cancelNativeSignIn();}
   if (tryOn.on || tryOn.busy) stopTryOn();                // the try-on camera never outlives its screen
@@ -174,6 +242,8 @@ function show(id) {
   }
   if(id!==currentScreen)$(id).scrollTop=0;
   currentScreen = id;
+  if(id==='game')alignMatchScenery();
+  if(id==='over')startCollageScroll();else stopCollageScroll();
   if(id!=='menu'){if(joinPromptState)closeJoinPanel();menuMsg('');}
   if (['profile','store','lobby','over'].includes(id)) previewMotion.reset();
   wake.want(id === 'game');
@@ -181,10 +251,10 @@ function show(id) {
   $('custOnly').hidden = !['profile','lobby'].includes(id);                // customise / try-on lives in the Profile only (the lobby shares the opponent-view part)
   if (id === 'store') { $('wearSlotStore').append($('wearCard')); layoutWear('store'); }
   if (id === 'profile') { $('fighterSlotProfile').append($('fighterOptions'));$('styleSlotProfile').append($('styleCard')); $('appSlotProfile').append($('appCard')); layoutWear('profile'); renderProfileItems(); }
-  else if (id === 'lobby') { $('fighterSlotLobby').append($('fighterOptions'));$('fighterOptions').open=false;$('styleSlot').append($('styleCard')); $('appSlot').append($('appCard'));layoutWear('profile');renderProfileItems(); }
+  else if (id === 'lobby') { $('fighterSlotLobby').append($('fighterOptions'));$('fighterOptions').open=lobbyPanel==='fighter';if(!handEditorActive)$('styleSlot').append($('styleCard')); $('appSlot').append($('appCard'));layoutWear('profile');renderProfileItems(); }
   else if(id==='over'&&!$('overStyleSlot').hidden){$('overStyleSlot').append($('styleCard'));layoutWear('profile');}
   if (id === 'menu') {paintMenuFighters();void recoverContinuation();updateRejoin();void refreshMenuInvites();}
-  if (id === 'lobby' || id === 'game' || id === 'over') { if (currentMusic >= 0) music.setArena(currentMusic); }   // a match: the arena's loop (lazy, silent if the file is missing)
+  if (id === 'lobby' || id === 'game' || id === 'over') { if (currentMusic >= 0) playArenaMusic(currentMusic); }   // a match: the arena's loop (lazy, silent if the file is missing)
   else appScene();                                               // everywhere else: my favourite background and song
   if (id === 'profile') {
     renderFav();
@@ -219,7 +289,7 @@ if(store_get('ff-favsong')!==String(fav.music))store.set('ff-favsong',String(fav
 /** The scene outside a match (menu, Profile, Store, Stats...): the favourite background, and the favourite song if there is one. */
 function appScene() {
   setBackground(fav.bg);
-  if (fav.music >= 0) music.setArena(fav.music); else music.stop();
+  if (fav.music >= 0) playArenaMusic(fav.music); else playArenaMusic(null);
 }
 /** Picking in the Profile takes effect at once (live preview) and is remembered on this phone. */
 function setFav(change) {
@@ -229,6 +299,10 @@ function setFav(change) {
 }
 function renderFav() {
   const bgBox = $('favBgPicker'), songBox = $('favSongPicker');
+  $('profileArenaMini').innerHTML=arenaThumbnail(fav.bg);
+  $('profileArenaLabel').textContent=BACKGROUNDS[fav.bg];
+  $('profileMusicLabel').textContent=TRACK_NAMES[fav.music]||'No song';
+  const scroll=bgBox.scrollTop, trackScroll=songBox.scrollTop;
   bgBox.replaceChildren(); songBox.replaceChildren();
   PLAYABLE_ARENAS.forEach(i => {
     const name=BACKGROUNDS[i];
@@ -244,14 +318,21 @@ function renderFav() {
     const s = el('button', 'song' + (i === fav.music ? ' sel' : ''), name); s.type = 'button'; s.dataset.value = String(i); s.onclick = () => setFav({ music: i });
     songBox.append(s);
   });
+  bgBox.scrollTop=scroll;songBox.scrollTop=trackScroll;
 }
 $('randomFavArena').onclick=()=>{
   const bg=pickDifferent(PLAYABLE_ARENAS,fav.bg);
   setFav({bg,music:arenaTrack(bg)});
 };
+function playArenaMusic(index){
+  try{
+    const result=index===null?music.stop():music.setArena(index);
+    Promise.resolve(result).catch(error=>matchTrace('audio-failure',error));
+  }catch(error){matchTrace('audio-failure',error);}
+}
 function setMusic(i) {
   currentMusic = i;
-  if ($('menu').hidden) music.setArena(i);
+  if ($('menu').hidden&&!(currentScreen==='lobby'&&lobbyPanel==='music'&&lobbyMusicPreview!==null))playArenaMusic(i);
 }
 /** Shows the match's background and plays its music: two separate settings. */
 function setScene() { setBackground(settings.background); setMusic(settings.music); }
@@ -273,7 +354,7 @@ const panelOf = side => (side === me ? 'bottom' : 'top');
 const fighterEl = side => $(panelOf(side) + 'Fighter');
 const hpEl = side => $(panelOf(side) === 'top' ? 'topHp' : 'botHp');
 const contentEl = side => $(panelOf(side) + 'Content');
-const send = obj => link?.send(obj);
+const send = obj => {try{link?.send(obj);}catch(error){matchTrace('transport-send-failure',error);}};
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -297,7 +378,7 @@ function detectCountry() {
   return '';                                                                            // unknown: no flag is shown
 }
 const myFlag = () => (profile.flag ? countryCode(profile.country) || undefined : undefined);
-const freshSettings = () => normalizeSettings({ ...DEFAULTS, background: fav.bg, music: fav.music >= 0 ? fav.music : arenaTrack(fav.bg) });   // a new room starts with my favourite background and song (no song: the arena's own track); the lobby can still change them
+const freshSettings = () => normalizeSettings({ ...DEFAULTS, ...(!SIM?{quickRounds:true,adaptiveTimer:true}:{}), background: fav.bg, music: fav.music >= 0 ? fav.music : arenaTrack(fav.bg) });   // a new room starts with my favourite background and song (no song: the arena's own track); the lobby can still change them
 const invitationParams=new URLSearchParams((location.hash||'').slice(1));
 const sharedRoom=invitationParams.get('room'), sharedTurn=invitationParams.get('turn');
 const cleanTurnCode=value=>{const code=String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return /^T[A-HJ-NP-Z2-9]{16}$/.test(code)?code:null;};
@@ -310,7 +391,7 @@ $('volSlider').onchange = () => sfx.ui();
 renderSound();
 // every button gets a small tap sound (capture phase, so it also covers buttons built later)
 document.addEventListener?.('click', e => { if (e.target?.closest?.('button')) { sfx.unlock(); sfx.ui(); } }, true);
-fx.initFx($('game'));
+fx.initFx($('matchStage'));
 
 
 settings = freshSettings();
@@ -334,22 +415,45 @@ $('countryInput').oninput = e => {
   const c = countryFromText(e.target.value);      // the box keeps what was typed; only the matching code is saved
   profile.country = c; store.set('ff-country', c); $('countryHint').textContent = flagEmoji(c);
 };
-$('profileBtn').onclick = () => { customiseReturn='menu';editingMatch=false; if (!inGame) setGen({ sd: newSeed() }); buildStyleCard(); renderProfile(); show('profile'); };
-$('profileBack').onclick = () => editingMatch?closeMatchCustomise():show('menu');
-function openMatchCustomise(){
-  if(inGame)return;
-  customiseReturn=currentScreen;editingMatch=true;autoStarted=false;$('custOnly').hidden=false;
-  if(me){ready[me]=false;send({t:'ready',ready:false});}
-  if(currentScreen==='over'){$('overStyleSlot').hidden=false;$('overStyleSlot').append($('styleCard'));}
-  buildStyleCard();layoutWear('profile');enterCust();renderLobby();
+$('profileBtn').onclick = () => { editingMatch=false; if (!inGame) setGen({ sd: newSeed() }); buildStyleCard(); renderProfile(); show('profile'); };
+$('profileBack').onclick = () => show('menu');
+$('profileFighter').onclick=()=>openLobbyPanel('fighter','profileFighter');
+$('profileArena').onclick=()=>openLobbyPanel('arena','profileArena');
+$('profileMusic').onclick=()=>openLobbyPanel('music','profileMusic');
+$('profileHand').onclick=openHandEditor;
+$('openHand').onclick=openHandEditor;
+function openHandEditor(){
+  if(inGame&&!game?.over||handEditorActive)return;
+  stopTryOn();
+  handEditorActive=true;
+  editingMatch=currentScreen==='lobby'||currentScreen==='over';
+  $(currentScreen==='lobby'?'lobbyMain':currentScreen).inert=true;
+  $('handEditorBody').append($('styleCard'));
+  $('handEditor').hidden=false;
+  $('handEditorBody').scrollTop=0;
+  $('custOnly').hidden=false;
+  buildStyleCard();
+  enterCust();
+  $('handEditorDone').focus?.();
+  if(currentScreen==='lobby')renderLobby();
 }
-function closeMatchCustomise(){
-  stopTryOn();leaveCust();editingMatch=false;
-  if(currentScreen==='over')$('overStyleSlot').hidden=true;
-  if(me&&matchKind==='computer')ready[me]=camReady;
-  hookCamera();renderViewPreview(effectiveStyle().mode);renderLobby();
+function closeHandEditor(restore=true){
+  if(!handEditorActive)return;
+  stopTryOn();
+  leaveCust();
+  handEditorActive=false;
+  editingMatch=false;
+  $('handEditor').hidden=true;
+  $(currentScreen==='profile'?'styleSlotProfile':'styleSlot').append($('styleCard'));
+  $(currentScreen==='lobby'?'lobbyMain':currentScreen).inert=false;
+  if(!restore)return;
+  if(currentScreen==='store'){layoutWear('store');renderStore();}
+  else renderStyle();
+  if(currentScreen==='lobby')renderLobby();
+  $(currentScreen==='lobby'?'openHand':currentScreen==='store'?'storeCustomise':currentScreen==='over'?'overCustomise':'profileHand').focus?.();
 }
-$('overCustomise').onclick=openMatchCustomise;
+$('handEditorDone').onclick=closeHandEditor.bind(null,true);
+$('overCustomise').onclick=openHandEditor;
 renderWho();
 const service=new Service(API_URL);
 function renderInviteBadges(invites) {
@@ -465,7 +569,24 @@ const notifications=new InviteNotifications(service,{onInvite:(id,{opened,kind='
 let peerContactCard=null,myContactCard=null;
 function syncIdentity(user){if(!user?.name)return;$('nameInput').value=user.name;store.set('ff-name',user.name);renderWho();}
 function refreshMatchFriends(){const name=me&&matchKind!=='computer'?names[other(me)]:null;matchFriends.set(name?{name,...(matchKind==='random'?{match:serverMatchId}:{room:roomCodeRaw,card:peerContactCard})}:null);$('inviteFriendsBtn').hidden=matchKind!=='private'||me!=='host'||!!names.guest||!!pendingGuest;}
+function rememberFriendFighter(id){
+  const owner=service.user?.id;
+  if(!owner||!id||matchKind==='computer'||!me||!names[other(me)]||!Object.keys(opponentFighter).length)return;
+  const key='ff-friend-fighters:'+owner,looks=readFriendFighters();
+  delete looks[id];
+  looks[id]=opponentFighter;
+  store.set(key,JSON.stringify(Object.fromEntries(Object.entries(looks).slice(-200))));
+}
+function readFriendFighters(){
+  try{return JSON.parse(store.get('ff-friend-fighters:'+service.user?.id))||{};}
+  catch{return {};}
+}
+function socialFighter(id,look){
+  const saved=id&&id===service.user?.id?fighterLook:look||readFriendFighters()[id];
+  return saved?fighterSVG('host',saved,{effects:false}):'';
+}
 const matchFriends=new MatchFriends(service,{getName:()=>myName(),onChanged:()=>send({t:'friend-update'}),onResolved:result=>{
+ rememberFriendFighter(result.other);
  if(matchKind==='private'&&serverMatchId&&friendOpponentId&&result.other!==friendOpponentId){const old=serverMatchId;serverMatchId=null;friendOpponentId=null;serverMatchUsed=false;void service.request('/matches/'+old+'/cancel','POST',{}).catch(()=>{});saveSession();}
 }});
 matchFriends.bind(['lobbyAddFriend','gameAddFriend','overAddFriend'].map($),['lobbyFriendMsg','gameFriendMsg','overFriendMsg'].map($));
@@ -488,7 +609,17 @@ async function inviteFriend(target,reuse=false){
  try{const tracked=await service.request('/matches','POST',{opponent:target,settings});mid=tracked.id;if(link!==room||roomCodeRaw!==code)throw new Error('Room changed; try again');invitation=await service.request('/invites','POST',{target,code,match:mid});if(link!==room||roomCodeRaw!==code)throw new Error('Room changed; try again');serverMatchId=mid;friendOpponentId=target;serverMatchUsed=false;saveSession();const result={id:invitation.id,target,match:mid};friendInvites.remember(result);$('lobbyMsg').textContent='Invitation sent. Approve your friend when they join.';return result;}catch(e){if(invitation)void service.request('/invites/'+invitation.id,'DELETE').catch(()=>{});if(mid)void service.request('/matches/'+mid+'/cancel','POST',{}).catch(()=>{});if(link===room)$('lobbyMsg').textContent=e.message||'Could not send invitation';throw e;}
 }
 const friendInvites=new FriendInvites(service,{getName:()=>myName(),getRoom:()=>matchKind==='private'&&me==='host'&&!names.guest&&!pendingGuest?{code:roomCodeRaw}:null,send:target=>inviteFriend(target,true),onCancel:sent=>{if(serverMatchId===sent.match){serverMatchId=null;friendOpponentId=null;serverMatchUsed=false;saveSession();}}});
-const social=initSocial(service,{getName:()=>myName(),onIdentity:syncIdentity,onBack:()=>{cancelNativeSignIn();show('menu');},invite:target=>inviteFriend(target),onJoinInvite:invite=>showJoinPanel({id:invite.id,name:invite.name}),leaderboards:true,notifications,onInvites:updateInviteBadges,inviteAsync:target=>startAsyncMatch(target),onPendingFriends:count=>{pendingFriends=count;renderInviteBadges(menuInvites);}});socialController=social;
+for(const [name,[,open,close]] of Object.entries(lobbyPanels)){
+  $(open).onclick=()=>openLobbyPanel(name);
+  $(close).onclick=()=>closeLobbyPanel();
+}
+document.addEventListener?.('keydown',event=>{
+  if(event.key==='Escape'&&(handEditorActive||lobbyPanel)){
+    event.preventDefault();
+    if(handEditorActive)closeHandEditor();else closeLobbyPanel();
+  }
+});
+const social=initSocial(service,{getName:()=>myName(),fighterArt:socialFighter,onIdentity:syncIdentity,onBack:()=>{cancelNativeSignIn();show('menu');},invite:target=>inviteFriend(target),onJoinInvite:invite=>showJoinPanel({id:invite.id,name:invite.name}),leaderboards:true,notifications,onInvites:updateInviteBadges,inviteAsync:target=>startAsyncMatch(target),onPendingFriends:count=>{pendingFriends=count;renderInviteBadges(menuInvites);}});socialController=social;
 globalThis.addEventListener?.('online',()=>{void notifications.sync().catch(()=>{});});
 const refreshInviteDevice=()=>{if(notifications.state().pendingDisable||notifications.enabled)void notifications.sync().catch(()=>{});};
 globalThis.addEventListener?.('ff-native-ready',refreshInviteDevice,{once:true});
@@ -640,7 +771,10 @@ async function refreshAsyncMatches(){
     for(const match of matches){
       const status=match.yourTurn?'Your turn':match.state==='pending'?'Invitation sent':
         match.state==='active'?'Waiting':match.state==='done'?'Finished':match.state==='expired'?'Expired':'Closed';
-      list.append(asyncButton(match.opponent+' · '+status,()=>openAsyncMatch(match.id)));
+      const row=el('div','social-row async-row');
+      row.classList.toggle('social-pending',!!match.yourTurn);
+      row.append(el('strong','',match.opponent),el('span','social-status',status),asyncButton('Open',()=>openAsyncMatch(match.id)));
+      list.append(row);
     }
   }catch{if(service.token===session)list.replaceChildren(el('p','hint','Could not load turn-based matches.'));}
 }
@@ -648,7 +782,7 @@ async function startAsyncMatch(opponent,matchSettings=freshSettings()){
   if(asyncBusy)return;
   asyncBusy=true;
   try{
-    const {match}=await service.request('/async-matches','POST',{opponent,settings:matchSettings});
+    const {match}=await service.request('/async-matches','POST',{opponent,settings:withoutLivePacing(matchSettings)});
     if(privateDraft)resetAll();
     await openAsyncMatch(match.id);
   }finally{asyncBusy=false;}
@@ -674,7 +808,7 @@ function renderAsyncMatch(match){
     match.state==='expired'?'The seven-day turn deadline passed.':
     !active?'Match closed.':!match.yourTurn?'Waiting for '+match.opponent+'.':
     match.phase==='invite'?'Accept the invitation to play.':
-    match.phase==='point'?'Choose how many fingers to show.':'Guess how many fingers your opponent chose.';
+    match.phase==='point'?'Your turn to choose':'Your turn to guess';
   card.replaceChildren(title,el('p','',note));
   if(match.state!=='pending')card.append(el('p','hint','Round '+match.round+' · Your health '+match.health[0]+' · Opponent health '+match.health[1]));
   if(match.lastRound)card.append(el('p','hint','Last round · Shown '+match.lastRound.answer+' · Guess '+match.lastRound.guess));
@@ -691,7 +825,10 @@ function renderAsyncMatch(match){
   };
   const choices=el('div','row wrap');
   if(match.phase==='invite')choices.append(asyncButton('Accept',()=>submit({accept:true})),asyncButton('Decline',()=>submit({accept:false})));
-  else for(let value=match.min;value<=match.max;value++)choices.append(asyncButton(String(value),()=>submit({value})));
+  else {
+    card.append(el('p','turn-based-range','Tap a number from '+match.min+' to '+match.max+'.'));
+    for(let value=match.min;value<=match.max;value++)choices.append(asyncButton(String(value),()=>submit({value})));
+  }
   card.append(choices);
 }
 
@@ -731,16 +868,20 @@ function makeLink(quiet = false, iceServers = null, forceRelay=false) {
     onSeatReplaced: () => { names.guest = ''; ready.guest = false; pendingGuest = null; guestToken = null; netBadge(''); },
     onSeatFreed: reason => hostSeatFreed(reason),
     onReconnecting: () => {
-      netBadge(me === 'host' ? (names.guest || 'Your opponent') + ' disconnected. Waiting…' : 'Connection lost. Reconnecting…');
+      reconnectNotice();
+      matchTrace('transport-interrupted');
       if(inGame&&!game?.over){
+        if(peerInputAck&&round&&['guess','waiting','result'].includes(round.phase))return;
         token++;
         if(round&&!round.resolved){round.phase='reconnecting';round.cameraPrep=null;}
         releaseCamera();
+        setMatchPhase('reconnecting');
+        $('roleLabel').replaceChildren(el('b','','RECONNECTING'),el('small','','The round is paused.'));
       }
     },
     onReconnected: () => onReconnected(),
     onStatus: t => { if (!quiet) menuMsg(t); },
-  }, { relay: forceRelay || matchKind === 'random' && hideIp, iceServers, reconnectMs:matchKind==='private'?300000:60000 });
+  }, { relay: forceRelay || matchKind === 'random' && hideIp, iceServers, reconnectMs:60000 });
 }
 
 /** Private rooms use the same server-issued relay fallback as the random queue. */
@@ -795,9 +936,9 @@ $('createBtn').onclick=()=>{
   enterLobby(false);
   return createLiveMatch(true);
 };
-$('turnDuration').onclick=()=>{
-  if(!privateDraft||!accountsAvailable||pendingGuest||names.guest||serverMatchId||asyncBusy)return;
-  turnBasedDraft=!turnBasedDraft;
+function selectDuration(turnBased){
+  if(turnBased===turnBasedDraft||me!=='host'||!privateDraft||!accountsAvailable||pendingGuest||names.guest||serverMatchId||asyncBusy)return;
+  turnBasedDraft=turnBased;
   createModeRequest++;
   $('createPrivateStatus').textContent='';
   if(turnBasedDraft){
@@ -812,7 +953,9 @@ $('turnDuration').onclick=()=>{
   renderStyle();
   renderLobby();
   return turnBasedDraft?createTurnRoom():createLiveMatch(true);
-};
+}
+$('turnDuration').onclick=()=>selectDuration(true);
+$('selectLive').onclick=()=>selectDuration(false);
 let turnRoomWrites=Promise.resolve();
 async function createTurnRoom(){
   const request=++createModeRequest,status=$('createPrivateStatus'),code='T'+newCode();
@@ -822,7 +965,7 @@ async function createTurnRoom(){
     await service.ensurePlayer(myName());
     if(!current())return;
     const sentSettings=settings;
-    await service.request('/async-matches/room','POST',{code,settings:sentSettings});
+    await service.request('/async-matches/room','POST',{code,settings:withoutLivePacing(sentSettings)});
     if(!current())return;
     roomCodeRaw=code;
     $('roomCode').textContent=formatCode(code);
@@ -834,7 +977,7 @@ async function createTurnRoom(){
 function saveTurnRoomSettings(){
   if(!turnBasedDraft||!roomCodeRaw)return;
   const code=roomCodeRaw,snapshot=settings;
-  turnRoomWrites=turnRoomWrites.catch(()=>{}).then(()=>service.request('/async-matches/room','POST',{code,settings:snapshot}));
+  turnRoomWrites=turnRoomWrites.catch(()=>{}).then(()=>service.request('/async-matches/room','POST',{code,settings:withoutLivePacing(snapshot)}));
   turnRoomWrites.catch(error=>{
     if(roomCodeRaw===code)$('createPrivateStatus').textContent=error.message||'Could not save match settings.';
   });
@@ -1063,7 +1206,7 @@ const allowPhotos = () => matchKind === 'private' || matchKind === 'computer';  
 const pictureOf = m => ({ ...genWire(m.skin,m),cb:m.cb, photo: m.photo, view: m.view, skin: matchKind==='random'&&!usableRandomHand(m.skin)?'cartoon':m.skin, lay: m.lay, bc: m.bc, sk: m.sk, ss: m.ss, bk: m.bk, cos: m.cos, hands: m.hands, lm: m.lm, ar: m.ar, dz:m.dz, nv:m.nv, pd:m.pd, nf:m.nf });
 
 function onLinkOpen() {
-  if (me === 'guest') send({ t: 'hello', v: PROTOCOL, kind: matchKind, skipIdle:true, name: names.guest, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), token: link?.token || undefined, pair: link?.pairProof?.() });
+  if (me === 'guest') send({ t: 'hello', v: PROTOCOL, kind: matchKind, cameraClock:1,inputAck:1, skipIdle:true, name: names.guest, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), token: link?.token || undefined, pair: link?.pairProof?.() });
   if (me === 'host') {                                     // a connection that never says hello must not hog the room
     clearTimeout(helloTimer);
     helloTimer = setTimeout(() => { if (me === 'host' && !names.guest && !pendingGuest) link?.dropGuest(); }, 8000);
@@ -1095,7 +1238,7 @@ function saveLiveCheckpoint(){
   if(matchKind!=='private'||!settings.continueByTurn||!skipPrivateIdle||!MATCH_ID.test(serverMatchId||''))return;
   const id=serverMatchId, currentSettings=settings, rounds=Array.from(scoreRounds,pair=>pair&&[...pair]);
   if(rounds.length>500||rounds.some(pair=>!pair))return;
-  const run=()=>service.request('/async-matches/'+id+'/checkpoint','POST',{settings:currentSettings,rounds});
+  const run=()=>service.request('/async-matches/'+id+'/checkpoint','POST',{settings:withoutLivePacing(currentSettings),rounds});
   const pending=(liveCheckpoint?.id===id?liveCheckpoint.pending:Promise.resolve()).catch(()=>{}).then(run);
   liveCheckpoint={id,pending};
   pending.catch(()=>{});
@@ -1151,16 +1294,29 @@ function forfeitWin() {
 // ---- reconnecting and rejoining (private matches only)
 const SESSION_KEY = 'ff-session';
 const SESSION_MAX_AGE = 5 * 60 * 1000;     // long enough to reload the page or switch apps, short enough to never be stale
+function withoutRoundPhoto(picture){
+  if(!picture)return null;
+  return {...picture,photo:''};
+}
+
+function resumableFight(){
+  if(!inGame||!peerInputAck||!round||!game||game.over||!['guess','waiting','result'].includes(round.phase))return null;
+  const {n,pointer,phase,seconds,endsAt,ticket,resolved,nextAt,inputAcknowledged,inputWaitUntil}=round;
+  return {at:Date.now(),health:{...game.health},idle:{...idle},scoreRounds,
+    round:{n,pointer,phase,seconds,endsAt,ticket,resolved,nextAt,inputAcknowledged,inputWaitUntil,synced:true,
+      lockedInput:withoutRoundPhoto(round.lockedInput),reveal:withoutRoundPhoto(round.reveal),guessMsg:withoutRoundPhoto(round.guessMsg)}};
+}
+
 function saveSession() {
   if (matchKind !== 'private' || !roomCodeRaw || turnBasedDraft || !me || (me === 'guest' && !link?.token)) return;
-  store.set(SESSION_KEY, JSON.stringify({ role: me, code: roomCodeRaw, token: link?.token || null, names,serverMatchId,friendOpponentId,serverMatchUsed,skipPrivateIdle,settings,t: Date.now() }));
+  store.set(SESSION_KEY, JSON.stringify({ role: me, code: roomCodeRaw, token: link?.token || null, names,serverMatchId,friendOpponentId,serverMatchUsed,skipPrivateIdle,settings,flags,opponentFighter,fighterLook,live:resumableFight(),t: Date.now() }));
 }
 function clearSession() { try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ } updateRejoin(); }
 function loadSession() {
   try {
     const x = JSON.parse(store.get(SESSION_KEY) || 'null');
     if (!x || (x.role !== 'host' && x.role !== 'guest') || x.code?.length !== CODE_LEN || (x.token ? !validToken(x.token) : x.role !== 'host') || Date.now() - x.t > SESSION_MAX_AGE) return null;
-    return { role: x.role, code: cleanCode(x.code), token: x.token || null, names: { host: sanitizeName(x.names?.host, 20), guest: sanitizeName(x.names?.guest, 20) },serverMatchId:MATCH_ID.test(x.serverMatchId||'')?x.serverMatchId:null,friendOpponentId:MATCH_ID.test(x.friendOpponentId||'')?x.friendOpponentId:null,serverMatchUsed:!!x.serverMatchUsed,skipPrivateIdle:x.skipPrivateIdle===true,settings:x.settings?normalizeSettings(x.settings):null };
+    return { role: x.role, code: cleanCode(x.code), token: x.token || null, names: { host: sanitizeName(x.names?.host, 20), guest: sanitizeName(x.names?.guest, 20) },serverMatchId:MATCH_ID.test(x.serverMatchId||'')?x.serverMatchId:null,friendOpponentId:MATCH_ID.test(x.friendOpponentId||'')?x.friendOpponentId:null,serverMatchUsed:!!x.serverMatchUsed,skipPrivateIdle:x.skipPrivateIdle===true,settings:x.settings?normalizeSettings(x.settings):null,flags:x.flags,opponentFighter:x.opponentFighter,fighterLook:x.fighterLook,live:x.live };
   } catch { return null; }
 }
 function updateRejoin() {
@@ -1169,9 +1325,24 @@ function updateRejoin() {
   if (x) $('rejoinBtn').textContent = 'Rejoin your last match (' + (x.role === 'host' ? x.names.guest || 'friend' : x.names.host || 'host') + ')';
 }
 
-function netBadge(text) {
-  $('netBadge').textContent = text;
-  $('netBadge').hidden = !text;
+let reconnectNoticeTimer=null;
+function netBadge(text){
+  if(reconnectNoticeTimer){clearInterval(reconnectNoticeTimer);reconnectNoticeTimer=null;}
+  $('netBadge').textContent=text;
+  $('netBadge').hidden=!text;
+}
+function reconnectNotice(){
+  netBadge('');
+  const expires=Date.now()+60000;
+  const update=()=>{
+    const seconds=Math.max(0,Math.ceil((expires-Date.now())/1000));
+    $('netBadge').textContent=seconds?'Connection interrupted · reconnecting ('+seconds+'s)':'Reconnection window expired';
+    $('netBadge').hidden=false;
+    if(!seconds){clearInterval(reconnectNoticeTimer);reconnectNoticeTimer=null;}
+  };
+  update();
+  reconnectNoticeTimer=setInterval(update,1000);
+  reconnectNoticeTimer.unref?.();
 }
 
 /** Private room, host side: the guest left or vanished. The room stays open with a free seat instead of being thrown away. */
@@ -1181,7 +1352,7 @@ function hostSeatFreed(reason) {
   if(inGame&&!game?.over&&continueAfterDrop(reason))return;
   const who = names.guest || 'Your opponent';
   names.guest = ''; ready = { host: false, guest: false }; pendingGuest = null; guestToken = null; netBadge('');
-  opponentFighter={};pendingFighter={};skipPrivateIdle=false;
+  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;
   const why = reason === 'left' ? who + ' left.' : who + ' disconnected.';
   if (game?.over) {                                  // keep the result screen; the host chooses when to reopen the room
     opponentGone = true;
@@ -1195,7 +1366,7 @@ function hostSeatFreed(reason) {
 function backToLobby(msg, keepGuest = false, keepReady = false) {
   token++;
   releaseCamera();
-  editingMatch=false;customiseReturn='menu';
+  editingMatch=false;
   round = null; inGame = false; game = null; autoStarted = false; opponentGone = false;
   fightLog = [];scoreRounds=[]; streak = { side: null, n: 0 };
   idle = newIdle();
@@ -1210,7 +1381,15 @@ function backToLobby(msg, keepGuest = false, keepReady = false) {
 }
 
 function onReconnected() {
+  if(rejoinInFlight&&!inGame)return;
   netBadge('');
+  matchTrace('transport-restored');
+  if(peerInputAck&&round&&['guess','waiting','result'].includes(round.phase)){
+    resendLockedInput(round);
+    advanceAfterLock(round);
+    return;
+  }
+  send({t:'camera-capability',cameraClock:1,inputAck:1});
   showBanner('RECONNECTED', '', 1200);
   send({ t: 'ready', ready: ready[me] });
   if (me !== 'host') return;
@@ -1253,6 +1432,18 @@ $('rejoinBtn').onclick=async()=>{
   try{await rejoinPrivateRoom();}
   finally{rejoinInFlight=false;$('rejoinBtn').disabled=false;}
 };
+function restorePrivateFight(snapshot){
+  if(!snapshot?.round||Date.now()-snapshot.at>60000)return false;
+  const saved=snapshot.round;
+  const {n,ticket,seconds,endsAt}=saved;
+  if(!Number.isInteger(n)||n<1||n>500||!Number.isFinite(endsAt)||typeof ticket!=='string'||ticket.length>48||
+    !Number.isInteger(seconds)||seconds<3||seconds>20||!['guess','waiting','result'].includes(saved.phase)||
+    !['host','guest'].every(side=>Number.isInteger(snapshot.health?.[side])&&snapshot.health[side]>0&&snapshot.health[side]<=settings.hits))return false;
+  peerInputAck=true;peerCameraClock=true;
+  startGame(snapshot);
+  return true;
+}
+
 async function rejoinPrivateRoom(){
   cancelNativeSignIn();
   sfx.unlock();
@@ -1260,6 +1451,8 @@ async function rejoinPrivateRoom(){
   if (!x) { updateRejoin(); return; }
   resetAll();
   matchKind = 'private'; me = x.role; names = { ...x.names }; roomCodeRaw = x.code;serverMatchId=x.serverMatchId;friendOpponentId=x.friendOpponentId;serverMatchUsed=x.serverMatchUsed;skipPrivateIdle=x.skipPrivateIdle;if(x.settings)settings=x.settings;
+  flags={host:countryCode(x.flags?.host),guest:countryCode(x.flags?.guest)};
+  opponentFighter=cleanFighterLook(x.opponentFighter);
   menuMsg('Rejoining…');
   const attempt=token;let servers;
   try{servers=await preparePrivateRelay();}catch(e){if(attempt!==token)return;menuMsg(e.message||'Could not prepare multiplayer.',true);resetAll();return;}
@@ -1276,8 +1469,17 @@ async function rejoinPrivateRoom(){
   }
   if(attempt!==token)return;
   $('roomCode').textContent = formatCode(x.code);
-  refreshPrivateRelay(link);enterLobby();
-  if (x.role === 'guest') { void sharePrivateContact(); send({ t: 'rejoined' }); send({t:'fighter-look',fighter:fighterLook}); send({ t: 'ready', ready: ready.guest }); }
+  refreshPrivateRelay(link);
+  const restored=restorePrivateFight(x.live);
+  if(restored){
+    send({t:'fight-restored',n:round.n,ticket:round.ticket});
+    resendLockedInput(round);
+    netBadge(link.grace?'Match restored. Reconnecting…':'Match restored');
+    saveSession();
+    return;
+  }
+  enterLobby();
+  if (x.role === 'guest') { void sharePrivateContact(); send({ t: 'rejoined',cameraClock:1,inputAck:1 }); send({t:'fighter-look',fighter:fighterLook}); send({ t: 'ready', ready: ready.guest }); }
   else menuMsg('');
   saveSession();
 }
@@ -1293,7 +1495,7 @@ function acceptGuest(name) {
   opponentFighter=pendingFighter;
   link?.setToken(guestToken);
   saveSession();
-  send({ t: 'welcome', v: PROTOCOL, kind: matchKind, skipIdle:skipPrivateIdle, name: names.host, yourName: name, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), settings, ready: ready.host, pair: link?.pairProof?.() });
+  send({ t: 'welcome', v: PROTOCOL, kind: matchKind, cameraClock:1,inputAck:1, skipIdle:skipPrivateIdle, name: names.host, yourName: name, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), settings, ready: ready.host, pair: link?.pairProof?.() });
   hostWaiter?.(true);
   void sharePrivateContact();refreshMatchFriends();
   renderLobby();
@@ -1311,7 +1513,7 @@ $('rejectBtn').onclick = () => {
 function onMessage(m) {
   switch (m.t) {
     case 'fighter-look':
-      if(me&&names.host&&names.guest&&!inGame)opponentFighter=cleanFighterLook(m.fighter);
+      if(me&&names.host&&names.guest&&!inGame){opponentFighter=cleanFighterLook(m.fighter);rememberFriendFighter(matchFriends.state?.other||friendOpponentId);if(currentScreen==='lobby')renderLobbyFighters();}
       break;
     case 'contact':
       if(matchKind==='private'&&names.host&&names.guest&&typeof m.card==='string'&&/^[A-Za-z0-9_-]{43}$/.test(m.card)&&m.card!==peerContactCard){peerContactCard=m.card;refreshMatchFriends();void matchFriends.refresh();}
@@ -1327,7 +1529,17 @@ function onMessage(m) {
       if (!me || matchKind !== 'private' || !names.host || !names.guest || (inGame && game && !game.over)) break;
       backToLobby(names[other(me)] + ' went back to the lobby. Change anything you like, then press ready.', true, true);
       break;
+    case 'fight-restored':
+      if(peerInputAck&&round&&m.n===round.n&&m.ticket===round.ticket){
+        netBadge('');
+        matchTrace('peer-restored');
+        resendLockedInput(round);
+        advanceAfterLock(round);
+      }
+      break;
     case 'rejoined':
+      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;
+      send({t:'camera-capability',cameraClock:1,inputAck:1});
       send({t:'fighter-look',fighter:fighterLook});
       void sharePrivateContact();                                // host: the guest reloaded their page, so their side of any fight is gone
       if (me === 'host' && inGame && !game?.over) { send({ t: 'abort' }); backToLobby('The fight was cancelled because ' + (names.guest || 'your opponent') + ' reloaded their page. Press ready to start again.', true); }
@@ -1349,6 +1561,7 @@ function onMessage(m) {
       clearTimeout(helloTimer);
       guestToken = validToken(m.token) ? m.token : null;
       skipPrivateIdle=matchKind==='private'&&m.skipIdle===true;
+      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;
       pendingFlag = m.flag;
       pendingFighter=cleanFighterLook(m.fighter);
       if (matchKind === 'private') { pendingGuest = cleanName(m.name); renderLobby(); $('joinPrompt').scrollIntoView?.({block:'nearest'}); }
@@ -1357,6 +1570,7 @@ function onMessage(m) {
     case 'welcome':                                 // guest: accepted; here are the host's details
       if (me !== 'guest' || m.kind !== matchKind) break;
       skipPrivateIdle=matchKind==='private'&&m.skipIdle===true;
+      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;
       names.host = cleanName(m.name);
       if (typeof m.yourName === 'string') names.guest = cleanName(m.yourName, 20);       // the host may have numbered us ("Pano (2)")
       flags.host = countryCode(m.flag);
@@ -1381,7 +1595,9 @@ function onMessage(m) {
       break;
     case 'start':
       if (me !== 'guest' || !names.host || editingMatch || !ready.guest || !camReady) break;
+      if(!peerCameraClock&&!SIM){$('camStatus').textContent='Both players need the latest playtest build to start a live match.';break;}
       settings = normalizeSettings(m.settings);
+      if(m.fighter)opponentFighter=cleanFighterLook(m.fighter);
       startGame();
       if(matchKind==='private'&&m.matchId)adoptTrackedMatch(m.matchId);
       break;
@@ -1390,28 +1606,55 @@ function onMessage(m) {
       applySync(m);
       break;
     case 'advance':
-      if(me==='host'&&inGame&&game&&!game.over&&Number.isInteger(m.n)&&m.n===game.round+1&&(!round||round.resolved))nextRound();
+      if(me==='host'&&inGame&&game&&!game.over&&Number.isInteger(m.n)&&m.n===game.round+1&&(!round||round.resolved&&(!round.synced||Date.now()>=round.nextAt)))nextRound();
+      break;
+    case 'camera-capability':
+      if(!inGame&&names.host&&names.guest){peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;}
+      break;
+    case 'camera-ready':
+      if(me==='host'&&round?.synced&&round.phase==='intro'&&m.n===round.n&&m.ticket===round.ticket&&!round.peerReady){
+        const arrived=Date.now();
+        if(!synchronizedStart(round.sent,m.received,m.ready,arrived))break;
+        round.peerReady={received:m.received,ready:m.ready,arrived};
+        armCameraRound();
+      }
+      break;
+    case 'camera-start':
+      if(me==='guest'&&round?.synced&&round.phase==='intro'&&round.localReady&&m.n===round.n&&m.ticket===round.ticket){
+        const lead=m.start-Date.now();
+        if(!Number.isFinite(m.start)||lead<0||lead>5000){abortCameraRound('Round synchronisation timed out. Press Ready to retry.');break;}
+        send({t:'camera-armed',n:round.n,ticket:round.ticket});
+        scheduleCameraRound(m.start);
+      }
+      break;
+    case 'camera-armed':
+      if(me==='host'&&round?.phase==='armed'&&m.n===round.n&&m.ticket===round.ticket)round.peerArmed=true;
+      break;
+    case 'camera-abort':
+      if(round?.synced&&m.n===round.n&&m.ticket===round.ticket)abortCameraRound('Your opponent could not finish round preparation. Press Ready to retry.',false);
       break;
     case 'phase':
-      if(inGame&&round&&m.n===round.n&&round.phase==='intro')startGuessPhase();
+      if(inGame&&round&&!round.synced&&m.n===round.n&&round.phase==='intro')startGuessPhase();
       break;
     case 'forfeit':
       if(inGame&&game&&!game.over&&m.n===(round?.n||0))forfeitWin();
       break;
     case 'round':
-      if (me === 'guest' && inGame && Number.isInteger(m.n) && m.n === game.round + 1) beginRound(m.n);
+      if(me==='guest'&&inGame&&Number.isInteger(m.n)&&m.n===game.round+1&&
+        (!usesCameraClock()||typeof m.ticket==='string'&&m.ticket.length<=48&&Number.isFinite(m.sent)))beginRound(m.n,m);
+      break;
+    case 'input-ack':
+      if(peerInputAck&&round?.lockedInput&&m.n===round.n&&m.ticket===round.ticket){
+        round.inputAcknowledged=true;
+        matchTrace('input-acknowledged');
+        saveSession();
+        advanceAfterLock(round);
+      }
       break;
     case 'reveal':
-      if (round && m.n === round.n && !round.reveal && round.pointer === other(me) && validReveal(m, allowPhotos())) {
-        round.reveal = { count: m.count, gesture: m.gesture, noHand: m.noHand, ...pictureOf(m) };
-        tryResolve();
-      }
-      break;
     case 'guess':
-      if (round && m.n === round.n && !round.guessMsg && round.pointer === me && validGuessMsg(m, allowPhotos())) {
-        round.guessMsg = { guess: m.guess, gesture: m.gesture, ...pictureOf(m) };
-        tryResolve();
-      }
+      receiveRoundInput(m);
+
       break;
     default: break;
   }
@@ -1422,6 +1665,7 @@ function onMessage(m) {
 // ---------------------------------------------------------------------------------------------
 function enterLobby(prepareCamera=true) {
   menuMsg('');
+  $('lobbyMsg').textContent='';
   if (me) flags[me] = myFlag() || '';
   setScene();
   buildBgPicker();
@@ -1434,8 +1678,10 @@ function enterLobby(prepareCamera=true) {
 /** Host-only changes to the arena: [change] is {background?, music?}; remembered on this phone and sent to the guest with the other settings (validated on arrival). */
 function invalidateReady(){if(matchKind==='computer')return;ready={host:false,guest:false};send({t:'ready',ready:false});}
 function setArena(change) {
-  if (me !== 'host') return;
-  settings = normalizeSettings({ ...settings, ...change });                  // this match only: the favourites are changed in the Profile
+  if (me !== 'host'||matchKind==='random') return;
+  const next=normalizeSettings({...settings,...change});
+  if(next.background===settings.background&&next.music===settings.music)return;
+  settings=next;
   invalidateReady();setScene(); send({ t: 'settings', settings }); saveTurnRoomSettings(); renderLobby();
 }
 function arenaPreviewButton(name,index){
@@ -1454,8 +1700,8 @@ $('randomArena').onclick=()=>{
   setArena({background,music:arenaTrack(background)});
 };
 function buildBgPicker() {
-  const box = $('bgPicker'), music = $('musicPicker');
-  box.replaceChildren(); music.replaceChildren();
+  const box = $('bgPicker'), tracks = $('musicPicker');
+  box.replaceChildren(); tracks.replaceChildren();
   PLAYABLE_ARENAS.forEach(i => {
     const name=BACKGROUNDS[i];
     const b=arenaPreviewButton(name,i);
@@ -1465,8 +1711,16 @@ function buildBgPicker() {
   PLAYABLE_ARENAS.forEach(i=>{
     const name=TRACK_NAMES[i];
     const m = el('button', '', name); m.type = 'button'; m.dataset.value = String(i);
-    m.onclick = () => setArena({ music: i });                      // the music alone
-    music.append(m);
+    m.onclick=()=>{
+      if(me==='host'&&matchKind!=='random'){sfx.unlock();setArena({music:i});return;}
+      if(lobbyPanel==='music'&&currentScreen==='lobby'){
+        lobbyMusicPreview=i;
+        sfx.unlock();
+        playArenaMusic(i);
+        $('musicPreviewNote').textContent='Previewing '+name;
+      }
+    };
+    tracks.append(m);
   });
 }
 
@@ -1498,10 +1752,11 @@ function handPreviewLoadout(){
 /** The STORE's try-on has no view choice: a photo view shows my live camera picture behind the puppet, any other view the puppet alone (the items are what is tried on).
  *  The Profile's top window shows the selected view itself (skeleton, puppet, with or without the live photo); its puppet fitting lives in the customise controls. Preview only, never sent. */
 const tryOnView = () => (effectiveStyle().mode.startsWith('photo-') ? 'photo-puppet' : 'puppet');
-const previewScreen=()=>['profile','lobby','over'].includes(currentScreen);
+const storePreviewVisible=()=>currentScreen==='store'&&!handEditorActive;
+const previewScreen=()=>handEditorActive||['profile','lobby','over'].includes(currentScreen);
 const inProfileCust = () => cust.on && previewScreen();
 function storePreviewLoadout(){const load=storePreviewId?inv.loadoutWith(storePreviewId):inv.loadout();if(storePreviewId&&storePreviewColor){if(entryOf(storePreviewId)?.layer==='base')load.baseColor=storePreviewColor;else load.stack=load.stack.map(s=>({...s,color:storePreviewColor}));}return load;}
-const applyOverlay=()=>{const load=currentScreen==='store'?storePreviewLoadout():handPreviewLoadout();cam?.setOverlay?.(tryOn.on?(previewScreen()?effectiveStyle().mode:tryOnView()):effectiveStyle().mode,load.base,load.stack,load.baseColor,style.skel,style.skelStyle);};   // a try-on shows the puppet alone on a dark background, or over my own live picture when Photo is on (preview only, never sent)
+const applyOverlay=()=>{const load=storePreviewVisible()?storePreviewLoadout():handPreviewLoadout();cam?.setOverlay?.(tryOn.on?(previewScreen()?effectiveStyle().mode:tryOnView()):effectiveStyle().mode,load.base,load.stack,load.baseColor,style.skel,style.skelStyle);};   // a try-on shows the puppet alone on a dark background, or over my own live picture when Photo is on (preview only, never sent)
 
 $('randomPuppet').onclick=()=>{
   const choices=skinIds().filter(id=>inv.owns(id)&&(matchKind!=='random'||usableRandomHand(id)));
@@ -1565,8 +1820,14 @@ function buildStyleCard() {
 
 /** The Profile/lobby preview of the current choice, drawn with the selected skin (a stand-in picture, never the real camera). */
 function renderViewPreview(mode) {
-  const c = $('viewPreview');
-  try { const load=handPreviewLoadout(),rec=resolveLoadout(load.base,load.stack,load.baseColor); drawViewPreview(c.getContext('2d'), c.width, c.height, mode, rec.skin, { ...rec, backs: [true] }, style.skel || SKELETON_COLOR, style.skelStyle || undefined); } catch { /* the preview is decoration */ }   // previews show the back of the hand: that is where the nail polish is
+  const load=handPreviewLoadout(),rec=resolveLoadout(load.base,load.stack,load.baseColor);
+  for(const id of ['viewPreview','lobbyHandMini','profileHandMini']){
+    const canvas=$(id),ctx=canvas.getContext('2d');
+    if(!ctx)continue;
+    try {
+      drawViewPreview(ctx,canvas.width,canvas.height,mode,rec.skin,{...rec,backs:[true]},style.skel||SKELETON_COLOR,style.skelStyle||undefined);
+    } catch { /* Decorative previews cannot block entry to a match. */ }
+  }
   $('viewPreviewLabel').textContent = 'Preview: ' + ({ skeleton: 'skeleton of your hand', puppet: 'your puppet', 'photo-skeleton': 'camera picture + skeleton', 'photo-puppet': 'camera picture + puppet' }[mode] || '');
 }
 
@@ -1574,6 +1835,7 @@ function renderStyle() {
   const random = matchKind === 'random';
   const mode = effectiveStyle().mode;
   const selected=mode.startsWith('photo-')?'photo-puppet':'puppet';
+  $('handPickSummary').textContent=$('profileHandMode').textContent=selected==='photo-puppet'?'Photo + puppet':'Puppet';
   for (const b of $('modePicker').children) {
     b.hidden = random&&b.dataset.mode!=='puppet';                 // strangers never even see a photo option
     b.classList.toggle('sel', b.dataset.mode === selected);
@@ -1583,9 +1845,9 @@ function renderStyle() {
   $('photoBtn').classList.toggle('on', showPhotos);
   $('rudeBtn').textContent = hideRude ? 'On' : 'Off';
   $('rudeBtn').classList.toggle('on', hideRude);
-  const photoShared=matchKind==='private'&&!turnBasedDraft&&mode.startsWith('photo-');
+  const photoShared=mode.startsWith('photo-')&&!turnBasedDraft&&(matchKind==='private'||handEditorActive&&currentScreen!=='lobby');
   $('styleNote').textContent=photoShared?cameraWarning(mode):'In random matches, no camera photo is stored or sent to your opponent. Only the selected puppet is shared.';
-  $('styleNote').hidden=(!random&&!photoShared)||currentScreen==='profile';
+  $('styleNote').hidden=!random&&!photoShared;
   $('styleNote').classList.remove('err');
   renderViewPreview(mode);
   if(storeAnim.rec)refreshPreview();
@@ -1601,29 +1863,71 @@ function syncStyle() {
   takeLoadout();
   if ($('modePicker').children.length) renderStyle(); else applyOverlay();
   if (cust.on) { renderProfileItems(); renderLooks(); }           // the Profile's Hand cards / Skeleton styles follow the choice; the saved-look marker follows the getup
-  if (!$('store').hidden) renderStore();
+  if(storePreviewVisible())renderStore();
   if (!$('profile').hidden) renderProfileItems();
+}
+
+function renderLobbyFighters(){
+  for(const side of ['host','guest']){
+    const art=$(side+'LobbyArt');
+    const joined=!!names[side];
+    const look=side===me?fighterLook:opponentFighter;
+    const key=joined?JSON.stringify(look):'empty';
+    if(art.dataset.look!==key){
+      art.classList.toggle('fighter-arrived',joined&&art.dataset.look==='empty');
+      art.dataset.look=key;
+      art.innerHTML=fighterSVG(side,joined?look:{},{effects:false});
+      art.classList.toggle('lobby-empty-fighter',!joined);
+    }
+  }
+  const tile=$('lobbyFighterMini'),key=JSON.stringify(fighterLook);
+  if(tile.dataset.look!==key){
+    tile.dataset.look=key;
+    tile.innerHTML=fighterSVG('host',fighterLook,{effects:false});
+  }
 }
 
 function renderLobby() {
   refreshMatchFriends();
   const random = matchKind === 'random';
-  $('privateBox').hidden = !(matchKind === 'private' && me === 'host'&&roomCodeRaw);
+  const canShare=matchKind==='private'&&me==='host'&&!!roomCodeRaw;
+  $('privateBox').hidden=matchKind!=='private'||!roomCodeRaw;
+  if(!$('privateBox').hidden)$('roomCode').textContent=formatCode(roomCodeRaw);
+  $('lobbyTitle').hidden=!$('privateBox').hidden;
+  $('lobbyTitle').textContent=random?'Random match':matchKind==='computer'?'Practice':'Fight lobby';
+  $('shareBtn').hidden=!canShare;
+  if(!canShare)$('inviteFriendsBtn').hidden=true;
   const week=privateDraft&&turnBasedDraft;
-  $('turnDurationRow').hidden=!privateDraft||!accountsAvailable;
+  const canEdit=me==='host'&&!random;
+  $('turnDurationRow').hidden=matchKind!=='private'||!accountsAvailable;
+  const durationLocked=!canEdit||!privateDraft||!!(pendingGuest||names.guest||serverMatchId)||asyncBusy;
+  $('selectLive').disabled=durationLocked;
+  $('selectLive').setAttribute('aria-pressed',String(!week));
   $('privateStart').hidden=!privateDraft;
   $('turnDuration').setAttribute('aria-pressed',String(week));
-  $('turnDuration').disabled=!!(pendingGuest||names.guest||serverMatchId);
+  $('turnDuration').disabled=durationLocked;
   $('secondsToGuess').hidden=week;
-  $('playerActions').hidden=week||(privateDraft&&!roomCodeRaw);
-  if(me)$(me==='host'?'hostPlayerRow':'guestPlayerRow').append($('playerActions'));
+  $('adaptiveTimerRow').hidden=week;
+  $('adaptiveTimerBtn').disabled=!canEdit;
+  $('adaptiveTimerBtn').textContent=settings.adaptiveTimer?'On':'Off';
+  $('adaptiveTimerBtn').classList.toggle('on',!!settings.adaptiveTimer);
+  $('timerModeLabel').textContent=settings.adaptiveTimer?'adaptive · 6 to 3 seconds':'seconds';
+  $('playerActions').hidden=false;
   $('randomNote').hidden = !random;
   $('nameHost').textContent = labelOf('host') || '-';
   $('nameGuest').textContent = labelOf('guest') || 'Waiting for the other player…';
-  $('dotHost').classList.toggle('on', !!names.host);
-  $('dotGuest').classList.toggle('on', !!names.guest);
-  $('stHost').textContent = names.host ? (ready.host ? 'Ready' : ready.guest ? 'Waiting to ready up' : 'Not ready') : '';
-  $('stGuest').textContent = matchKind==='computer'?'Ready':names.guest ? (ready.guest ? 'Ready' : ready.host ? 'Waiting to ready up' : 'Not ready') : '';
+  renderLobbyFighters();
+  for(const side of ['host','guest']){
+    const card=$(side+'PlayerRow'),next=String(!!ready[side]);
+    if(card.dataset.ready!==next){
+      card.classList.toggle('ready-flare',next==='true'&&card.dataset.ready==='false');
+      card.dataset.ready=next;
+    }
+  }
+  $('dotHost').classList.toggle('on', !!ready.host);
+  $('dotGuest').classList.toggle('on', !!ready.guest);
+  $('stHost').textContent = names.host ? (week?'Host':ready.host?'Ready':'Not ready') : 'Waiting';
+  $('stGuest').textContent = matchKind==='computer'?'Ready':names.guest ? (ready.guest?'Ready':'Not ready') : 'Open slot';
   $('valSeconds').textContent = settings.seconds;
   $('valHits').textContent = settings.hits;
   $('valMax').textContent = settings.maxFingers;
@@ -1633,53 +1937,76 @@ function renderLobby() {
   $('continueTurnToggle').classList.toggle('on',!!settings.continueByTurn);
   $('shrinkBtn').textContent = settings.shrink ? 'On' : 'Off';
   $('shrinkBtn').classList.toggle('on', !!settings.shrink);
-  [...$('bgPicker').children].forEach((b, i) => b.classList.toggle('sel', i === settings.background));
-  [...$('musicPicker').children].forEach((b, i) => b.classList.toggle('sel', i === settings.music));
+  for(const [id,value] of [['bgPicker',settings.background],['musicPicker',settings.music]]){
+    for(const button of $(id).children){
+      const selected=Number(button.dataset.value)===value;
+      button.classList.toggle('sel',selected);
+      button.setAttribute('aria-pressed',String(selected));
+      button.disabled=id==='bgPicker'&&!canEdit;
+    }
+  }
   setScene();
-  $('settingsCard').hidden = random;
-  $('settingsCard').classList.toggle('locked', me !== 'host');
+  $('rulesSummary').textContent=[week?'Turn-based':settings.adaptiveTimer?'Live · adaptive timer':`Live · ${settings.seconds}s`,`${settings.hits} ${settings.hits===1?'hit':'hits'}`,`${settings.maxFingers} fingers`,settings.shrink?'Progressive':'Fixed'].join(' · ');
+  $('arenaPickSummary').textContent=BACKGROUNDS[settings.background];
+  $('musicPickSummary').textContent=TRACK_NAMES[settings.music];
+  $('musicPreviewNote').hidden=canEdit;
+  if(lobbyMusicPreview===null)$('musicPreviewNote').textContent='Tap a track to preview it.';
+  $('handPickSummary').textContent=effectiveStyle().mode.startsWith('photo-')?'Photo + puppet':'Puppet';
+  $('settingsCard').hidden=random&&lobbyPanel!=='rules';
+  $('settingsCard').classList.toggle('locked', !canEdit);
+  $('rulesReadOnly').hidden=canEdit;
+  $('rulesReadOnly').textContent=random?'Rules are fixed for random matches.':'Rules set by the host.';
+  for(const button of $('settingsCard').querySelectorAll('[data-step]'))button.disabled=!canEdit;
+  $('shrinkBtn').disabled=!canEdit;
   const mini=$('arenaMini');
   if(mini.dataset.arena!==String(settings.background)){
     mini.dataset.arena=settings.background;
     mini.className='arena-preview bg-'+settings.background;
     mini.innerHTML=arenaThumbnail(settings.background);
   }
-  for(const id of ['lobbyArena','lobbyMusic']){
-    $(id).hidden=random;
-    $(id).classList.toggle('locked',me!=='host');
-  }
-  $('randomArena').disabled=me!=='host';
-  $('joinPrompt').hidden = !pendingGuest;
-  if (pendingGuest) $('joinText').textContent = pendingGuest + ' wants to join your match.';
-  const previewing=editingMatch||cust.on||tryOn.on||tryOn.busy||(currentScreen==='lobby'&&$('fighterOptions').open);
+  $('randomArena').disabled=!canEdit;
+  $('joinPrompt').hidden=!pendingGuest;
+  if(pendingGuest)$('joinText').textContent=pendingGuest+' wants to join your match.';
+  placeJoinPrompt();
+  const previewing=editingMatch||cust.on||tryOn.on||tryOn.busy;
   const canStart=!previewing&&me==='host'&&link?.open&&!!names.guest&&ready.host&&ready.guest;
   $('startBtn').hidden=previewing;
-  $('startBtn').textContent=readyRequest?'Setting up…':camAutoFailed?'Retry camera':
-    matchKind==='computer'?'Start fight':ready[me]?'Cancel ready':'Ready';
-  $('startBtn').disabled=previewing||!me||!link||week||!!readyRequest;
+  $('startBtn').textContent=week?'Share match':readyRequest?'Setting up…':camAutoFailed?'Retry camera':
+    matchKind==='computer'?'Start fight':ready[me]?'Cancel ready':'Ready to Fight';
+  $('startBtn').disabled=previewing||!me||(week?!canShare:!link||!!readyRequest);
   if(!$('over').hidden)$('againBtn').disabled=matchKind==='computer'?!canStart:me!=='host'||!link?.open||editingMatch;
-  $('lobbyMsg').textContent=week?'':pendingGuest?'Accept or decline the player above.':!names[other(me)]?(me==='guest'&&matchKind==='private'?'Waiting for the host to accept you…':''):editingMatch?'Choose your puppet, then tap Done.':'';
+  const waiting='Waiting for the host to accept you…';
+  const status=$('lobbyMsg');
+  if(me==='guest'&&matchKind==='private'&&!names.host&&!status.textContent)status.textContent=waiting;
+  else if(names.host&&status.textContent===waiting)status.textContent='';
   if(!canStart)autoStarted=false;
   if(matchKind!=='computer'&&canStart&&!autoStarted&&!inGame&&currentScreen==='lobby'){autoStarted=true;launchMatch();}
 
 }
 
 $('settingsCard').addEventListener('click', e => {
-  if (me !== 'host') return;
+  if (me !== 'host'||matchKind==='random') return;
   const step = e.target.closest?.('[data-step]');
   if (!step) return;
   const [key, delta] = step.dataset.step.split(':');
-  settings = normalizeSettings({ ...settings, [key]: settings[key] + Number(delta) });
+  const next=normalizeSettings({...settings,[key]:settings[key]+Number(delta),...(key==='seconds'?{adaptiveTimer:false}:{})});
+  if(next[key]===settings[key]&&next.adaptiveTimer===settings.adaptiveTimer)return;
+  settings=next;
   invalidateReady();send({ t: 'settings', settings });
   saveTurnRoomSettings();
   renderLobby();
 });
+$('adaptiveTimerBtn').onclick=()=>{
+  if(me!=='host'||matchKind==='random')return;
+  settings=normalizeSettings({...settings,adaptiveTimer:!settings.adaptiveTimer});
+  invalidateReady();send({t:'settings',settings});renderLobby();
+};
 $('continueTurnToggle').onclick=()=>{
   if(me!=='host'||!serverMatchId||!skipPrivateIdle)return;
   settings=normalizeSettings({...settings,continueByTurn:!settings.continueByTurn});
   invalidateReady();send({t:'settings',settings});renderLobby();
 };
-$('shrinkBtn').onclick = () => { if (me === 'host') { settings = normalizeSettings({ ...settings, shrink: !settings.shrink }); invalidateReady();send({ t: 'settings', settings }); saveTurnRoomSettings();renderLobby(); } };
+$('shrinkBtn').onclick = () => { if (me === 'host'&&matchKind!=='random') { settings = normalizeSettings({ ...settings, shrink: !settings.shrink }); invalidateReady();send({ t: 'settings', settings }); saveTurnRoomSettings();renderLobby(); } };
 
 const noticeTimers=new WeakMap();
 function temporaryNotice(status,text){
@@ -1772,17 +2099,20 @@ async function enableCameraNow() {
 }
 
 async function launchMatch(){
-  if(me!=='host'||editingMatch||cust.on||!ready.host||!ready.guest||!link?.open)return;
+  if(me!=='host'||editingMatch||cust.on||tryOn.on||tryOn.busy||!ready.host||!ready.guest||!link?.open)return;
+  if(matchKind!=='computer'&&!peerCameraClock&&!SIM){$('camStatus').textContent='Both players need the latest playtest build to start a live match.';return;}
   if(serverStartBusy)return;const attempt=token,room=link;
   if(matchKind==='private'&&friendOpponentId&&serverMatchUsed){
     const pendingStart={};serverStartBusy=pendingStart;
     try{const next=await service.request('/matches','POST',{opponent:friendOpponentId,settings});if(token!==attempt||link!==room)return;serverMatchId=next.id;}
     catch{if(token!==attempt||link!==room)return;serverMatchId=null;}finally{if(serverStartBusy===pendingStart)serverStartBusy=false;}
-    if(!ready.host||!ready.guest||editingMatch||cust.on)return;
+    if(!ready.host||!ready.guest||editingMatch||cust.on||tryOn.on||tryOn.busy)return;
   }
-  stopTryOn();send({t:'start',settings,...(serverMatchId?{matchId:serverMatchId}:{})});startGame();
+  if(matchKind==='random'&&peerCameraClock)settings=normalizeSettings({...settings,quickRounds:true,adaptiveTimer:true});
+  stopTryOn();send({t:'start',settings,fighter:fighterLook,...(serverMatchId?{matchId:serverMatchId}:{})});startGame();
 }
 $('startBtn').onclick=async()=>{
+  if(turnBasedDraft)return $('shareBtn').onclick();
   if(!me||!link||readyRequest||turnBasedDraft||editingMatch||cust.on||tryOn.on||tryOn.busy)return;
   if(!camReady){
     const request={room:link,side:me};
@@ -1808,8 +2138,7 @@ $('startBtn').onclick=async()=>{
 // (the order you tapped; the last is drawn on top) that can be re-ordered in the "Wearing" card, where each colourable item also
 // has a colour picker. Unlocking goes through js/unlock.js, which is a STUB for now (no ads, no payments): see the boundary comment there.
 // ---------------------------------------------------------------------------------------------
-const storeView = { category: 'all', layer: 'all', reset: false };
-const profileView = { category: 'all', layer: 'base', reset: false };
+const profileView = { layer: 'base', reset: false };
 const previewMotion=new PreviewMotion();
 let storeAnim = { epoch:0, raf: 0, ps: null, last: 0, rec: null, hd: [], comic: new ComicMotion() };
 const wearVisible = () => currentScreen==='store'||currentScreen==='profile'||currentScreen==='lobby'||currentScreen==='over'&&!$('overStyleSlot').hidden;
@@ -1829,7 +2158,7 @@ function drawCard(canvas, load) {
   }catch{ctx.setTransform?.(1,0,0,1,0,0);ctx.globalAlpha=1;drawSkeletonPicture(ctx,canvas.width,canvas.height,sampleLandmarks(),[],1,false);}
 }
 function redrawThumbnails(){
-  const cards=[...$('profileGrid').children,...$('storeGrid').children];
+  const cards=[...$('profileGrid').children];
   for(const row of $('puppetPackList').children)cards.push(...row.children[1].children);
   for(const card of cards)for(const node of card.children){const load=thumbnailLoads.get(node);if(load)drawCard(node,load);}
 }
@@ -1862,21 +2191,6 @@ function itemCard(e) {
       sfx.ui(); syncStyle();
     };
     card.onkeydown = ev => { if (ev?.key === 'Enter' || ev?.key === ' ') { ev.preventDefault?.(); card.onclick(); } };
-  } else {
-    card.onclick=()=>previewStoreItem(e.id);
-    card.onkeydown=ev=>{if(ev?.target?.tagName!=='BUTTON'&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault?.();card.onclick();}};
-    const preview=el('button','btn small ghost','Preview');preview.type='button';preview.dataset.act='preview';preview.onclick=ev=>{ev?.stopPropagation?.();previewStoreItem(e.id);};card.append(preview);
-    const btn = el('button', 'btn small ghost', unlockLabel(e));
-    btn.type = 'button'; btn.dataset.act = 'unlock';
-    btn.onclick = async ev => {
-      ev?.stopPropagation?.();
-      btn.disabled = true;
-      const r = await unlockItem(inv, e);                         // STUB today (js/unlock.js); a native build swaps the provider
-      storeMsg(r.granted ? e.name + ' unlocked. Find it in Customise.' : 'Not unlocked' + (r.error ? ' (' + r.error + ')' : '') + '.');
-      if (r.granted) sfx.ui();
-      btn.disabled=false;syncStyle();
-    };
-    card.append(btn);
   }
   return card;
 }
@@ -2009,15 +2323,24 @@ function fillGrid(grid, list) {
 function previewStoreItem(id){
   if(!entryOf(id))return;storePreviewId=id;storePreviewColor=null;
   storeMsg('Previewing '+entryOf(id).name);refreshPreview();applyOverlay();
-  for(const card of $('storeGrid').children)card.classList?.toggle('previewing',card.dataset.id===id);
+  for(const row of $('puppetPackList').children)for(const tile of row.children[1].children)tile.classList.toggle('previewing',tile.dataset.id===id);
 }
 function renderPuppetPacks(){
   const list=$('puppetPackList');
   list.replaceChildren();
-  const puppets=catalog().filter(item=>item.layer==='base'&&!item.free);
-  $('puppetPackStore').hidden=!puppets.length;
-  for(let start=0;start<puppets.length;start+=4){
-    const items=puppets.slice(start,start+4);
+  const available=catalog().filter(item=>!item.free);
+  $('puppetPackStore').hidden=!available.length;
+  const themes={human:'Street Gear',animal:'Wild Styles',scifi:'Future Tech',fantasy:'Enchanted Gear',premade:'Signature Puppets'};
+  const sorted=CATEGORIES.flatMap(category=>available.filter(item=>item.category===category));
+  const count=Math.ceil(sorted.length/6);
+  const themeCounts=new Map();
+  for(let index=0;index<count;index++){
+    const items=sorted.slice(Math.floor(index*sorted.length/count),Math.floor((index+1)*sorted.length/count));
+    const categories=new Set(items.map(item=>item.category));
+    const theme=categories.size===1?themes[items[0].category]:'Mixed Gear';
+    const number=(themeCounts.get(theme)||0)+1;
+    themeCounts.set(theme,number);
+    const title=number===1?theme:theme+' '+number;
     const pack={id:'puppet-pack-'+items[0].id,unlock:{method:'ad'}};
     const inventory={
       owns:()=>items.every(item=>inv.owns(item.id)),
@@ -2029,8 +2352,9 @@ function renderPuppetPacks(){
       const preview=el('button','pack-item');
       preview.type='button';preview.dataset.id=item.id;
       const canvas=el('canvas');canvas.width=canvas.height=64;
-      drawCard(canvas,{base:item.id,stack:[]});
-      preview.append(canvas,el('span','',item.name));
+      drawCard(canvas,item.layer==='base'?{base:item.id,stack:[]}:{base:'cartoon',stack:[{id:item.id}]});
+      preview.classList.toggle('previewing',storePreviewId===item.id);
+      preview.append(canvas,el('span','',item.name),el('small','',inv.owns(item.id)?'Owned':'Locked'));
       preview.onclick=()=>previewStoreItem(item.id);
       previews.append(preview);
     }
@@ -2043,30 +2367,15 @@ function renderPuppetPacks(){
       storeMsg(result.granted?'Puppet pack unlocked. Find it in Customise.':result.error||'Could not unlock this pack.');
       syncStyle();
     };
-    row.append(el('b','','Puppet pack '+(start/4+1)),previews,button);
+    row.append(el('b','',title+' · '+items.filter(item=>inv.owns(item.id)).length+'/'+items.length+' owned'),previews,button);
     list.append(row);
   }
 }
 
-function renderStoreGrid() {
-  renderPuppetPacks();
-  const available = filterCatalog(catalog(), storeView).filter(e => e.layer!=='base'&&!inv.owns(e.id));
-  fillGrid($('storeGrid'), available);
-  for(const card of $('storeGrid').children)card.classList?.toggle('previewing',card.dataset.id===storePreviewId);
-  if (!available.length) $('storeGrid').children[0].textContent = storeView.layer==='base'?'Find locked puppets in Puppet packs.':'You own everything in this category. Find your items in Customise.';
-}
-
-function renderStore() {
+function renderStore(){
   renderFighterPacks();
-  const cats = $('storeCats'), lays = $('storeLayers');
-  cats.replaceChildren(); lays.replaceChildren();
-  chip(cats, 'all', 'All', storeView.category, v => { storeView.category = v; storeView.reset = true; }, renderStore);
-  for (const c of CATEGORIES) chip(cats, c, CATEGORY_LABELS[c], storeView.category, v => { storeView.category = v; storeView.reset = true; }, renderStore);
-  chip(lays, 'all', 'Everything', storeView.layer, v => { storeView.layer = v; storeView.reset = true; }, renderStore);
-  for (const l of LAYERS) chip(lays, l, LAYER_LABELS[l], storeView.layer, v => { storeView.layer = v; storeView.reset = true; }, renderStore);
-  renderStoreGrid();
+  renderPuppetPacks();
   renderWear();
-  if (storeView.reset) { storeView.reset = false; resetCategoryItems($('storeGrid'), $('store'), $('storeCats'), $('storeSticky')); }
 }
 
 /** The Profile's customise list: one type at a time (Hand, Tattoo / scar, Nail polish, Ring, Glove, Effect) in a sideways-scrolling row, only what you own (the Store shows only items not yet owned). */
@@ -2077,6 +2386,19 @@ function renderProfileItems() {
   for(const l of PROFILE_LAYERS.filter(layer=>layer!=='skeleton'))chip(lays,l,LAYER_LABELS[l],profileView.layer,v=>{
     profileView.layer=v;profileView.reset=true;
   },renderProfileItems);
+  const resetLook=el('button','hand-reset','Reset');
+  resetLook.type='button';
+  resetLook.setAttribute('aria-label','Reset the equipped hand look');
+  resetLook.onclick=()=>{
+    if(typeof globalThis.confirm==='function'&&!globalThis.confirm('Reset the equipped hand and size? Saved looks and owned items will stay.'))return;
+    inv.applyGetup({base:'cartoon'});
+    if(style.mode.endsWith('skeleton'))style.mode=style.mode.replace('skeleton','puppet');
+    store.set('ff-mode',style.mode);
+    setGen({fit:{...FIT_DEFAULT}});
+    store.set('ff-fit',JSON.stringify(gen.fit));
+    syncStyle();
+  };
+  lays.append(resetLook);
   const grid=$('profileGrid');
   const list=filterCatalog(catalog(),{layer:profileView.layer}).filter(e=>inv.owns(e.id)&&
     (matchKind!=='random'||e.layer!=='base'||usableRandomHand(e.id)));
@@ -2084,7 +2406,7 @@ function renderProfileItems() {
   if(profileView.layer==='base')grid.append(skeletonCard());
   const reset = profileView.reset; profileView.reset = false;
   renderWear();
-  if (reset) resetCategoryItems(grid, $(previewScreen()?currentScreen:'profile'), $('profileLayers'), $('stickyTop'));
+  if (reset) resetCategoryItems(grid, $(handEditorActive?'handEditorBody':previewScreen()?currentScreen:'profile'), $('profileLayers'), $('stickyTop'));
 }
 
 /** Where the shared pieces (preview / camera, category colour panel, worn list) sit: inside the Store's Wearing card, or in the Profile's customise area. */
@@ -2123,7 +2445,7 @@ function leaveCust() {
   $('custArea').hidden = true;
   layoutPreview();
 }
-$('custDone').onclick = () => { if(editingMatch){closeMatchCustomise();return;} if (cust.on||tryOn.on||tryOn.busy) { leaveCust(); stopTryOn(); } };      // the small Done in the preview's corner: camera off
+$('custDone').onclick = () => { if(handEditorActive){closeHandEditor();return;} if (cust.on||tryOn.on||tryOn.busy) { leaveCust(); stopTryOn(); } };      // the small Done in the preview's corner: camera off
 /** Opens the customise area WITHOUT the camera (the camera only starts through a Try-on button). */
 function enterCust() {
   if (cust.on) return;
@@ -2131,12 +2453,7 @@ function enterCust() {
   $('custArea').hidden = false;
   layoutWear('profile'); renderProfileItems(); layoutPreview();
 }
-$('custBtn').onclick=()=>{
-  if(currentScreen==='profile')enterCust();else openMatchCustomise();
-  const screen=currentScreen;
-  const scroll=()=>{if(currentScreen===screen&&cust.on)$('previewZone').scrollIntoView?.({block:'start',behavior:'auto'});};
-  if(globalThis.requestAnimationFrame)globalThis.requestAnimationFrame(scroll);else scroll();
-};                                    // "Customise": pick and arrange, no camera
+$('custBtn').onclick=openHandEditor;
 $('tryBtn').onclick = () => {if(tryOn.on||tryOn.busy)stopTryOn();else startTryOn();};          // "Try on (camera)": the same area with the camera ON (says why when it cannot)
 $('tryNow').onclick = () => { if(cust.on){if(tryOn.on)stopTryOn();else return startTryOn();} };          // customising without the camera and now wanting it
 
@@ -2212,10 +2529,11 @@ function saveFighterLook(look){
   if(link&&me)send({t:'fighter-look',fighter:fighterLook});
   paintFighterPreview();
   paintFighterMini();paintMenuFighters();
+  if(currentScreen==='lobby')renderLobbyFighters();
   refreshFighterControls();
 }
 function paintFighterMini(){
-  $('fighterMini').innerHTML=fighterSVG('host',fighterLook,{effects:false});
+  $('profileFighterMini').innerHTML=$('fighterMini').innerHTML=fighterSVG('host',fighterLook,{effects:false});
 }
 const arenaFoes=[
   ['white-gi','frog','box','dojo-blue'],['digital','mech','racer','skater'],['ranger','bone','superhero','skater'],
@@ -2234,12 +2552,12 @@ const menuMoves=[
 ];
 const COMBO_MS=3300;
 const FOOT_ARENAS=new Set([0,2,5,7,8,9,12,13]);
-function setMenuMoves(scene){
+function setFighterMoves(scene,ambient=false){
   const moves=menuMoves.slice();
   for(let i=0;i<3;i++){
     const [,right,left,leg,lift,lean]=moves.splice(Math.floor(Math.random()*moves.length),1)[0];
     for(const [key,value,unit] of [['arm',right,'deg'],['guard',left,'deg'],['leg',leg,'deg'],['lift',lift,'px'],['lean',lean,'deg']]){
-      scene.style.setProperty?.('--'+key+'-'+i,value+unit);
+      scene.style.setProperty?.('--'+key+'-'+i,(ambient&&key==='lift'?Math.max(0,value*.45):value)+unit);
     }
   }
 }
@@ -2407,7 +2725,7 @@ function nextMenuOpponent(){
   foe.classList.remove('deck-ko');
   $('menuFoeArt').innerHTML=fighterSVG('guest',FIGHTER_PRESETS[menuFoePreset==='ufo'?'alien':menuFoePreset],{effects:false,grounded:fav.bg!==4});
   const scene=$('menuDuel');
-  setMenuMoves(scene);
+  setFighterMoves(scene);
   menuFoeFingers=pickDifferent([1,2,3,4,5],menuFoeFingers);
   const skins=['robot','neon','paw','gauntlet','cartoon'];
   paintMenuHand('menuFoeHand',getSkin(skins[Math.floor(Math.random()*skins.length)]),menuFoeFingers);
@@ -2443,8 +2761,7 @@ function paintMenuFighters(){
 }
 $('menuFighter').onclick=()=>{
   $('profileBtn').onclick();
-  $('fighterOptions').open=true;
-  renderFighterEditor();
+  openLobbyPanel('fighter','profileFighter');
   $('profile').scrollTop=0;
 };
 paintFighterMini();
@@ -2671,10 +2988,7 @@ function renderFighterEditor(){
 $('fighterOptions').ontoggle=()=>{
   const open=$('fighterOptions').open;
   if(open)renderFighterEditor();
-  if(currentScreen==='lobby'){
-    if(open)invalidateReady();
-    renderLobby();
-  }
+
 };
 
 /** The Skeleton category's colour: the colour of the selected skeleton style's lines (plain #rrggbb, `sk`), remembered on this phone. */
@@ -2719,7 +3033,7 @@ function renderFitControls(box){
 
 function renderCatColor() {
   const box=$('catColor');
-  const layer=inProfileCust()?(profileView.layer==='base'&&style.mode.endsWith('skeleton')?'skeleton':profileView.layer):storeView.layer;
+  const layer=inProfileCust()?(profileView.layer==='base'&&style.mode.endsWith('skeleton')?'skeleton':profileView.layer):entryOf(storePreviewId)?.layer||'all';
   if (picker.layer && picker.layer !== layer) picker.layer = null;        // the panel belongs to one category
   $('looksDock').append(savedLooksPanel);savedLooksPanel.hidden=true;
   box.replaceChildren();
@@ -2739,7 +3053,7 @@ function renderCatColor() {
   if (layer === 'base' && !inv.handTintable) {
     box.append(el('p', 'fine', 'This hand keeps its own colours. Pick Cartoon, Neon or Dragon to recolour it.'));
   }
-  const previewing=currentScreen==='store'&&!!storePreviewId;
+  const previewing=storePreviewVisible()&&!!storePreviewId;
   const st=inv.categoryStyle(layer),cur=previewing?(storePreviewColor||entryOf(storePreviewId)?.tint?.default||categoryDefault(layer)):(st.c||categoryDefault(layer));
   const apply=c=>{if(previewing){storePreviewColor=c;refreshPreview();applyOverlay();renderCatColor();}else{inv.setCategoryColor(layer,c);syncStyle();}};
   if(layer!=='base'||inv.handTintable)colorRow(box, layer, cur, apply, c => {if(previewing){storePreviewColor=c;refreshPreview();applyOverlay();}else{inv.setCategoryColor(layer,c);liveColor();} });
@@ -2810,12 +3124,12 @@ function renderWear() {
 
 /** The big preview: the puppet with everything worn and its particle effects running (the same capped particle system the camera uses). */
 function refreshPreview() {
-  const load=currentScreen==='store'?storePreviewLoadout():handPreviewLoadout();
+  const load=storePreviewVisible()?storePreviewLoadout():handPreviewLoadout();
   const rec = resolveLoadout(load.base,load.stack,load.baseColor);
   if(storeAnim.rec?.skin.id!==rec.skin.id){storeAnim.hd=[];previewMotion.reset();}
   storeAnim.rec = rec;
   if (!storeAnim.ps) storeAnim.ps = new ParticleSystem();
-  const puppet=currentScreen==='store'||effectiveStyle().mode.endsWith('puppet');
+  const puppet=storePreviewVisible()||effectiveStyle().mode.endsWith('puppet');
   storeAnim.ps.setEmitters(puppet?rec.emitters:[]);
   storeAnim.ps.setHandStyle(puppet?rec.skin.id:null);
   storeAnim.ps.setElement(puppet?(rec.skin.id==='sand'?'sand':rec.skin.id==='elemental'?gen.el:null):null);
@@ -2836,9 +3150,9 @@ function startStoreAnim(){
   if(!storeAnim.rec||typeof globalThis.requestAnimationFrame!=='function'||storeAnim.raf||tryOn.on||!wearVisible())return;
   const epoch=++storeAnim.epoch;storeAnim.last=0;
   const paint=now=>{
-    const fit=inProfileCust()&&effectiveStyle().mode==='puppet',large=currentScreen==='store'||fit;
+    const fit=inProfileCust()&&effectiveStyle().mode==='puppet',large=storePreviewVisible()||fit;
     const c=$(large?'storePreview':'viewPreview'),ctx=c.getContext('2d');if(!ctx)return;
-    const mode=currentScreen==='store'?'puppet':effectiveStyle().mode,rec=storeAnim.rec,pose=previewMotion.sample(now,fx.reducedMotion?.());
+    const mode=storePreviewVisible()?'puppet':effectiveStyle().mode,rec=storeAnim.rec,pose=previewMotion.sample(now,fx.reducedMotion?.());
     const dt=storeAnim.last?Math.min(.1,(now-storeAnim.last)/1000):0;storeAnim.last=now;
     const jolt=fx.reducedMotion?.()||!mode.endsWith('puppet')?null:demoJolt(rec,now),hands=previewHandPx(c.width,c.height,rec.skin,rec.layers,pose.lms,mode,pose.fitLms);
     const points=jolt?hands.map(lm=>lm.map(p=>({x:p.x+jolt.x,y:p.y+jolt.y}))):hands;
@@ -2864,7 +3178,7 @@ function liveColor() {
   refreshPreview(); applyOverlay();
   clearTimeout(liveTimer);
   liveTimer = setTimeout(() => {
-    if (!$('store').hidden) renderStoreGrid();
+    if (!$('store').hidden) renderPuppetPacks();
     if (inProfileCust() && profileView.layer !== 'base') fillGrid($('profileGrid'), filterCatalog(catalog(), { layer: profileView.layer }).filter(e => inv.owns(e.id)));
     renderViewPreview(effectiveStyle().mode);
   }, 250);
@@ -2943,28 +3257,31 @@ function updateTryOnButtons() {
 }
 
 function renderStats() {
-  $('practiceStats').textContent='Against computer: '+practiceStats.wins+' wins · '+practiceStats.losses+' losses.';
+  $('practiceStats').textContent=practiceStats.matches+' matches · '+practiceStats.wins+' wins · '+practiceStats.losses+' losses';
   const m = stats.matches, fav = f => (f ? f.n + '  (' + f.times + '×)' : '-');
   $('stMatches').textContent = String(m); $('stWins').textContent = String(stats.wins); $('stLosses').textContent = String(stats.losses);
-  $('stRate').textContent = m ? Math.round(100 * stats.wins / m) + '%' : '-';
+  const rate=m?Math.round(100*stats.wins/m):0;
+  $('stRate').textContent=m?rate+'%':'-';
+  $('statsRateGraphic').style.setProperty?.('--wins',rate+'%');
   $('stFavShown').textContent = fav(stats.favouriteShown); $('stFavGuess').textContent = fav(stats.favouriteGuess);
 }
 $('statsBtn').onclick = () => { renderStats(); show('stats'); void social.openLeaderboard(); };
 $('statsBack').onclick = () => show('menu');
-$('statsReset').onclick = () => { if (typeof globalThis.confirm !== 'function' || globalThis.confirm('Reset all your stats?')) { stats.reset();practiceStats.reset(); renderStats(); } };
+$('statsReset').onclick = () => { if (globalThis.confirm?.('Reset your multiplayer and computer stats?')) { stats.reset();practiceStats.reset(); renderStats(); } };
 $('storePreview').onclick = () => {if(previewMotion.consumeClick())return; if ((storePreviewId||inv.baseId) === 'painting') { rerollPainting(); liveColor(); } };
 $('storeBtn').onclick = () => { show('store'); renderStore(); };
 $('profileStore').onclick = () => { show('store'); renderStore(); };
 $('storeBack').onclick = () => show('menu');
-$('storeDevTools').hidden=!DEVELOPMENT_TOOLS;
+const showStoreDev=DEVELOPMENT_TOOLS&&new URLSearchParams(location.search).get('dev')==='1';
+$('storeDevTools').hidden=!showStoreDev;
 $('storeReset').onclick=()=>{
-  if(!DEVELOPMENT_TOOLS)return;
+  if(!showStoreDev)return;
   if(typeof globalThis.confirm==='function'&&!globalThis.confirm('Reset local Store unlocks? Earned items will be locked again and removed from your equipped look. Saved looks, profile and match stats stay saved.'))return;
   stopTryOn();inv.resetUnlocks();
  for(const pack of fighterPacks)store.set('ff-'+pack.id,'0');
- refreshFighterControls();storePreviewId=null;storePreviewColor=null;storeView.category='all';storeView.layer='all';storeView.reset=true;previewMotion.reset();syncStyle();renderStore();storeMsg('Store unlocks reset on this device.');
+ refreshFighterControls();storePreviewId=null;storePreviewColor=null;previewMotion.reset();syncStyle();renderStore();storeMsg('Store unlocks reset on this device.');
 };
-$('storeCustomise').onclick = () => { show('profile'); buildStyleCard(); renderProfile(); enterCust(); };
+$('storeCustomise').onclick=openHandEditor;
 $('storeSnap').onclick = async () => { if(tryOn.on)stopTryOn();else return startTryOn(); };
 $('wearCamOff').onclick = () => stopTryOn();
 $('storeClear').onclick = () => { inv.clear(); syncStyle(); };
@@ -2981,32 +3298,132 @@ function adoptTrackedMatch(id){
     if(link!==room||game!==currentGame)return;serverMatchId=id;friendOpponentId=record.host;serverMatchUsed=!!game;saveSession();if(inGame)saveLiveCheckpoint();else renderLobby();
   }).catch(()=>{});
 }
-function startGame() {
+function startGame(restored=null) {
   setGen({ sd: newSeed() });                          // a new painting for every match: my seed, sent with each picture, so the opponent draws the same one
-  serverMatchUsed=true;saveSession();
+  serverMatchUsed=true;if(!restored)saveSession();
   token++;
   inGame = true;
   $('matchRecordStatus').hidden=true;$('matchRecordStatus').textContent='';
   game = newGame(settings);
+  if(restored){game={...game,round:restored.round.n,health:restored.health};idle=restored.idle||newIdle();}
   if(matchKind==='computer')computer?.start();
   round = null;
-  fightLog = [];scoreRounds=[];liveCheckpoint=null;saveLiveCheckpoint(); streak = { side: null, n: 0 };
+  lastMatchMax=null;
+  fightLog = [];scoreRounds=restored?.scoreRounds||[];liveCheckpoint=null;saveLiveCheckpoint(); streak = { side: null, n: 0 };
   setScene();
   for (const side of ['host', 'guest']) {
     const f = fighterEl(side);
-    f.innerHTML = fighterSVG(side,side===me?fighterLook:opponentFighter);
+    try{f.innerHTML=fighterSVG(side,side===me?fighterLook:opponentFighter,{grounded:true});}
+    catch(error){matchTrace('fighter-render-failure',error);f.innerHTML=fighterSVG(side,{},{grounded:true,effects:false});}
     f.className = 'fighter idle';
   }
   $('topName').textContent = labelOf(other(me));
   $('botName').textContent = labelOf(me);
   renderHp('host'); renderHp('guest');
-  for (const side of ['host', 'guest']) {contentEl(side).replaceChildren();$(panelOf(side)+'HandBadge').hidden=true;}
+  for (const side of ['host', 'guest']) contentEl(side).replaceChildren();
   $('roundLabel').textContent = 'ROUND 1';
-  $('roleLabel').textContent = '';
+  $('roleLabel').replaceChildren();
+  $('opponentContext').replaceChildren();
+  $('fingerRangeLabel').textContent='';
+  $('fingerPips').replaceChildren();
   $('timerNum').textContent = settings.seconds;
-  $('gameMenu').hidden=true;show('game');
-  showBanner('GET READY', '', 2100);
-  later(2500,()=>{if(me==='host')nextRound();else send({t:'advance',n:1});});
+  $('gameMenu').hidden=true;
+  $('matchCameraSlot').append($('camLive'));
+  composeMatchArena(settings.background);
+  setMatchPhase('ready');
+  show('game');
+  if(restored){
+    round={...restored.round,pointer:pointerFor(game.round)};
+    cam||=SIM?new SimCam():new HandCam($('video'),$('overlayCanvas'));
+    $('roundLabel').textContent='ROUND '+round.n;
+    $('topContent').replaceChildren(el('div','hidden-hand','Opponent’s hand is hidden'));
+    matchTrace('local-checkpoint-restored');
+    if(round.resolved){
+      setMatchPhase('result');
+      if(round.reveal&&round.guessMsg)try{showReveal(round.pointer,round.reveal,round.guessMsg);}catch(error){matchTrace('restore-render-failure',error);}
+      finishRound(Math.max(0,(round.nextAt||Date.now())-Date.now()));
+    }else if(round.lockedInput){
+      setMatchPhase('locked');
+      $('roleLabel').replaceChildren(el('b','','INPUT LOCKED'),el('small','','Restoring the reveal…'));
+      watchLockedInput(round);
+      watchRoundCompletion(round);
+      tryResolve();
+    }else{
+      round.phase='guess';
+      round.openedAt=performance.now();
+      round.recoveredWithoutCamera=true;
+      setMatchPhase('tracking');
+      $('roleLabel').replaceChildren(el('b','','MATCH RESTORED'),el('small','','Camera was interrupted. This round will expire normally.'));
+      runTimer(round.seconds);
+    }
+    return;
+  }
+  showBanner('GET READY', '', usesCameraClock()?800:2100);
+  later(usesCameraClock()?300:2500,()=>{if(me==='host')nextRound();else if(!usesCameraClock())send({t:'advance',n:1});});
+}
+
+// Normalized horizontal focus and standing height in each original arena painting.
+const matchFraming = {
+  0:[.50,.79], 1:[.50,.80], 2:[.22,.66], 3:[.55,.85],
+  4:[.50,.77], 5:[.52,.625], 6:[.51,.86], 7:[.52,.74],
+  8:[.50,.79], 9:[.50,.84], 10:[.50,.83,'raft'], 12:[.51,.85],
+  13:[.51,.665],
+};
+const MATCH_SOLE_INSET=8;
+function composeMatchArena(index){
+  const stage=$('matchStage'),[, ,platform]=matchFraming[playableArena(index)];
+  stage.dataset.platform=platform||'';
+  $('game').dataset.arena=playableArena(index);
+  const paint=$('scenery').querySelector('.painted-frame');
+  if(paint&&!paint.complete)paint.addEventListener('load',alignMatchScenery,{once:true});
+}
+function alignMatchScenery(){
+  if(currentScreen!=='game')return;
+  const scenery=$('scenery'),paint=scenery.querySelector('.painted-frame');
+  if(!paint?.naturalWidth||!paint.naturalHeight)return;
+  const rect=scenery.getBoundingClientRect();
+  if(!rect.width||!rect.height)return;
+  const [focus,surface]=matchFraming[playableArena(settings.background)];
+  const floor=$('matchStage').getBoundingClientRect().bottom-rect.top-MATCH_SOLE_INSET;
+  const scale=Math.max(rect.width/paint.naturalWidth,floor/(surface*paint.naturalHeight),
+    (rect.height-floor)/((1-surface)*paint.naturalHeight));
+  const height=paint.naturalHeight*scale,width=paint.naturalWidth*scale;
+  for(const [key,value] of [['width',width],['height',height],['left',(rect.width-width)*focus],['top',floor-surface*height]]){
+    scenery.style.setProperty('--fight-art-'+key,value+'px');
+  }
+}
+if(typeof ResizeObserver==='function'){
+  const matchResize=new ResizeObserver(alignMatchScenery);
+  matchResize.observe($('matchStage'));
+  matchResize.observe($('scenery'));
+}
+
+function setMatchPhase(phase){
+  const mid=$('mid');
+  mid.dataset.phase=phase;
+  const choosing=phase==='intro'||phase==='tracking';
+  $('matchStage').classList.toggle('sparring',choosing);
+  $('roleDemo').hidden=phase!=='intro'||round.n>2;
+  if(phase!=='intro')$('cameraPrepLine').hidden=true;
+  $('liveReadout').hidden=phase!=='tracking'||SIM;
+  if(phase!=='intro')$('rangeChange').hidden=true;
+  if(phase==='result'){
+    $('banner').replaceChildren();
+    $('roleLabel').replaceChildren();
+  }
+}
+
+function showDetectedHand(has,count){
+  const max=curMax(),min=curMin();
+  const state=!has?'missing':count>max?'over-limit':count<min?'outside':'found';
+  const readout=$('liveReadout');
+  const value=has?String(Math.min(count,max)):'–';
+  if(readout.dataset.state===state&&readout.dataset.raw===String(count))return;
+  readout.dataset.raw=String(count);
+  readout.dataset.state=state;
+  $('liveCount').textContent=value;
+  $('liveCountLabel').textContent=state==='over-limit'?'Effective count · '+count+' fingers detected · Maximum '+max
+    :state==='found'?'Fingers detected':has?'Show at least '+min:'No hand detected. Show your hand.';
 }
 
 function renderHp(side, flashFrom = null) {
@@ -3019,36 +3436,177 @@ function renderHp(side, flashFrom = null) {
   }
 }
 
+const usesCameraClock=()=>peerCameraClock||matchKind==='computer'&&!SIM;
 function nextRound() {
-  if (!inGame || game.over) return;
-  const n = game.round + 1;
-  send({ t: 'round', n });
-  beginRound(n);
+  if(!inGame||game.over||peerInputAck&&(link?.grace||round?.lockedInput&&!round.inputAcknowledged))return;
+  const n=game.round+1;
+  const message={t:'round',n,...(usesCameraClock()?{ticket:Date.now().toString(36)+'-'+token,sent:Date.now()}:{})};
+  send(message);
+  beginRound(n,message);
 }
 
-const ROUND_INTRO_MS = 4100;
-function beginRound(n) {
-  token++;                                              // cancels anything left over from the previous round
-  game.round = n;
+const LEGACY_INTRO_MS=4100;
+function beginRound(n,clock={}){
+  token++;
+  game.round=n;
   if(matchKind==='computer')computer?.begin(n,settings);
-  const pointer = pointerFor(n);
-  round = { n, pointer, endsAt:Date.now()+ROUND_INTRO_MS+settings.seconds*1000, phase: 'intro', reveal: null, guessMsg: null, resolved: false };
+  const pointer=pointerFor(n),synced=usesCameraClock();
+  const seconds=synced?liveRoundSeconds(settings,n):settings.seconds;
+  round={n,pointer,seconds,synced,ticket:clock.ticket,sent:clock.sent,received:Date.now(),
+    endsAt:synced?null:Date.now()+LEGACY_INTRO_MS+seconds*1000,
+    phase:'intro',reveal:null,guessMsg:null,resolved:false};
   $('roundLabel').textContent = 'ROUND ' + n;
   const pointing = pointer === me;
-  $('mid').className = pointing ? 'point' : 'guess';
-  const range=effectiveMin(settings,n)+'–'+effectiveMax(settings,n)+' fingers';
-  $('roleLabel').replaceChildren(el('b','',turnMessage(pointing)),el('small','',range));
-  $('timerNum').textContent = settings.seconds;
+  $('localContext').className='match-context '+(pointing?'point':'guess');
+  const min=curMin(),max=curMax();
+  $('roleLabel').replaceChildren(
+    el('b','',pointing?'YOUR TURN TO CHOOSE':'YOUR TURN TO GUESS'),
+    el('span','',pointing?'Choose a number. Show it with your fingers.':'Show your guess to the camera.'));
+  $('opponentContext').replaceChildren(el('b','',pointing?'Opponent is guessing':'Opponent is choosing'));
+  $('fingerRangeLabel').textContent=min+'–'+max+' fingers';
+  const pips=$('fingerPips');
+  pips.replaceChildren();
+  const previous=lastMatchMax??effectiveMax(settings,Math.max(1,n-1));
+  lastMatchMax=max;
+  for(let value=1;value<=Math.max(5,settings.maxFingers);value++){
+    pips.append(el('i',value>max?(value<=previous?'unavailable new-limit':'unavailable'):''));
+  }
+  setMatchPhase('intro');
+  if(n<=2){
+    for(const [id,count] of [['demoClosed',min],['demoOpen',Math.min(2,max)]]){
+      const canvas=$(id);
+      const context=canvas.getContext('2d');
+      if(context)drawFromMessage(context,80,60,{view:'puppet',skin:'cartoon',hands:statesFromCount(count),count});
+    }
+  }
+  $('timerNum').textContent = round.seconds;
   $('timerWrap').classList.remove('urgent');
   $('timerBar').firstElementChild.style.transform = 'scaleX(1)';
-  for (const side of ['host', 'guest']) { contentEl(side).replaceChildren(); fighterEl(side).className = 'fighter idle'; $(panelOf(side)+'HandBadge').hidden=true; }
-  releaseCamera();
-  if(n===1&&!SIM&&!document.hidden&&cam)round.cameraPrep=prepareRoundCamera(cam);
+  for (const side of ['host', 'guest']) { contentEl(side).replaceChildren(); fighterEl(side).className = 'fighter idle'; }
+  contentEl(other(me)).replaceChildren(el('div','hidden-hand','Opponent’s hand is hidden'));
+  for(const [index,id] of ['bottomFighter','topFighter'].entries()){
+    const fighter=$(id);
+    setFighterMoves(fighter,true);
+    fighter.style.setProperty?.('--spar-time',(3.2+index*.67+Math.random()*.6)+'s');
+    fighter.style.setProperty?.('--spar-delay',(-index*1.2)+'s');
+  }
   fx.wipe();
-  const reduction=shrinkNotice(settings,n);
-  showBanner(reduction || 'ROUND ' + n, reduction ? 'ROUND ' + n : '', 2000);   // a lower finger ceiling is announced here and stays in the middle bar
-  later(2100, () => { showBanner(turnMessage(pointing), pointing ? 'Your opponent will guess.' : 'Show your guess with your fingers.', 2000); sfx.roundStart(); });
-  later(ROUND_INTRO_MS, startGuessPhase);
+  showBanner('ROUND '+n,'',2000);
+  if(previous>max){
+    $('rangeChangeNumbers').textContent=previous+' → '+max;
+    $('rangeChange').hidden=false;
+    sfx.whoosh();
+    later(1300,()=>{$('rangeChange').hidden=true;});
+  }else $('rangeChange').hidden=true;
+  if(synced){
+    // Let the existing role/reduced-range graphics play while the hardware starts.
+    round.presentationUntil=Date.now()+(previous>max?1300:n===1?950:0);
+    later(CAMERA_READY_TIMEOUT_MS,()=>{
+      if(round?.phase==='intro'||round?.phase==='armed')abortCameraRound('Camera readiness timed out. Check camera access and press Ready to retry.');
+    });
+    void prepareUsableCamera(cam,round);
+  }else{
+    releaseCamera();
+    if(n===1&&!SIM&&!document.hidden&&cam)round.cameraPrep=prepareRoundCamera(cam);
+    later(2100,()=>sfx.roundStart());
+    later(LEGACY_INTRO_MS,startGuessPhase);
+  }
+}
+
+function abortCameraRound(message,notify=true){
+  if(!inGame||!round?.synced||round.resolved)return;
+  if(notify)send({t:'camera-abort',n:round.n,ticket:round.ticket});
+  backToLobby(message,true);
+}
+
+async function prepareUsableCamera(target,activeRound){
+  const active=()=>round===activeRound&&round.phase==='intro'&&cam===target&&inGame&&!document.hidden;
+  const cameraStart=performance.now();
+  const ready=()=>{
+    if(!active()||activeRound.localReady)return;
+    activeRound.localReady=true;
+    console.info('[FingerFight] camera usable', {round:activeRound.n,ms:Math.round(performance.now()-cameraStart)});
+    if(me==='guest')send({t:'camera-ready',n:activeRound.n,ticket:activeRound.ticket,received:activeRound.received,ready:Date.now()});
+    else armCameraRound();
+  };
+  const cameraUnavailable=()=>{
+    if(!active()||activeRound.localReady)return;
+    if(!peerInputAck||activeRound.n===1){abortCameraRound('Camera unavailable. Check access and press Ready to retry.');return;}
+    activeRound.cameraUnavailable=true;
+    releaseCamera();
+    $('cameraPrepLine').textContent='Camera unavailable. This round will count as a missed input.';
+    matchTrace('camera-unavailable');
+    ready();
+  };
+  $('cameraPrepLine').hidden=false;
+  $('cameraPrepLine').textContent='Camera starting…';
+  if(!active()||!target)return;
+  if(SIM){setupCameraUI();ready();return;}
+  if(peerInputAck&&activeRound.n>1)later(7000,cameraUnavailable);
+  try{
+    setupCameraUI();
+    hookCamera();
+    await target.load();
+    if(!active())return;
+    let error=null;
+    if(target.cameraOn)await target.video.play?.();
+    else error=await target.startCamera();
+    if(!active())return;
+    if(error){matchTrace('camera-open-failure');cameraUnavailable();return;}
+    const paint=typeof requestAnimationFrame==='function'?requestAnimationFrame:callback=>setTimeout(callback,0);
+    const onFrame=target.onFrame;
+    target.onFrame=sample=>{
+      if(!active())return;
+      onFrame(sample);
+      target.onFrame=onFrame;
+      $('camBox').classList.remove('camera-starting');
+      camIndicator(true);
+      $('cameraPrepLine').textContent=matchKind==='computer'?'Get ready…':'Waiting for both cameras…';
+      // The first successful inference also drew the overlay. Allow a browser paint before reporting ready.
+      paint(()=>paint(ready));
+    };
+    target.run();
+  }catch(error){
+    if(active()){matchTrace('tracking-start-failure',error);cameraUnavailable();}
+  }
+}
+
+function armCameraRound(){
+  if(!round?.synced||round.phase!=='intro'||!round.localReady||me!=='host')return;
+  if(matchKind==='computer'){
+    scheduleCameraRound(Math.max(Date.now(),round.presentationUntil));
+    return;
+  }
+  if(!round.peerReady)return;
+  const {received,ready,arrived}=round.peerReady;
+  const plan=synchronizedStart(round.sent,received,ready,arrived,Math.max(Date.now(),round.presentationUntil));
+  if(!plan)return;
+  send({t:'camera-start',n:round.n,ticket:round.ticket,start:plan.guestStart});
+  scheduleCameraRound(plan.start);
+}
+
+function scheduleCameraRound(start){
+  round.phase='armed';
+  matchTrace('timer-armed');
+  $('cameraPrepLine').textContent='Get ready…';
+  round.startsAt=start;
+  round.endsAt=start+round.seconds*1000;
+  later(Math.max(0,start-Date.now()),()=>{
+    if(round?.phase!=='armed')return;
+    if(me==='host'&&matchKind!=='computer'&&!round.peerArmed){
+      abortCameraRound('Your opponent could not start the round. Press Ready to retry.');return;
+    }
+    if(document.hidden){abortCameraRound('Camera paused when the app went into the background. Press Ready to retry.');return;}
+    round.phase='guess';
+    round.openedAt=performance.now();
+    matchTrace('timer-start');
+    saveSession();
+    setMatchPhase('tracking');
+    $('cameraPrepLine').hidden=true;
+    $('flipBtn').disabled=SIM||round.cameraUnavailable;
+    runTimer(round.seconds);
+    try{sfx.roundStart();}catch(error){matchTrace('round-sound-failure',error);}
+  });
 }
 
 function prepareRoundCamera(target){
@@ -3061,7 +3619,7 @@ function prepareRoundCamera(target){
 async function startGuessPhase() {
   if(!round||round.phase!=='intro'||link?.grace)return;
   const t=token,target=cam;round.phase='guess';send({t:'phase',n:round.n});
-  contentEl(other(me)).replaceChildren(el('div','thinking','Hand reveal after the timer'));
+  setMatchPhase('tracking');
   runTimer(settings.seconds);
   if(round.phase!=='guess')return;
   if(document.hidden){endGuessPhase(true);return;}
@@ -3083,10 +3641,13 @@ function runTimer(seconds){
   const t=token,end=round.endsAt;let lastWhole=seconds+1,id;
   const tick=()=>{
     if(t!==token||!round||round.phase!=='guess'){clearInterval(id);if(roundTick===tick)roundTick=null;return;}
-    const left=Math.max(0,end-Date.now()),whole=Math.ceil(left/1000);
-    $('timerNum').textContent=whole;$('timerBar').firstElementChild.style.transform='scaleX('+Math.min(1,left/(seconds*1000)).toFixed(3)+')';
+    const left=Math.max(0,end-Date.now()),whole=Math.ceil(left/1000),remaining=Math.min(1,left/(seconds*1000));
+    $('timerNum').textContent=whole;
+    const progress=$('timerBar').firstElementChild;
+    progress.style.transform='scaleX('+remaining.toFixed(3)+')';
+    progress.style.backgroundPosition=(1-remaining)*100+'% 0';
     $('timerWrap').classList.toggle('urgent',whole<=2&&left>0);
-    if(whole!==lastWhole){lastWhole=whole;if(whole<=3&&whole>0)sfx.tick();}
+    if(whole!==lastWhole){lastWhole=whole;if(whole<=3&&whole>0)try{sfx.tick();}catch(error){matchTrace('countdown-sound-failure',error);}}
     if(left<=0){clearInterval(id);if(roundTick===tick)roundTick=null;endGuessPhase();}
   };
   roundTick=tick;id=setInterval(tick,100);id?.unref?.();tick();
@@ -3099,16 +3660,17 @@ function setupCameraUI() {
   const box = contentEl(me);
   if (SIM) {
     const wrap = el('div', 'sim');
-    wrap.append(el('div','hint',pointing?'Choose how many fingers to show.':'Choose your guess.'));
     const btn = (label, onClick) => { const b = el('button', '', label); b.type = 'button'; b.onclick = onClick; return b; };
     const refresh = () => {
       for (const b of wrap.querySelectorAll('[data-count]')) b.classList.toggle('sel', Number(b.dataset.count) === cam.sim.count);
       for (const b of wrap.querySelectorAll('[data-g]')) b.classList.toggle('sel', (b.dataset.g || null) === cam.sim.gesture);
       wrap.querySelector('[data-nohand]').classList.toggle('sel', cam.sim.noHand);
+      readout.textContent=cam.sim.noHand?'No hand detected':cam.sim.count+' fingers detected';
     };
     for (let c = curMin(); c <= curMax(); c++) { const b = btn(String(c), () => { cam.set({ count: c }); refresh(); }); b.dataset.count = c; wrap.append(b); }
     if (pointing) for (const g of ['', 'middle', 'sideways']) { const b = btn(g || 'no gesture', () => { cam.set({ gesture: g || null }); refresh(); }); b.dataset.g = g; wrap.append(b); }
-    const nh = btn('hide hand', () => { cam.set({ noHand: !cam.sim.noHand }); refresh(); }); nh.dataset.nohand = '1'; wrap.append(nh);
+    const readout=el('p','sim-readout');
+    const nh = btn('hide hand', () => { cam.set({ noHand: !cam.sim.noHand }); refresh(); }); nh.dataset.nohand = '1'; wrap.append(nh,readout);
     box.replaceChildren(wrap);
     refresh();
     return;
@@ -3119,13 +3681,13 @@ function setupCameraUI() {
   camBox.classList.add('camera-starting');
   $('camCaption').textContent = '';
   $('camCaption').className = pointing ? 'point' : 'guess';
-  $('liveCount').textContent = '–';
+  showDetectedHand(false,0);
   $('liveGesture').textContent = '';
   $('flipBtn').disabled = true;
   if (debugWanted) { cam.debug = true; debugPanel().show(true); }
   cam.onFrame = s => {
     dbg?.update(s);
-    $('liveCount').textContent = s.count<curMin()?'Show 1 or 2':Math.min(s.count,curMax());
+    showDetectedHand(s.has,s.count);
     $('liveGesture').textContent = s.gesture && !hideRude ? GESTURE_NAMES[s.gesture] : '';
   };
 }
@@ -3139,6 +3701,7 @@ $('flipBtn').onclick = async () => {
   const cap = $('camCaption'), old = cap.textContent;
   try {
     const e = await target.flip();
+    if(e&&active()&&round.synced&&!target.cameraOn){if(peerInputAck)void recoverRoundCamera();else abortCameraRound('Camera could not be switched. Press Ready to retry.');return;}
     if (e&&active()) {
       cap.textContent = e;
       setTimeout(() => { if (active()&&cap.textContent === e) cap.textContent = old; }, 3500);
@@ -3161,12 +3724,21 @@ const debugPanel = () => (dbg = dbg || createDebugPanel(document.body));
 function hookCamera() {
   if (!cam || SIM) return;
   applyOverlay();
-  cam.onError = e => {                              // the tracking loop threw: say so on the screen instead of freezing silently
+  cam.onError = e => {
+    if(round?.synced&&['intro','armed','guess'].includes(round.phase)&&/tracking stopped/i.test(e)){
+      if(peerInputAck&&round.phase==='guess'){void recoverRoundCamera();return;}
+      abortCameraRound('Hand tracking stopped. Press Ready to retry.');return;
+    }
     $('camCaption').textContent = 'Hand tracking error: ' + e;
   };
   cam.onLost = () => {
     camIndicator(false);
+    if(round?.synced&&['intro','armed','guess'].includes(round.phase)){
+      if(peerInputAck&&round.phase==='guess'){void recoverRoundCamera();return;}
+      abortCameraRound('Camera stopped. Check camera access and press Ready to retry.');return;
+    }
     if (round?.phase === 'guess') {
+      showDetectedHand(false,0);
       $('camCaption').textContent = 'Camera stopped. Check camera permission.';
       showBanner('CAMERA STOPPED', 'Check camera permission.', 2500);
       $('flipBtn').disabled = true;
@@ -3175,9 +3747,34 @@ function hookCamera() {
   };
 }
 
+async function recoverRoundCamera(){
+  const active=round,target=cam;
+  if(!active||!target||active.cameraRecovered||document.hidden)return;
+  active.cameraRecovered=true;
+  active.cameraRecovering=true;
+  camIndicator(false);
+  $('camCaption').textContent='Camera interrupted. Trying to restore it…';
+  matchTrace('camera-recovering');
+  try{
+    target.pause();
+    const error=await target.startCamera();
+    if(round!==active||active.phase!=='guess'||cam!==target)return;
+    if(error){$('camCaption').textContent='Camera unavailable for this round.';return;}
+    target.run();
+    camIndicator(true);
+    $('camCaption').textContent='';
+    matchTrace('camera-restored');
+  }catch(error){
+    matchTrace('camera-recovery-failed',error);
+    if(round===active&&active.phase==='guess')$('camCaption').textContent='Camera unavailable for this round.';
+  }finally{active.cameraRecovering=false;}
+}
+
+const matchDebug=DEVELOPMENT_TOOLS&&new URLSearchParams(location.search).get('dev')==='1';
+$('dbgBtn').hidden=!matchDebug;
 let debugWanted = false;                        // the player's choice for in-match debugging; the panel is re-shown each round
 $('dbgBtn').onclick = () => {
-  if (!cam || SIM) return;
+  if (!matchDebug || !cam || SIM) return;
   debugWanted = !debugWanted;
   debugPanel().show(debugWanted);
   cam.debug = debugWanted;
@@ -3196,27 +3793,105 @@ function releaseCamera() {
   if (camBox.parentElement !== document.body) document.body.append(camBox);
 }
 
+const MATCH_DIAGNOSTICS_LIMIT=180;
+const matchDiagnostics=[];
+const diagnosticSession=crypto.randomUUID();
+function matchTrace(event,error){
+  const entry={at:Date.now(),session:diagnosticSession,match:serverMatchId,side:me,
+    round:round?.n,phase:round?.phase,ticket:round?.ticket,event,...(error?{error:error.name||'Error'}:{})};
+  matchDiagnostics.push(entry);
+  if(matchDiagnostics.length>MATCH_DIAGNOSTICS_LIMIT)matchDiagnostics.shift();
+  if(error)console.warn('[FingerFight]',entry);
+}
+$('copyMatchDiagnostics').hidden=!matchDebug;
+$('copyMatchDiagnostics').onclick=async()=>{
+  try{await navigator.clipboard.writeText(JSON.stringify(matchDiagnostics,null,2));$('copyMatchDiagnostics').textContent='Diagnostics copied';}
+  catch(error){matchTrace('clipboard-unavailable',error);$('copyMatchDiagnostics').textContent='Clipboard unavailable';}
+};
+
+function receiveRoundInput(m){
+  if(!round||m.n!==round.n||peerInputAck&&m.ticket!==round.ticket)return;
+  const reveal=m.t==='reveal';
+  if(reveal?(round.pointer!==other(me)||!validReveal(m,allowPhotos())):(round.pointer!==me||!validGuessMsg(m,allowPhotos())))return;
+  const field=reveal?'reveal':'guessMsg';
+  round[field]??=reveal?{count:m.count,gesture:m.gesture,noHand:m.noHand,...pictureOf(m)}:{guess:m.guess,gesture:m.gesture,...pictureOf(m)};
+  matchTrace('peer-input-received');
+  if(peerInputAck)saveSession();
+  if(peerInputAck)send({t:'input-ack',n:round.n,ticket:round.ticket});
+  tryResolve();
+}
+function resendLockedInput(active){
+  if(round!==active||!active.lockedInput||active.inputAcknowledged)return;
+  send(active.lockedInput);
+}
+function advanceAfterLock(active){
+  if(me==='host'&&round===active&&active.resolved&&active.nextAt&&Date.now()>=active.nextAt)nextRound();
+}
+function watchLockedInput(active){
+  later(1000,()=>{
+    if(round!==active||active.inputAcknowledged)return;
+    resendLockedInput(active);
+    watchLockedInput(active);
+  });
+}
+function transmitLockedInput(type,payload){
+  const message={t:type,n:round.n,...(peerInputAck?{ticket:round.ticket}:{}),...payload};
+  if(peerInputAck){round.lockedInput=message;saveSession();watchLockedInput(round);}
+  send(message);
+  matchTrace('local-input-locked');
+}
+function snapshotRoundInput(forceNoHand){
+  const missed={count:0,noHand:true,gesture:null,view:'puppet',skin:style.skin,hands:[],lm:null,ar:1.333,photo:''};
+  if(forceNoHand||!cam)return missed;
+  try{return cam.snap(effectiveStyle(),peerInputAck?{freshnessMs:800,min:curMin()}:undefined)||missed;}
+  catch(error){matchTrace('snapshot-failure',error);return missed;}
+}
+
+function watchRoundCompletion(active){
+  active.inputWaitUntil??=Date.now()+(peerInputAck?60000:matchKind==='private'?300000:60000);
+  later(Math.max(0,active.inputWaitUntil-Date.now()),()=>{
+    if(round!==active||active.resolved&&(!peerInputAck||active.inputAcknowledged))return;
+    matchTrace('round-watchdog-expired');
+    if(continueAfterDrop('round-timeout'))return;
+    if(peerInputAck){backToLobby('The round could not be confirmed. The match ended without another score.',matchKind==='private');return;}
+    send({t:'bye'});onLinkClosed('round-timeout');
+  });
+}
+
 // ---- the timer ran out
 function endGuessPhase(forceNoHand=false) {
   if (!round || round.phase !== 'guess') return;
   round.phase = 'waiting';
-  let snap=cam?.snap(effectiveStyle())||{count:0,noHand:true,gesture:null,view:'puppet',skin:style.skin,hands:statesFromCount(0),photo:''};
-  if(forceNoHand)snap={...snap,count:0,noHand:true,gesture:null,photo:'',view:'puppet',hands:statesFromCount(0),lm:null,dz:undefined,nv:undefined,pd:undefined,nf:undefined};
+  const active=round;
+  watchRoundCompletion(active);
+  let snap=snapshotRoundInput(forceNoHand||round.recoveredWithoutCamera||round.cameraUnavailable);
   if(!snap.noHand&&snap.count<curMin())snap={...snap,noHand:true,count:0};         // both phones snap at 0, in the style I chose (puppet/skeleton only in random matches)
-  releaseCamera();
+  try{if(round.synced&&!document.hidden&&!forceNoHand&&!round.cameraRecovering){
+    if(!SIM){
+      cam.pause();cam.onFrame=null;dbg?.show(false);
+      const box=$('camBox');box.hidden=true;document.body.append(box);
+    }
+  }else releaseCamera();
+  }catch(error){matchTrace('camera-cleanup-failure',error);cam?.stopCamera?.();}
+  if(round.synced)console.info('[FingerFight] input window closed',{round:round.n,scheduledMs:round.seconds*1000,elapsedMs:Math.round(performance.now()-round.openedAt),interrupted:forceNoHand});
+  setMatchPhase('locked');
+  $('timerWrap').classList.remove('urgent');
+  $('timerNum').textContent='0';
+  $('timerBar').firstElementChild.style.transform='scaleX(0)';
+  const locked=snap.noHand?'TIME EXPIRED · NO INPUT':(round.pointer===me?'NUMBER LOCKED':'GUESS LOCKED');
+  $('roleLabel').replaceChildren(el('b','',locked),el('small','',snap.noHand?'Waiting for the reveal.':Math.min(snap.count,curMax())+' fingers · Waiting for the reveal.'));
   if (round.pointer === me) {
     round.reveal = { count: snap.count, gesture: snap.gesture, noHand: snap.noHand, ...pictureOf(snap) };
-    contentEl(me).replaceChildren(el('div', 'hint', 'Snap! Waiting for their guess…'));
-    send({ t: 'reveal', n: round.n, ...round.reveal });
+    contentEl(me).replaceChildren(el('div','thinking',snap.noHand?'No hand captured':'Hand locked'));
+    transmitLockedInput('reveal',round.reveal);
   } else {
     // the guess is the number of fingers you held up (a closed fist is 0); no hand at all = no guess
     round.guessMsg = { guess: snap.noHand ? null : snap.count, gesture: snap.gesture, ...pictureOf(snap) };
-    contentEl(me).replaceChildren(el('div', 'hint', snap.noHand ? 'Time! No hand seen, so no guess.' : 'Locked in: ' + snap.count));
-    send({ t: 'guess', n: round.n, ...round.guessMsg });
+    contentEl(me).replaceChildren(el('div','thinking',snap.noHand?'No hand captured':'Hand locked'));
+    transmitLockedInput('guess',round.guessMsg);
   }
   if(matchKind==='computer'){const reply=computer?.message();if(reply)onMessage(reply);}
   later(9000,()=>{if(round&&!round.resolved)showBanner('Waiting for opponent','',2500);});
-  later(matchKind==='private'?300000:60000,()=>{if(round&&!round.resolved){if(continueAfterDrop('round-timeout'))return;send({t:'bye'});onLinkClosed('round-timeout');}});
   tryResolve();
 }
 
@@ -3227,7 +3902,7 @@ function endOfMatch(won) {
   matchStats().recordMatch(won);
   if(matchKind!=='computer'&&serverMatchId&&game.over&&game.winner){
     const id=serverMatchId,currentGame=game,st=$('matchRecordStatus');st.hidden=false;st.textContent='Saving match result…';
-    void submitMatchResult(service,id,settings,scoreRounds,{skipIdle:skipPrivateIdle}).then(async result=>{
+    void submitMatchResult(service,id,settings,scoreRounds,{skipIdle:keepIdleGrace()}).then(async result=>{
       if(game!==currentGame||serverMatchId!==id)return;
       st.textContent=result?.confirmed?'Result saved':'Waiting for opponent confirmation';
       if(!result?.confirmed){await sleep(1800);const saved=await service.request('/matches/'+id);if(game===currentGame&&serverMatchId===id&&saved.match?.state==='done')st.textContent='Result saved';}
@@ -3240,10 +3915,13 @@ function endOfMatch(won) {
 const curMax = () => effectiveMax(settings, round?.n || 1);
 const curMin = () => effectiveMin(settings, round?.n || 1);
 
+const keepIdleGrace=()=>skipPrivateIdle&&(!peerInputAck||settings.continueByTurn===true);
+
 function tryResolve() {
   if (!round || round.resolved || !round.reveal || !round.guessMsg) return;
   round.resolved = true;
   round.phase = 'result';
+  setMatchPhase('result');
   const { pointer } = round;
   // Cap the numbers for scoring while keeping the captured pose and its gesture.
   const max = curMax();
@@ -3252,8 +3930,8 @@ function tryResolve() {
   if(reveal.count<curMin())reveal={...reveal,noHand:true};
   if(guessMsg.guess!==null&&guessMsg.guess<curMin())guessMsg={...guessMsg,guess:null};
   const result = resolveRound({ pointer, count: reveal.count, guess: guessMsg.guess, noHand: reveal.noHand });
-  if (pointer === me) { if (!reveal.noHand) matchStats().recordShown(reveal.count); }          // what I held up
-  else if (guessMsg.guess !== null) matchStats().recordGuess(guessMsg.guess);                  // what I guessed
+  try{if(pointer===me){if(!reveal.noHand)matchStats().recordShown(reveal.count);}
+  else if(guessMsg.guess!==null)matchStats().recordGuess(guessMsg.guess);}catch(error){matchTrace('stats-write-failure',error);}
   fightLog.push({ n: round.n, pointer, reveal, guessMsg, reason: result.reason });
   scoreRounds[round.n-1]=[reveal.noHand?null:reveal.count,guessMsg.guess];
   saveLiveCheckpoint();
@@ -3265,10 +3943,12 @@ function tryResolve() {
   away[other(pointer)] = guessMsg.guess === null;
   const verdict = trackIdle(idle, away);
   idle = verdict.idle;
-  if (verdict.forfeit && !game.over && !skipPrivateIdle) game = { ...game, over: true, winner: other(verdict.forfeit), forfeit: verdict.forfeit };
-  if (verdict.warn.includes(me)) later(2200, () => showBanner('Hand out of view', skipPrivateIdle?'Move your hand into the camera view.':'Show your hand next round to stay in the match.', 2200, 'crit'));
-  showReveal(pointer, reveal, guessMsg, result);
+  if (verdict.forfeit && !game.over && !keepIdleGrace()) game = { ...game, over: true, winner: other(verdict.forfeit), forfeit: verdict.forfeit };
+  if (verdict.warn.includes(me)) later(2200, () => showBanner('Hand out of view', keepIdleGrace()?'Move your hand into the camera view.':'Show your hand next round to stay in the match.', 2200, 'crit'));
+  matchTrace('round-resolved');
+  if(peerInputAck)saveSession();
   playResult(result, reveal, before);
+  try{showReveal(pointer, reveal, guessMsg);}catch(error){matchTrace('reveal-render-failure',error);}
 }
 
 /**
@@ -3292,35 +3972,29 @@ function buildPicture(msg) {
 // The same filter applies to both players in the reveal and the results history.
 const hideGesturePicture = msg => hideRude && looksRude(msg);
 
-function showMatchHand(side,msg,missing){
-  const badge=$(panelOf(side)+'HandBadge');
-  badge.hidden=missing||hideGesturePicture(msg);
-  if(!badge.hidden){
-    const hands=msg.hands?.length?msg.hands:statesFromCount(msg.count??msg.guess);
-    drawFromMessage(badge.getContext('2d'),96,72,{...msg,hands,view:'puppet'});
+function matchContext(side){
+  return side===me?$('roleLabel'):$('opponentContext');
+}
+
+function showReveal(pointer, reveal, guessMsg) {
+  for(const side of ['host','guest']){
+    const showing=side===pointer,msg=showing?reveal:guessMsg;
+    const missing=showing?reveal.noHand:guessMsg.guess===null;
+    const card=el('div','reveal');
+    if(!missing&&!hideGesturePicture(msg))card.append(buildPicture(msg));
+    else card.append(el('span','thinking',missing?'No hand':'Gesture hidden'));
+    contentEl(side).replaceChildren(card);
+    const context=matchContext(side);
+    context.replaceChildren(el('b','',showing?'Fingers shown':'Guess'),
+      el('strong','revealed-count',missing?'–':String(showing?reveal.count:guessMsg.guess)));
+    if(RUDE_GESTURES.includes(msg.gesture)&&!hideRude)context.append(el('span','',GESTURE_NAMES[msg.gesture]));
+    if(missing)context.append(el('small','',showing?'Hand out of view':'No guess recorded'));
   }
 }
 
-function showReveal(pointer, reveal, guessMsg, result) {
-  showMatchHand(pointer,reveal,reveal.noHand);
-  showMatchHand(other(pointer),guessMsg,guessMsg.guess===null);
-  // the pointer's side: picture, number
-  const card = el('div', 'reveal');
-  if (!reveal.noHand && !hideGesturePicture(reveal)) card.append(buildPicture(reveal));
-  const big = el('div', 'big', reveal.noHand ? '?' : String(reveal.count));
-  big.append(el('small', '', reveal.noHand ? 'Hand out of view' : 'Fingers shown'));
-  card.append(big);
-  if (RUDE_GESTURES.includes(reveal.gesture) && !hideRude) card.append(el('span', 'badge', GESTURE_NAMES[reveal.gesture]));   // shown, never scored
-  contentEl(pointer).replaceChildren(card);
-  // the guesser's side: their fingers, the guess, and whether it was right
-  const g = el('div', 'reveal');
-  if (guessMsg.guess !== null && !hideGesturePicture(guessMsg)) g.append(buildPicture(guessMsg));
-  const gb = el('div', 'big', guessMsg.guess === null ? '–' : String(guessMsg.guess));
-  gb.append(el('small', '', guessMsg.guess === null ? 'No guess' : 'Guess'));
-  g.append(gb);
-  if(result.reason==='correct'||result.reason==='miss')g.append(el('span',result.reason==='correct'?'badge ok':'badge no',result.reason==='correct'?'Correct':'Incorrect'));
-  if (RUDE_GESTURES.includes(guessMsg.gesture) && !hideRude) g.append(el('span', 'badge', GESTURE_NAMES[guessMsg.gesture]));
-  contentEl(other(pointer)).replaceChildren(g);
+function showOutcomeFeedback(pointer,hit){
+  matchContext(other(pointer)).append(el('small',hit?'outcome-good':'outcome-miss',hit?'Correct guess!':'Wrong guess'));
+  matchContext(pointer).append(el('small',hit?'outcome-miss':'outcome-good',hit?'Took a hit':'Attack blocked!'));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3328,8 +4002,13 @@ function showReveal(pointer, reveal, guessMsg, result) {
 // ---------------------------------------------------------------------------------------------
 function centerOf(side) {
   const r = fighterEl(side).getBoundingClientRect();
-  const g = $('game').getBoundingClientRect();
+  const g = $('matchStage').getBoundingClientRect();
   return { x: r.left + r.width / 2 - g.left, y: r.top + r.height / 2 - g.top };
+}
+
+function burstAt(side,options){
+  const p=centerOf(side),arena=$('matchStage').getBoundingClientRect();
+  fx.burst(p.x+arena.left,p.y+arena.top,options);
 }
 
 function spark(side, strong, damage) {
@@ -3347,6 +4026,7 @@ function spark(side, strong, damage) {
 function playResult(result, reveal, before) {
   const text = describe(result, round.pointer, me);
   if (!result.target) {
+    finishRound(round.synced?2100:2800);
     streak = { side: null, n: 0 };
     // a wrong guess is a BLOCK (the pointer defended); no hand / no guess is a plain miss
     if(result.reason==='miss'){
@@ -3354,15 +4034,17 @@ function playResult(result, reveal, before) {
       later(500,()=>{fighterEl(other(defender)).classList.add('punch');sfx.whoosh();});
       later(735,()=>{
         fighterEl(defender).classList.add('block');sfx.block();
-        const p=centerOf(defender);fx.burst(p.x,p.y,{color:'#93c5fd',power:.5});
-        showBanner('Blocked',text,2000);
+        burstAt(defender,{color:'#93c5fd',power:.38});
+        showOutcomeFeedback(defender,false);
+        showBanner('Blocked','',2000);
       });
     }else{
       sfx.miss();
       later(500,()=>showBanner(result.reason==='nohand'?'Hand out of view':'No guess',text,2000));
     }
-    return finishRound(2800);
+    return;
   }
+  finishRound(round.synced?2450:2600 + (HIT_MS - 1300));
   const target = result.target, attacker = other(target);
   later(500, () => { fighterEl(attacker).classList.add('punch'); sfx.whoosh(); });
   later(735, () => {
@@ -3371,25 +4053,75 @@ function playResult(result, reveal, before) {
     streak = streak.side === attacker ? { side: attacker, n: streak.n + 1 } : { side: attacker, n: 1 };
     const lethal = game.health[target] === 0;
     const strength = lethal ? 2 : 1 + Math.min(0.6, (streak.n - 1) * 0.25);
-    const p = centerOf(target);
     spark(target, lethal, result.damage);
-    fx.burst(p.x, p.y, { color: lethal ? '#f43f5e' : '#fde047', power: strength });
-    fx.shake(strength); fx.flash(strength);
+    burstAt(target,{color:lethal?'#f43f5e':'#fde047',power:strength*.6});
+    fx.shake(strength*.48);fx.flash(strength*.4);
+    renderHp(target, before[target]);
     sfx.hit(strength);
     if (navigator.vibrate) navigator.vibrate(lethal ? [60, 40, 90] : 50);
-    renderHp(target, before[target]);
     if (streak.n >= 2) { fx.combo(streak.n, centerOf(attacker).x, centerOf(attacker).y); }
-    showBanner('Hit', text, HIT_MS, 'good');
+    showOutcomeFeedback(round.pointer,true);
+    showBanner('Hit', '', HIT_MS, 'good');
   });
   later(1700, () => { for (const s of ['host', 'guest']) fighterEl(s).classList.remove('punch', 'hit', 'taunt', 'crit-fx'); });
-  finishRound(2600 + (HIT_MS - 1300));      // the pause before the next round grows with the longer HIT! banner
 }
 
 function finishRound(ms) {
   later(Math.max(0, ms - 500), () => sfx.roundEnd());
   if (game.over) { later(ms, knockout); return; }
-  later(ms+1500,()=>{if(me==='host')nextRound();else send({t:'advance',n:game.round+1});});
+  const pause=round.synced?ms:ms+1500;
+  round.nextAt=Date.now()+pause;
+  later(pause,()=>{if(me==='host')nextRound();else send({t:'advance',n:game.round+1});});
 }
+
+const collageScroller=$('collage');
+let collageFrame=0,collageTimestamp=0,collageResumeAt=0,collageDirection=1,collagePosition=0,collagePointer=false;
+
+function stopCollageScroll(){
+  if(collageFrame)cancelAnimationFrame(collageFrame);
+  collageFrame=0;
+  collageTimestamp=0;
+}
+function startCollageScroll(){
+  stopCollageScroll();
+  if(collageScroller.hidden||fx.reducedMotion()||typeof requestAnimationFrame!=='function')return;
+  if(!(collageScroller.scrollWidth>collageScroller.clientWidth))return;
+  collagePosition=collageScroller.scrollLeft;
+  collageResumeAt=performance.now()+1600;
+  collageDirection=1;
+  collageFrame=requestAnimationFrame(stepCollageScroll);
+}
+function stepCollageScroll(now){
+  collageFrame=0;
+  if(currentScreen!=='over'||collageScroller.hidden||fx.reducedMotion())return;
+  const max=collageScroller.scrollWidth-collageScroller.clientWidth;
+  if(max<=0)return;
+  const dt=collageTimestamp?Math.min(50,now-collageTimestamp):0;
+  collageTimestamp=now;
+  if(document.hidden||collagePointer||collageScroller.contains?.(document.activeElement)){
+    collagePosition=collageScroller.scrollLeft;
+    collageResumeAt=now+1800;
+  }else if(now>=collageResumeAt){
+    if(Math.abs(collagePosition-collageScroller.scrollLeft)>1)collagePosition=collageScroller.scrollLeft;
+    collagePosition=Math.max(0,Math.min(max,collagePosition+collageDirection*dt*.018));
+    collageScroller.scrollLeft=collagePosition;
+    if((collageDirection>0&&collagePosition>=max)||(collageDirection<0&&collagePosition<=0)){
+      collageDirection*=-1;
+      collageResumeAt=now+1400;
+    }
+  }
+  collageFrame=requestAnimationFrame(stepCollageScroll);
+}
+function pauseCollageScroll(){
+  collageResumeAt=performance.now()+4500;
+}
+collageScroller.addEventListener('pointerdown',()=>{collagePointer=true;pauseCollageScroll();});
+for(const event of ['pointerup','pointercancel']){
+  globalThis.addEventListener?.(event,()=>{
+    if(collagePointer){collagePointer=false;pauseCollageScroll();}
+  });
+}
+for(const event of ['wheel','keydown'])collageScroller.addEventListener(event,pauseCollageScroll,{passive:true});
 
 /** The final screen: every round as a column, player 1's hand above and player 2's below. A correct guess is tinted green. */
 function renderCollage() {
@@ -3421,17 +4153,38 @@ function renderCollage() {
     grid.append(col);
   }
   box.append(grid);
+  if(currentScreen==='over')startCollageScroll();
+}
+
+function groundMatchKnockdown(fighter){
+  const svg=fighter.querySelector('.fsvg'),body=svg?.querySelector('.stage-character');
+  if(!body?.getBBox||fx.reducedMotion()||typeof requestAnimationFrame!=='function')return;
+  const bounds=body.getBBox(),sole=Number(svg.dataset.sole)||163;
+  const epoch=token;
+  let start;
+  function fall(now){
+    if(epoch!==token||!fighter.classList.contains('ko'))return;
+    start??=now;
+    const t=Math.min(1,(now-start)/1000);
+    // Reuse the title-screen ground projection so the fall clears the camera below.
+    body.setAttribute('transform',groundedFall(bounds,88*(1-(1-t)**2),sole));
+    if(t<1)requestAnimationFrame(fall);
+  }
+  requestAnimationFrame(fall);
 }
 
 function knockout() {
+  releaseCamera();
   const loser = other(game.winner), winner = game.winner;
   endOfMatch(winner === me);
-  fighterEl(loser).classList.remove('idle'); fighterEl(loser).classList.add('ko');
+  const defeated=fighterEl(loser);
+  defeated.classList.remove('idle');defeated.classList.add('ko');
+  groundMatchKnockdown(defeated);
   fighterEl(winner).classList.remove('idle'); fighterEl(winner).classList.add('win');
   sfx.ko();
-  { const p = centerOf(loser); fx.burst(p.x, p.y, { color: '#f43f5e', power: 2 }); fx.shake(2.2); fx.flash(2); }
-  showBanner('K.O.', '', 3200, 'crit');
-  later(3600, () => {
+  burstAt(loser,{color:'#f43f5e',power:1.15});fx.shake(1.4);fx.flash(.8);
+  showBanner('K.O.', '', 2600, 'crit knockout');
+  later(round?.synced?2800:3600, () => {
     inGame = false;
     const won = winner === me;
     $('overTitle').textContent = won ? 'YOU WIN!' : 'YOU LOSE';
@@ -3494,7 +4247,7 @@ $('againBtn').onclick = () => {
 // Reset
 // ---------------------------------------------------------------------------------------------
 function resetAll() {
-  opponentFighter={};pendingFighter={};skipPrivateIdle=false;
+  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;
   peerContactCard=null;myContactCard=null;matchFriends.clear();friendInvites.reset();
   serverMatchId=null;friendOpponentId=null;serverMatchUsed=false;serverStartBusy=false;
   $('matchRecordStatus').hidden=true;$('matchRecordStatus').textContent='';
@@ -3516,7 +4269,7 @@ function resetAll() {
   settings = freshSettings();
   if (cam && !SIM) { try { cam.stream?.getTracks().forEach(t => t.stop()); } catch { /* ignore */ } }
   cam = null;camPreparation=null; camReady = false; camBusy = false; camAutoFailed = false;readyRequest=null;
-  computer?.clear();computer=null;editingMatch=false;customiseReturn='menu';
+  computer?.clear();computer=null;editingMatch=false;
   $('overStyleSlot').hidden=true;
   privateDraft=false;turnBasedDraft=false;createModeRequest++;
   $('createPrivateStatus').textContent='';
@@ -3564,7 +4317,8 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location
 
 // The camera must never stay on in the background: leave the page (home button, app switch, screen off) and it goes dark.
 const camOff = () => {
-  if(inGame&&round?.phase==='guess')endGuessPhase();
+  if(inGame&&round?.phase==='guess')endGuessPhase(!!round.synced);
+  if(inGame&&round?.synced&&['intro','armed'].includes(round.phase))abortCameraRound('Camera paused when the app went into the background. Press Ready to retry.');
   if(round?.phase==='intro')round.cameraPrep=null;
   if(tryOn.on)stopTryOn();
   releaseCamera();
@@ -3577,7 +4331,6 @@ globalThis.addEventListener?.('online', () => link?.nudge?.());       // wifi / 
 if (missingIds.length) setTimeout(() => showFatal('This page is out of date (missing: ' + [...new Set(missingIds)].join(', ') + '). Reload it, or clear this site\'s data in the browser settings.'), 0);
 
 bindStickyScroll($('stickyTop'),$('profile'));
-bindStickyScroll($('storeSticky'),$('store'));
 
 for(const id of ['storePreview','viewPreview'])bindPreviewDrag($(id),previewMotion,{enabled:()=>!tryOn.on&&wearVisible(),repaint:()=>startStoreAnim()});
 $('viewPreview').onclick=()=>{if(previewMotion.consumeClick())return;if(inv.baseId==='painting'){rerollPainting();liveColor();}};

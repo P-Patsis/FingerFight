@@ -34,7 +34,7 @@ test('the custom picker opens in one tap, drags live, and colours EVERY category
   wear('nails', 'nailpolish'); wear('tattoo', 'tribal'); wear('effect', 'bubbles'); wear('ring', 'goldring'); wear('glove', 'whiteglove');
   let hue = 0;
   for (const layer of ['base', 'skeleton', 'nails', 'tattoo', 'effect', 'ring', 'glove']) {
-    chip(layer).onclick();
+    if(layer==='skeleton')wear('base','skeleton');else chip(layer).onclick();
     assert.equal(panelOf($('catColor')), undefined, layer + ': closed until asked');
     const pk = openPicker($('catColor'));                           // one tap
     hue += 50; pk.setHue(hue); pk.drag(200, 30);

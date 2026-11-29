@@ -20,10 +20,12 @@ final class LauncherIconPolicy {
     static int next(int current, int skins, int poses, Random random) {
         if (skins < 2 || poses < 2) throw new IllegalArgumentException("Icon variety required");
         if (current < 0 || current >= skins * poses) current = 0;
-        int choice = random.nextInt((skins - 1) * (poses - 1));
-        int skin = choice / (poses - 1), pose = choice % (poses - 1);
+        int skin = random.nextInt(skins - 1);
         if (skin >= current / poses) skin++;
-        if (pose >= current % poses) pose++;
+        int currentPose = current % poses;
+        boolean canChangePose = currentPose != 0 && poses > 2;
+        int pose = 1 + random.nextInt(poses - 1 - (canChangePose ? 1 : 0));
+        if (canChangePose && pose >= currentPose) pose++;
         return skin * poses + pose;
     }
 

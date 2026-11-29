@@ -11,3 +11,29 @@ test('new users get arena and song, while existing choices and intentional silen
  const choices=[.8,.4];assert.deepEqual(initialFavourites(()=>null,5,5,()=>choices.shift()),{bg:4,music:2});
  const data={'ff-bg':'3','ff-music':'-1'};assert.deepEqual(initialFavourites(k=>data[k]??null,5,5),{bg:3,music:-1});
 });
+
+test('default round timers retain the WebView timer receiver', () => {
+ const originalSchedule=globalThis.setTimeout,originalCancel=globalThis.clearTimeout;
+ let callback,cancelled=false;
+ globalThis.setTimeout=function(fn){
+  assert.equal(this,globalThis);
+  callback=fn;
+  return 1;
+ };
+ globalThis.clearTimeout=function(id){
+  assert.equal(this,globalThis);
+  assert.equal(id,1);
+  cancelled=true;
+ };
+ try{
+  const queue=new DeadlineQueue();
+  let started=false;
+  queue.after(1500,()=>{started=true;});
+  callback();
+  assert.equal(cancelled,true);
+  assert.equal(started,true);
+ }finally{
+  globalThis.setTimeout=originalSchedule;
+  globalThis.clearTimeout=originalCancel;
+ }
+});

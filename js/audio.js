@@ -157,7 +157,7 @@ export const music = {
   async setArena(index) {
     wantIndex = Number.isInteger(index) ? index : null;
     if (!ctx || muted) return;                      // before the first tap (onUnlocked picks it up) or while muted (resume picks it up)
-    if (current && current.index === wantIndex) return;
+    if (current && current.index === wantIndex) { loading++; return; }
     const my = ++loading;
     if (wantIndex === null) { stopTrack(current, FADE_S); current = null; return; }
     const buf = await fetchBuffer(wantIndex);

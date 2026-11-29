@@ -22,3 +22,41 @@ test('a failed puppet path restores its canvas before fallback/next rendering',(
  const ctx={save(){depth++;},restore(){depth--;},setTransform(){}};
  try{assert.throws(()=>drawPlan(ctx,[{m:[1,0,0,1,0,0],shapes:[{d:'M0 0',opacity:1}]}]),/lost drawing context/);assert.equal(depth,0);}finally{globalThis.Path2D=path;}
 });
+
+test('a late video playback failure cannot stop a newer camera session', async () => {
+ const b=installBrowser('?'),video=b.byId.get('video'),canvas=b.byId.get('overlayCanvas');
+ let rejectPlayback,signalPlaybackStarted,playCalls=0,stopped=0;
+ const playbackStarted=new Promise(resolve=>{signalPlaybackStarted=resolve;});
+ video.play=()=>{
+  if(++playCalls!==1)return Promise.resolve();
+  signalPlaybackStarted();
+  return new Promise((resolve,reject)=>{rejectPlayback=reject;});
+ };
+ const track=()=>({readyState:'live',stop(){this.readyState='ended';stopped++;}});
+ const oldTrack=track(),newTrack=track();
+ const streams=[{getTracks:()=>[oldTrack]},{getTracks:()=>[newTrack]}];
+ navigator.mediaDevices={getUserMedia:async()=>streams.shift()};
+ const camera=new HandCam(video,canvas);
+ try {
+  const first=camera.startCamera();
+  await playbackStarted;
+  camera.release();
+  assert.equal(await camera.startCamera(),null);
+  rejectPlayback(new Error('Old playback was interrupted'));
+  assert.equal(await first,'cancelled');
+  assert.equal(camera.cameraOn,true);
+  assert.equal(newTrack.readyState,'live');
+  assert.equal(stopped,1);
+ } finally {camera.release();}
+});
+
+test('checking camera permission in the lobby does not wait for hidden video playback',async()=>{
+ const b=installBrowser('?'),video=b.byId.get('video'),canvas=b.byId.get('overlayCanvas');
+ let stopped=false;
+ video.play=()=>{throw new Error('Hidden video cannot play');};
+ navigator.mediaDevices={getUserMedia:async()=>({getTracks:()=>[{stop(){stopped=true;}}]})};
+ const camera=new HandCam(video,canvas);
+ assert.equal(await camera.startCamera({playback:false}),null);
+ camera.stopCamera();
+ assert.equal(stopped,true);
+});

@@ -1,10 +1,11 @@
+import { ARENA_AUDIO } from '../js/arena-catalog.js';
 // Inspect the actual Play bundle, including its release-only web configuration.
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 const bundle=process.argv[2]||'artifacts/FingerFight-release-unsigned.aab';
 const entries=execFileSync('unzip',['-Z1',bundle],{encoding:'utf8',maxBuffer:4_000_000}).split('\n');
 for(const path of ['BundleConfig.pb','base/manifest/AndroidManifest.xml','base/dex/classes.dex','base/assets/public/index.html','base/assets/public/js/android-runtime.js','base/assets/public/vendor/vision/hand_landmarker.task','base/assets/public/vendor/vision/wasm/vision_wasm_internal.wasm'])assert.ok(entries.includes(path),`Missing bundle file: ${path}`);
-for(const song of ['dojo','neon','rooftop','volcano','space'])assert.ok(entries.includes(`base/assets/public/assets/audio/${song}.ogg`));
+for(const song of ARENA_AUDIO)assert.ok(entries.includes(`base/assets/public/assets/audio/${song}.ogg`));
 assert.ok(!entries.some(path=>/(?:^|\/)(?:backend|node_modules|\.git|\.android-tools)\//.test(path)),'Private files in bundle');
 const read=path=>execFileSync('unzip',['-p',bundle,'base/assets/public/'+path],{encoding:'utf8'});
 assert.match(read('js/dev-tools.js'),/DEVELOPMENT_TOOLS = false/);

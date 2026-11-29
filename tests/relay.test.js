@@ -47,13 +47,9 @@ test('Link.nudge is safe in every state and re-dials a dropped match at once', a
   l.closed = true; assert.doesNotThrow(() => l.nudge());
 });
 
-test('the camera test screen opens and closes without a camera (simulator), leaving nothing running', async () => {
-  await $('calibBtn').onclick();
-  assert.deepEqual(b.visible(), ['calib']);
-  assert.match($('calibMsg').textContent, /no camera/i);
-  $('calibDone').onclick();
-  assert.deepEqual(b.visible(), ['menu']);
-  assert.equal($('camLive').hidden, true, 'the CAMERA ON badge is off');
+test('the main menu no longer exposes camera calibration',()=>{
+  for(const id of ['calibBtn','calib','calibDone'])assert.equal(b.byId.has(id),false);
+  assert.equal($('camLive').hidden,true);
 });
 
 test('updated clients ship STUN without a reusable TURN password and require the authenticated backend', async () => {

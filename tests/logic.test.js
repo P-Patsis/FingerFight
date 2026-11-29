@@ -61,15 +61,15 @@ test('health never goes below zero', () => {
 
 test('settings are cleaned', () => {
   assert.deepEqual(normalizeSettings({}), DEFAULTS);
-  const s = normalizeSettings({ seconds: '99', hits: 0, background: 9 });
-  assert.deepEqual(s, { seconds: 20, hits: 1, maxFingers: 5, background: 4, music: 4, shrink: true }, 'an older client that sends only a background gets that arena\'s own music');
+  const s = normalizeSettings({ seconds: '99', hits: 0, background: 99 });
+  assert.deepEqual(s, { seconds: 20, hits: 1, maxFingers: 5, background: 13, music: 13, shrink: true }, 'an older client that sends only a background gets that arena\'s own music');
   assert.equal(normalizeSettings({ seconds: 'abc' }).seconds, 5);
 });
 
 test('result text is from the viewer\'s side', () => {
   const hit = R({});
-  assert.equal(describe(hit, 'host', 'guest'), 'You guessed it!');
-  assert.equal(describe(hit, 'host', 'host'), 'They guessed it!');
+  assert.equal(describe(hit, 'host', 'guest'), 'You guessed right.');
+  assert.equal(describe(hit, 'host', 'host'), 'Your opponent guessed right.');
   assert.equal(other('host'), 'guest');
 });
 
@@ -162,9 +162,9 @@ test('arena background and music are independent settings, each clamped to a rea
   assert.equal(normalizeSettings({ background: 1 }).music, 1, 'no music sent: the background\'s own track');
   for (const bad of [99, -3, 'x', NaN, null, {}, [], '<script>', 1e9, Infinity]) {
     const s = normalizeSettings({ background: 2, music: bad });
-    assert.ok(Number.isInteger(s.music) && s.music >= 0 && s.music <= 4, 'music ' + String(bad) + ' -> ' + s.music);
+    assert.ok(Number.isInteger(s.music) && s.music >= 0 && s.music <= 13, 'music ' + String(bad) + ' -> ' + s.music);
   }
-  assert.equal(normalizeSettings({ music: 99 }).music, 4); assert.equal(normalizeSettings({ music: -5 }).music, 0); assert.equal(normalizeSettings({ music: 2.6 }).music, 3);
+  assert.equal(normalizeSettings({ music: 99 }).music, 13); assert.equal(normalizeSettings({ music: -5 }).music, 0); assert.equal(normalizeSettings({ music: 2.6 }).music, 3);
   assert.equal(normalizeSettings({ background: 'x', music: 3 }).background, 0);
   assert.equal(DEFAULTS.music, 0);
 });

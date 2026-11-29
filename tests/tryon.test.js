@@ -1,3 +1,4 @@
+import {selectHandPreview} from './harness.js';
 import { pickColor, originalColor } from './pickerhelp.js';
 // Live try-on (Test snap) in the Store and the Profile: the camera turns on, draws everything worn on the real hand in the worn order,
 // follows live changes, fires the snap effect, turns off when the screen is left, and says why when it cannot start.
@@ -45,9 +46,6 @@ test('Test snap in the Store turns the camera on and draws what is worn, in the 
   const row = id => $('wearList').children.find(li => li.dataset.id === id);
   row('silverring').children.find(c => c.dataset.act === 'down').onclick();
   assert.deepEqual(stack(), ['whiteglove', 'silverring', 'goldring','nailpolish']);
-  $('storeLayers').children.find(x => x.dataset.value === 'nails').onclick();
-  pickColor($('catColor'), '#25d3e4');
-  assert.equal(cam().overlay.rec.layers.find(l => l.id === 'nailpolish').parts.index_tip[0].fill, '#25d3e4');
   // the snap button now fires the snap effect on the live hand
   let bursts = 0; const orig = cam().particles.trigger.bind(cam().particles);
   cam().particles.trigger = (n, h) => { bursts += n === 'snap' ? 1 : 0; return orig(n, h); };
@@ -83,7 +81,7 @@ test('Camera off in the Store; and the Profile\'s merged panel: Customise turns 
   assert.equal(b.byId.get('wearPhoto'), undefined, 'the standalone Photo button is gone');
   // the TOP window shows the selected view itself, and NOTHING else: exactly one preview per selected view (no leftover puppet pane)
   const feedHidden = () => $('video').classList.contains('feed-hidden');
-  const pick = m => $('modePicker').children.find(x => x.dataset.mode === m).onclick();
+  const pick = m => selectHandPreview($,m);
   const shown = () => ({ top: !$('viewPreviewBox').hidden, live: !$('liveBox').hidden, fit: !$('cWearTop').hidden, two: $('pzRow').classList.contains('two') });
   assert.equal($('camBox').parentElement, $('liveBox'), 'the camera is the top window in the Profile');
   pick('puppet'); assert.equal(cam().overlay.puppet, true); assert.equal(feedHidden(), true, 'Puppet: the puppet alone on the dark background');

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const store = new Map();
 globalThis.localStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
-const { sfx, music, TRACKS } = await import('../js/audio.js');
+const { sfx, music, TRACKS, TRACK_NAMES } = await import('../js/audio.js');
 const fx = await import('../js/fx.js');
 
 test('every sound effect and the music player are safe to call before any tap (no audio context yet)', () => {
@@ -25,7 +25,8 @@ test('mute and volume are remembered (localStorage), clamped, and survive a brok
 });
 
 test('one music file per arena exists, is an Ogg, and the whole audio folder is under 4 MB', () => {
-  assert.equal(TRACKS.length, 5, 'five arenas');
+  assert.equal(TRACKS.length, 14, 'fourteen arenas');
+  assert.equal(TRACK_NAMES.length, TRACKS.length);
   let total = 0;
   for (const t of TRACKS) {
     const f = path.join(root, t);
@@ -37,13 +38,14 @@ test('one music file per arena exists, is an Ogg, and the whole audio folder is 
   assert.ok(total < 4 * 1024 * 1024, 'audio is ' + total + ' bytes');
 });
 
-test('every track is credited with a source URL and the CC0 licence', () => {
+test('all tracks are credited with either their source or the original arrangement', () => {
   const credits = fs.readFileSync(path.join(root, 'assets/audio/CREDITS.md'), 'utf8');
-  for (const t of TRACKS) {
+  for (const [index,t] of TRACKS.entries()) {
     const name = path.basename(t);
     const row = credits.split('\n').find(l => l.includes('`' + name + '`'));
     assert.ok(row, name + ' is not in CREDITS.md');
-    assert.match(row, /https:\/\/opengameart\.org\/content\//, name + ' has no source URL');
+    if(index<5)assert.match(row, /https:\/\/opengameart\.org\/content\//, name + ' has no source URL');
+    else assert.match(credits,/make_arena_music\.py/);
   }
   assert.match(credits, /CC0/);
 });

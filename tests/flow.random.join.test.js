@@ -51,7 +51,7 @@ test('against a random host: skeleton reveals are drawn locally, photo-carrying 
   hostConn.send({ t: 'reveal', n: 1, count: 3, gesture: null, noHand: false, ...picture({ view: 'photo', photo }) });
   hostConn.send({ t: 'reveal', n: 1, count: 3, gesture: null, noHand: false, ...picture({ photo }) });     // skeleton view but a photo tucked in
   await sleep(200);
-  assert.equal($('topContent').children[0].textContent, '✋ ???', 'refused');
+  assert.equal($('topContent').children[0].textContent, 'Opponent’s hand is hidden', 'refused');
   hostConn.send({ t: 'reveal', n: 1, count: 3, gesture: null, noHand: false, ...picture() });
   await until(() => $('topContent').children[0]?.className === 'reveal', 'skeleton reveal accepted', 5000);
   assert.equal($('topContent').children[0].children[0].tagName, 'CANVAS', 'drawn locally from landmarks');

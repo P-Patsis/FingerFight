@@ -1,5 +1,5 @@
 // Friends first; sign-in is optional recovery/sync, never a prerequisite for a match.
-export function initSocial(api,{getName,invite,join,onBack,onIdentity=()=>{},leaderboards=false,notifications=null,onInvites=()=>{},onPendingFriends=()=>{},onJoinInvite=null,inviteAsync=null}){
+export function initSocial(api,{getName,invite,join,onBack,onIdentity=()=>{},leaderboards=false,fighterArt=()=>'',notifications=null,onInvites=()=>{},onPendingFriends=()=>{},onJoinInvite=null,inviteAsync=null}){
  let actionRevision=0,timer=null,opened=false,showFriends=true,revision=0,opening=0,boardLimit=15,focus=null,lastPending=0;
  const messageTimers=new Map();
  const $=id=>document.getElementById(id);
@@ -23,6 +23,15 @@ export function initSocial(api,{getName,invite,join,onBack,onIdentity=()=>{},lea
  const accountAction=fn=>run(fn,'accountMsg');
  const button=(text,action)=>{const b=document.createElement('button');b.className='btn small';b.textContent=text;b.onclick=()=>run(action);return b;};
  const line=text=>{const row=document.createElement('div'),name=document.createElement('span');row.className='social-row';name.textContent=text;row.append(name);return row;};
+ const showFighter=(row,id,look)=>{
+  const picture=fighterArt(id,look);
+  if(!picture)return;
+  const avatar=document.createElement('i');
+  avatar.className='social-avatar';
+  avatar.setAttribute('aria-hidden','true');
+  avatar.innerHTML=picture;
+  row.children[0].append(avatar);
+ };
  $('socialBoardTitle').hidden=!leaderboards;$('socialBoard').hidden=!leaderboards;
  function renderAccount(user){
   const signedIn=!!user?.registered;
@@ -66,12 +75,12 @@ export function initSocial(api,{getName,invite,join,onBack,onIdentity=()=>{},lea
   if(pending.length&&!lastPending)$('friendsListSection').open=true;
   lastPending=pending.length;
   for(const r of b.blocks){const row=line(r.name);row.append(button('Unblock',async()=>{await api.request('/blocks/'+r.target,'DELETE');await render();}));$('socialBlocks').append(row);}
-  for(const r of f.friends){const row=line(r.name+(r.status==='pending'?(r.recipient===user.id?' · sent you a friend request':' · request pending'):''));row.dataset.eventId=r.id;if(r.status==='pending'&&r.recipient===user.id)row.append(button('Accept',async()=>{await api.request('/friends/'+r.id,'PATCH',{accept:true});await render();}));if(r.status==='accepted'){
+  for(const r of f.friends){const row=line(r.name+(r.status==='pending'?(r.recipient===user.id?' · sent you a friend request':' · request pending'):''));row.dataset.eventId=r.id;showFighter(row,r.other,r.fighter);if(r.status==='pending'&&r.recipient===user.id)row.append(button('Accept',async()=>{await api.request('/friends/'+r.id,'PATCH',{accept:true});await render();}));if(r.status==='accepted'){
    row.append(button('Invite',async()=>{close();await invite(r.other);}));
    if(inviteAsync)row.append(button('Turn-based',()=>inviteAsync(r.other,r.name)));
-  }const incoming=r.status==='pending'&&r.recipient===user.id;const manage=incoming?row:document.createElement('details');if(!incoming){manage.append(Object.assign(document.createElement('summary'),{textContent:'More'}));row.append(manage);}manage.append(button(r.status==='pending'&&r.recipient===user.id?'Decline':'Remove',async()=>{await api.request('/friends/'+r.id,'DELETE');await render();}));manage.append(button('Block',async()=>{await api.request('/blocks','POST',{target:r.other});await render();}));manage.append(button('Report',async()=>{const reason=globalThis.prompt?.('Reason: abuse, cheating, name, or other','other');if(!reason)return;const detail=globalThis.prompt?.('Describe what happened (up to 500 characters)','');if(detail===null)return;await api.request('/reports','POST',{target:r.other,reason,detail:(detail||'').slice(0,500)});msg('Report received.');}));$('socialFriends').append(row);}
+  }const incoming=r.status==='pending'&&r.recipient===user.id;row.classList.toggle('social-pending',incoming);const manage=incoming?row:document.createElement('details');if(!incoming){manage.append(Object.assign(document.createElement('summary'),{textContent:'More'}));row.append(manage);}manage.append(button(r.status==='pending'&&r.recipient===user.id?'Decline':'Remove',async()=>{await api.request('/friends/'+r.id,'DELETE');await render();}));manage.append(button('Block',async()=>{await api.request('/blocks','POST',{target:r.other});await render();}));manage.append(button('Report',async()=>{const reason=globalThis.prompt?.('Reason: abuse, cheating, name, or other','other');if(!reason)return;const detail=globalThis.prompt?.('Describe what happened (up to 500 characters)','');if(detail===null)return;await api.request('/reports','POST',{target:r.other,reason,detail:(detail||'').slice(0,500)});msg('Report received.');}));$('socialFriends').append(row);}
   if(!f.friends.length)$('socialFriends').append(line('Play a match and tap Add friend in the lobby, match menu or results.'));
-  for(const r of i.invites){const row=line(r.name+' invited you');row.dataset.eventId=r.id;row.append(button('Join',async()=>{if(onJoinInvite){onJoinInvite(r);return;}const accepted=await api.request('/invites/'+r.id,'PATCH',{accept:true});await join(accepted.code,accepted.match);}));if(r.status!=='accepted')row.append(button('Decline',async()=>{await api.request('/invites/'+r.id,'PATCH',{accept:false});await render();}));$('socialInvites').append(row);}
+  for(const r of i.invites){const row=line(r.name+' invited you');row.classList.toggle('social-pending',r.status==='pending');row.dataset.eventId=r.id;showFighter(row,r.sender,r.fighter);row.append(button('Join',async()=>{if(onJoinInvite){onJoinInvite(r);return;}const accepted=await api.request('/invites/'+r.id,'PATCH',{accept:true});await join(accepted.code,accepted.match);}));if(r.status!=='accepted')row.append(button('Decline',async()=>{await api.request('/invites/'+r.id,'PATCH',{accept:false});await render();}));$('socialInvites').append(row);}
   if(!i.invites.length)$('socialInvites').append(line('No invitations right now.'));
   if(focus){
    const parent=$(focus.kind==='friend-request'?'socialFriends':'socialInvites');
@@ -93,7 +102,12 @@ export function initSocial(api,{getName,invite,join,onBack,onIdentity=()=>{},lea
    boardLimit=15;
    function renderBoard(){
     board.replaceChildren();
-    for(const r of leaderboard.slice(0,boardLimit))board.append(line(`${r.name}: ${r.wins} wins / ${r.matches} confirmed matches`));
+    for(const r of leaderboard.slice(0,boardLimit)){
+      const row=line(r.name),result=document.createElement('strong');
+      result.className='leaderboard-total';
+      result.textContent=`${r.wins} wins · ${r.matches} matches`;
+      showFighter(row,r.id,r.fighter);row.append(result);board.append(row);
+    }
     if(!leaderboard.length)board.append(line('No confirmed matches yet.'));
     if(leaderboard.length>boardLimit){
      const rows=button('Show more',()=>{boardLimit+=15;renderBoard();});

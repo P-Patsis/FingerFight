@@ -75,3 +75,23 @@ test('strongest gesture wins across two hands', () => {
   assert.equal(classifyHands([mid, open]), 'middle', 'the open hand adds nothing');
   assert.equal(classifyHands([fist]), null);
 });
+
+test('an open hand tilted toward the camera is not a sideways gesture', () => {
+ const landmarks=makeHand(ALL,FLAT).map(p=>({...p}));
+ for(const base of [5,9,13,17]){
+  for(let joint=1;joint<=3;joint++){
+   const point=landmarks[base+joint],origin=landmarks[base];
+   point.z=-2*(origin.y-point.y);
+   point.y=origin.y+(point.y-origin.y)*0.35;
+  }
+ }
+ assert.equal(countHand(landmarks),5);
+ assert.equal(classify(landmarks),null);
+});
+
+test('a folded index does not count as raised when its tip sits farther away in depth', () => {
+ const hand=makeHand({thumb:true}).map(point=>({...point,z:0}));
+ hand[7]={...hand[6],z:.30};
+ hand[8]={x:hand[6].x,y:hand[6].y+.10,z:.30};
+ assert.deepEqual(fingerStates(hand),{thumb:true,index:false,middle:false,ring:false,pinky:false});
+});

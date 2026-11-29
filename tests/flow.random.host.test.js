@@ -13,6 +13,11 @@ const picture = (over = {}) => ({ view: 'puppet', skin: 'robot', hands: [{ thumb
 const slotHeld = () => [...network.keys()].filter(k => k.startsWith('ffight-r-'));
 
 test('searching shows a cancel button; with nobody around it claims a slot and waits', async () => {
+  $('profileBtn').onclick();
+  const ghost=()=>$('profileGrid').children.find(node=>node.dataset.id==='ghost');
+  await until(ghost,'Ghost is available in the profile');
+  ghost().onclick();
+  $('profileBack').onclick();
   $('randomBtn').onclick();
   assert.equal($('cancelBtn').hidden, false); assert.equal($('randomBtn').hidden, true); assert.equal($('createBtn').disabled, true);
   await until(() => slotHeld().length === 1, 'a waiting slot is registered');
@@ -51,8 +56,8 @@ test('a stranger connects and is accepted at once (no approval); the lobby is th
 
 test('photo reveal styles are not offered against a random opponent and cannot be forced', async () => {
   const modes = $('modePicker').children;
-  assert.deepEqual(modes.filter(x => !x.hidden).map(x => x.dataset.mode).sort(), ['puppet', 'skeleton'], 'strangers see only the two drawn options');
-  assert.ok(modes.filter(x => x.hidden).map(x => x.dataset.mode).sort().join() === 'photo-puppet,photo-skeleton');
+  assert.deepEqual(modes.filter(x => !x.hidden).map(x => x.dataset.mode).sort(), ['puppet'], 'strangers see Puppet only');
+  assert.ok(modes.filter(x => x.hidden).map(x => x.dataset.mode).sort().join() === 'photo-puppet');
   modes.find(x => x.dataset.mode === 'photo-puppet').onclick();
   assert.ok(['puppet', 'skeleton'].includes(modes.find(x => x.classList.contains('sel')).dataset.mode), 'the click was refused');
   assert.equal($('photoRow').hidden, true);
@@ -70,7 +75,9 @@ test('the match waits for both Ready buttons; the round carries only drawn data'
   simButton('[data-count]', '3').onclick();
   await until(() => got.some(m => m.t === 'reveal'), 'reveal', 9000);
   const rev = got.find(m => m.t === 'reveal');
-  assert.equal(rev.photo, ''); assert.ok(['puppet', 'skeleton'].includes(rev.view)); assert.equal(rev.count, 3);
+  assert.equal(rev.photo, ''); assert.equal(rev.view, 'puppet'); assert.equal(rev.count, 3);
+  assert.ok(!['ghost','chameleon'].includes(rev.skin));
+  assert.equal(localStorage.getItem('ff-puppet'),'ghost','the private skin preference is kept');
 
   // a stranger tries to push an image: every variant is refused, and nothing resolves
   const photo = 'data:image/jpeg;base64,AAAA';
@@ -78,7 +85,7 @@ test('the match waits for both Ready buttons; the round carries only drawn data'
     conn.send({ t: 'guess', n: 1, guess: 3, ...picture(), ...bad });
   }
   await sleep(200);
-  assert.equal($('topContent').children[0].textContent, '✋ ???', 'no photo-carrying message was accepted');
+  assert.equal($('topContent').children[0].textContent, 'Opponent’s hand is hidden', 'no photo-carrying message was accepted');
   conn.send({ t: 'guess', n: 1, guess: 3, ...picture() });
   await until(() => $('topContent').children[0]?.className === 'reveal', 'a cartoon guess is accepted', 5000);
   assert.equal($('topContent').children[0].children[0].tagName, 'CANVAS');

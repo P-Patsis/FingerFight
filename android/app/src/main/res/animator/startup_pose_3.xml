@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android" android:duration="2240" android:interpolator="@android:interpolator/linear">
+<propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType"><keyframe android:fraction="0" android:value="0"/><keyframe android:fraction="0.37276785714285715" android:value="0"/><keyframe android:fraction="0.3732142857142857" android:value="1"/><keyframe android:fraction="0.47901785714285716" android:value="1"/><keyframe android:fraction="0.47946428571428573" android:value="0"/><keyframe android:fraction="1" android:value="0"/></propertyValuesHolder>
+<propertyValuesHolder android:propertyName="strokeAlpha" android:valueType="floatType"><keyframe android:fraction="0" android:value="0"/><keyframe android:fraction="0.37276785714285715" android:value="0"/><keyframe android:fraction="0.3732142857142857" android:value="1"/><keyframe android:fraction="0.47901785714285716" android:value="1"/><keyframe android:fraction="0.47946428571428573" android:value="0"/><keyframe android:fraction="1" android:value="0"/></propertyValuesHolder>
+</objectAnimator>

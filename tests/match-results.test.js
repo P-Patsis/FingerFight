@@ -15,3 +15,11 @@ test('reconnect can fill missing score rounds but cannot rewrite locally observe
  assert.equal(mergeScoreRounds(known,[[2,3],[4,4]],settings,1),known);
  assert.deepEqual(resultTranscript(settings,[[2,3],[4,4]]).rounds,[[2,3],[4,4]]);
 });
+
+test('new visuals preserve compatibility with the deployed scoreboard', () => {
+ const settings=normalizeSettings({background:12,music:10});
+ const result=resultTranscript(settings,[[2,2]]);
+ assert.equal(settings.background,12);
+ assert.equal(result.settings.background,4);
+ assert.equal(result.settings.music,4);
+});

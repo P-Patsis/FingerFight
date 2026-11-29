@@ -1,5 +1,6 @@
 package io.github.ppatsis.fingerfight;
 
+import android.app.ActivityManager;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.ComponentName;
@@ -14,7 +15,6 @@ import java.util.Random;
 
 final class LauncherIcons {
     static final int PERIODIC_JOB = 464601;
-    private static final int CATCH_UP_JOB = 464602;
     private static volatile boolean visible;
     private static final Random RANDOM = new Random();
 
@@ -34,20 +34,18 @@ final class LauncherIcons {
         } catch (RuntimeException error) { Log.w("FingerFightIcon", "Icon scheduling unavailable", error); }
     }
 
-    static void catchUp(Context context) {
-        if (!LauncherIconPolicy.due(prefs(context).getLong("last", 0), System.currentTimeMillis())) return;
+    private static boolean hasTask(Context context) {
         try {
-            JobScheduler scheduler = context.getSystemService(JobScheduler.class);
-            if (scheduler != null && scheduler.getPendingJob(CATCH_UP_JOB) == null) {
-                scheduler.schedule(new JobInfo.Builder(CATCH_UP_JOB, new ComponentName(context, LauncherIconJob.class))
-                    .setMinimumLatency(2000L).build());
-            }
-        } catch (RuntimeException error) { Log.w("FingerFightIcon", "Icon catch-up unavailable", error); }
+            ActivityManager activity = context.getSystemService(ActivityManager.class);
+            return activity == null || !activity.getAppTasks().isEmpty();
+        } catch (RuntimeException error) {
+            return true;
+        }
     }
 
     // Periodic and catch-up jobs can overlap: serialize component changes and the timestamp commit.
     static synchronized void rotateIfDue(Context context, boolean periodic) {
-        if (visible) return; // Never change launcher components while the game is visible.
+        if (visible || hasTask(context)) return; // Never change launcher components while the game is visible.
         SharedPreferences saved = prefs(context);
         long now = System.currentTimeMillis();
         if (!LauncherIconPolicy.due(saved.getLong("last", 0), now, periodic)) return;
@@ -60,7 +58,7 @@ final class LauncherIcons {
         }
         int current = enabled.size() == 1 ? enabled.get(0) : saved.getInt("index", LauncherIconCatalog.DEFAULT_INDEX);
         int next = LauncherIconPolicy.next(current, LauncherIconCatalog.SKIN_COUNT, LauncherIconCatalog.POSE_COUNT, RANDOM);
-        if (visible) return;
+        if (visible || hasTask(context)) return;
         try {
             if (Build.VERSION.SDK_INT >= 33) {
                 List<PackageManager.ComponentEnabledSetting> changes = new ArrayList<>();

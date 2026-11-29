@@ -20,7 +20,7 @@ test('custom colour is the only toolbar icon and hand sizing shares its row and 
  const p=openPicker($('catColor'));assert.equal(p.panel.children[2].children[3].textContent,'Original');p.done();
  $('profileBack').onclick();
 });
-test('preview actions are inside the viewer, Store preview/categories stick above a horizontal item row, and stack follows it',()=>{
+test('preview actions are inside the viewer, Store exposes packs while inventory filters belong to the editor',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8').replace(/<!--[\s\S]*?-->/g,'');
  const parents=new Map(),stack=[],voids=new Set(['meta','link','input','br','hr','img']);
  for(const m of html.matchAll(/<(\/?)([\w-]+)\b([^>]*?)>/g)){
@@ -30,24 +30,30 @@ test('preview actions are inside the viewer, Store preview/categories stick abov
  }
  for(const id of ['custBtn','tryBtn','tryNow','saveLookBtn','custDone'])assert.ok(parents.get(id).includes('pzRow'),id);
  for(const id of ['storeSnap','wearCamOff'])assert.ok(parents.get(id).includes('wearBox'),id);
- for(const id of ['wearSlotStore','storeCats','storeLayers'])assert.ok(parents.get(id).includes('storeSticky'),id);
- assert.ok(!parents.get('storeGrid').includes('storeSticky'));assert.ok(!parents.get('sWearList').includes('storeSticky'));
- assert.ok(html.indexOf('id="sWearList"')>html.indexOf('id="storeGrid"'));
- assert.match(html,/id="storeGrid" class="store-grid hrow items-row"/);
+ assert.ok(parents.get('wearSlotStore').includes('store'));
+ assert.ok(parents.get('puppetPackList').includes('store'));
+ for(const id of ['storeGrid','storeCats','storeLayers'])assert.equal(parents.has(id),false,id);
+ assert.ok(!parents.get('profileGrid').includes('store'));
 });
 
-test('Store has independent fitting state and keeps categories/cards outside collapsible controls',async()=>{
- $('profileBtn').onclick();$('custBtn').onclick();await until(()=>$('profileGrid').children.length,'owned items');
- const profileRow=$('catColor').querySelector('.cprow'),profileFit=profileRow.children.find(c=>c.tagName==='DETAILS');profileFit.open=true;profileFit.ontoggle();
- $('profileStore').onclick();$('storeLayers').children.find(c=>c.dataset.value==='base').onclick();
- const storeRow=$('catColor').querySelector('.cprow'),fit=storeRow.children.find(c=>c.tagName==='DETAILS');
- assert.equal(fit.open,false,'Store does not inherit an expanded Profile menu');assert.equal(storeRow.classList.contains('has-looks'),false);
- const count=$('storeGrid').children.length;fit.open=true;fit.ontoggle();const picker=openPicker($('catColor'));picker.done();
- assert.equal($('storeGrid').children.length,count);assert.ok($('storeCats').children.length>0);assert.ok($('storeLayers').children.length>0);
- $('storeBack').onclick();$('profileBtn').onclick();$('custBtn').onclick();
- assert.equal($('catColor').querySelector('.cprow').children.find(c=>c.tagName==='DETAILS').open,true,'Profile keeps its own fitting state');$('profileBack').onclick();
- const css=readFileSync(new URL('../css/style.css',import.meta.url),'utf8');
- assert.match(css.slice(css.lastIndexOf('#store > *')), /flex-shrink: 0/);
- assert.match(css.slice(css.lastIndexOf('#storeSticky {')), /^#storeSticky \{[^}]*display: flex;[^}]*flex: 0 0 auto;/);
- assert.match(css.slice(css.lastIndexOf('#storeGrid {')), /^#storeGrid \{[^}]*flex: 0 0 auto;/);
+test('Profile and Store share the dedicated hand editor and its saved looks',async()=>{
+ $('profileBtn').onclick();$('profileHand').onclick();
+ await until(()=>$('profileGrid').children.length,'owned items');
+ assert.equal($('styleCard').parentElement,$('handEditorBody'));
+ assert.equal($('custArea').hidden,false);
+ assert.equal($('profileLayers').children.at(-2).dataset.value,'effect');
+ assert.equal($('profileLayers').children.at(-1).textContent,'Reset');
+ const owned=localStorage.getItem('ff-owned'),looks=localStorage.getItem('ff-looks');
+ $('profileGrid').children.find(item=>item.dataset.id==='paw').onclick();
+ assert.equal(localStorage.getItem('ff-puppet'),'paw');
+ $('profileLayers').children.at(-1).onclick();
+ assert.equal(localStorage.getItem('ff-puppet'),'cartoon');
+ assert.equal(localStorage.getItem('ff-owned'),owned);
+ assert.equal(localStorage.getItem('ff-looks'),looks);
+ $('handEditorDone').onclick();
+ assert.equal($('styleCard').parentElement,$('styleSlotProfile'));
+ $('profileStore').onclick();
+ $('storeCustomise').onclick();assert.equal($('styleCard').parentElement,$('handEditorBody'));
+ assert.ok($('catColor').querySelector('.cprow').classList.contains('has-looks'));
+ $('handEditorDone').onclick();assert.deepEqual(b.visible(),['store']);$('storeBack').onclick();
 });

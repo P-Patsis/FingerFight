@@ -21,8 +21,11 @@ function openRoom() {
 }
 const sentByGuest = t => hostConn.received.filter(m => m.t === t);
 
-test('the shared link fills in the code and is then removed from the address bar', () => {
-  assert.equal($('codeInput').value, 'ABCD-EFGH-JKLM-NPQR');
+test('the shared link opens a join panel and is then removed from the address bar', async () => {
+  await until(() => !$('joinOverlay').hidden, 'shared room join panel');
+  assert.equal($('codeInput').value, '');
+  assert.equal($('joinConfirm').textContent, 'Join match');
+  $('joinDismiss').onclick();
   assert.equal(globalThis.history.calls.length, 1, 'the fragment is cleared after reading');
   assert.equal(globalThis.history.calls[0][2], '/fingerfight/?sim=1', 'only the #fragment is removed; the rest of the address stays');
 });
@@ -47,7 +50,7 @@ test('joining: the guest says hello and waits for the host to accept; a decline 
   await until(() => hello, 'hello reaches the host');
   assert.match(hello.token, /^[A-Z0-9]{24}$/, 'a resume token is offered');
   delete hello.token;
-  assert.deepEqual(hello, { t: 'hello', v: 2, kind: 'private', name: 'Gina' });
+  assert.deepEqual(hello, { t: 'hello', v: 2, kind: 'private', cameraClock: 1, inputAck: 1, skipIdle: true, name: 'Gina' });
   assert.equal($('lobbyMsg').textContent, 'Waiting for the host to accept you…');
   hostConn.send({ t: 'rejected' });
   await until(() => b.visible()[0] === 'menu', 'declined: back to the menu');
@@ -65,7 +68,8 @@ test('joining again; accepted; settings shown and locked; guest reports ready', 
   assert.ok($('settingsCard').classList.contains('locked'));
   $('settingsCard').fire('click', { target: { closest: () => ({ dataset: { step: 'hits:1' } }) } });
   assert.equal($('valHits').textContent, '1', 'a guest cannot change settings');
-  assert.equal($('privateBox').hidden, true, 'the guest does not see the host controls');
+  assert.equal($('privateBox').hidden,false,'the guest can see the room code');
+  assert.equal($('shareBtn').hidden,true,'sharing remains a host control');
   await until(()=>!$('startBtn').disabled,'camera prepared');assert.equal(sentByGuest('ready').some(m=>m.ready),false);$('startBtn').onclick();
   await until(() => sentByGuest('ready').some(m => m.ready === true), 'guest explicitly agrees to start');
 });
@@ -78,22 +82,27 @@ test('a welcome of the wrong kind is ignored', async () => {
 });
 
 test('game 1: the guesser shows 4 fingers and is right; the friend\'s photo is displayed', async () => {
+  $('openRules').onclick();
+  assert.equal($('rulesOverlay').hidden,false);
   hostConn.send({ t: 'start', settings: SETTINGS });
   await until(() => b.visible()[0] === 'game', 'game screen');
+  assert.equal($('rulesOverlay').hidden,true,'an incoming start closes the read-only overlay');
   hostConn.send({ t: 'round', n: 5 });                                      // out of order: ignored
   hostConn.send({ t: 'round', n: 1 });
   await until(() => simButton('[data-count]', '4'), 'the guesser also gets camera controls (no number pad)');
+  assert.match($('roleLabel').children[0].textContent,/YOUR TURN TO GUESS/);
+  assert.match($('opponentContext').children[0].textContent,/choosing/);
   assert.equal($('bottomContent').querySelectorAll('[data-g]').length, 0, 'the guesser has no gesture controls');
   simButton('[data-count]', '4').onclick();
   await until(() => sentByGuest('guess').length === 1, 'the guesser snaps and sends at 0', 9000);
   const g = sentByGuest('guess')[0];
-  assert.equal(g.n, 1); assert.equal(g.guess, 4); assert.equal(g.view, 'puppet'); assert.equal(g.photo, '');
+  assert.equal(g.n, 1); assert.equal(g.guess, 4); assert.equal(g.view, 'photo-puppet'); assert.match(g.photo,/^data:image\/jpeg/);
 
   for (const bad of [{ count: 99 }, { gesture: 'rude' }, { photo: 'http://evil/x.jpg', view: 'photo' }]) {
     hostConn.send({ t: 'reveal', n: 1, count: 4, gesture: null, noHand: false, ...picture(), ...bad });
   }
   await sleep(150);
-  assert.equal($('topContent').children[0].textContent, '✋ ???', 'nothing invalid was accepted');
+  assert.equal($('topContent').children[0].textContent, 'Opponent’s hand is hidden', 'nothing invalid was accepted');
   hostConn.send({ t: 'reveal', n: 1, count: 4, gesture: null, noHand: false, ...picture({ view: 'photo', photo: 'data:image/jpeg;base64,AAAA' }) });
   await until(() => $('topContent').children[0]?.className === 'reveal', 'result shown', 5000);
   const card = $('topContent').children[0];
@@ -104,17 +113,25 @@ test('game 1: the guesser shows 4 fingers and is right; the friend\'s photo is d
   assert.equal($('againBtn').disabled, true);
 });
 
-test('game 2: a friend sending a cartoon is drawn locally; a rude gesture is hidden by the default filter; the right guess ends the fight', async () => {
-  hostConn.send({ t: 'start', settings: SETTINGS });
+test('game 2 preserves the hand picture when the gesture filter is off and the score is capped', async () => {
+  hostConn.send({t:'lobby'});
+  await until(()=>b.visible()[0]==='lobby','back to lobby');
+  $('rudeBtn').onclick();
+  assert.equal($('rudeBtn').textContent,'Off');
+  $('startBtn').onclick();
+  hostConn.send({ t: 'start', settings: {...SETTINGS,maxFingers:5} });
   hostConn.send({ t: 'round', n: 1 });
-  await until(() => simButton('[data-count]', '2'), 'controls again');
-  simButton('[data-count]', '2').onclick();
+  await until(() => simButton('[data-count]', '5'), 'controls again');
+  simButton('[data-count]', '5').onclick();
   await until(() => sentByGuest('guess').length === 2, 'guess sent', 9000);
-  hostConn.send({ t: 'reveal', n: 1, count: 2, gesture: 'sideways', noHand: false, ...picture() });
+  hostConn.send({ t: 'reveal', n: 1, count: 6, gesture: 'middle', noHand: false,
+    ...picture({view:'photo',photo:'data:image/jpeg;base64,AAAA'}) });
   await until(() => $('topContent').children[0]?.className === 'reveal', 'result shown', 5000);
-  assert.ok(!/SIDEWAYS/i.test($('topContent').textContent), 'the filter is on by default: the gesture is not named');
-  assert.equal($('topContent').children[0].children[0].tagName, 'CANVAS', 'a cartoon is drawn by this phone, not received');
+  const reveal=$('topContent').children[0];
+  assert.equal(reveal.children[0].tagName,'IMG','the captured pose is still rendered');
+  assert.equal($('opponentContext').children[1].textContent,'5','the score still caps at the round limit');
   await until(() => b.visible()[0] === 'over', 'game over', 20000);
   assert.equal($('overTitle').textContent, 'YOU WIN!');
+  assert.equal($('collage').children[0].children[1].children[1].children[0].tagName,'IMG');
   setTimeout(() => process.exit(0), 50).unref();
 });
