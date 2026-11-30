@@ -72,6 +72,7 @@ const port=server.address().port;
 const cases=process.argv.slice(2);
 const scenarios=[['rock','scissors'],['paper','rock'],['scissors','paper'],['paper','paper']].filter(([p,c])=>!cases.length||cases.includes(p+'-'+c));
 const socket=connect(Number(process.env.FF_MARIONETTE_PORT||18260),'127.0.0.1');
+let closeSession;
 try{
   const pending=new Map();
   let id=0,buffer=Buffer.alloc(0),hello;
@@ -103,6 +104,7 @@ try{
   const evaluate=async expression=>(await send('WebDriver:ExecuteScript',{script:'return ('+expression+')',args:[]})).value;
   await greeting;
   await send('WebDriver:NewSession',{pageLoadStrategy:'none'});
+  closeSession=()=>send('WebDriver:DeleteSession');
   await send('WebDriver:SetWindowRect',{width:500,height:954});
   for(const [player,cpu] of scenarios){
     const label=player===cpu?'draw':player;
@@ -158,6 +160,7 @@ try{
       !states.some(x=>x.camera&&x.round==='ROUND 1'&&x.phase==='tracking'))throw Error(label+' recording did not verify camera or history');
   }
 }finally{
+  try{await closeSession?.();}catch(error){console.warn(error.message);}
   socket.end();
   server.close();
 }
