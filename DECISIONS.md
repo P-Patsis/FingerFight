@@ -486,3 +486,9 @@ Random queue: the old scan tried the 8 slots one Peer at a time (4-8 s) and then
 - The match preview draws the video backing and puppet in one canvas using the same source dimensions and mirroring rules as captures. It keeps the existing media stream and detector lifecycle. Native video is the fallback if a frame cannot be drawn.
 - A fresh, stable gesture is committed with its acquisition timestamp before capture or conversion. The round locks once and has an authored puppet fallback if a frame is unavailable. A recognised gesture during the chant or with insufficient stable frames is not a submission.
 - Lightning protocol capability 2 adds the longer synchronized timing. Mixed versions keep ordinary rounds. The client-owned authority applies a result once, and the finishing impact presents that health change later. Camera failure, audio failure and missing images cannot extend the deadline.
+
+## 0.2.60 Quick Emotes transport and presentation
+
+- Send fixed catalogue IDs with the room ID, screen, sender seat, event ID and sent time. Validate against the active peer room, enforce a local and inbound cooldown, and expire transient events after two seconds.
+- Reuse equipped puppet appearance and the existing fighter rig. Gesture poses originate from authored client-side data. The link carries a bounded appearance description, without camera material or arbitrary speech.
+- Keep reactions outside saved match state, scoring, retries and reconnection. Clear visible reactions on disconnect, background and screen changes. Use short text during major normal combat announcements, and let Lightning take priority.

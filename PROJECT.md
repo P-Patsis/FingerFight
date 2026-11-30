@@ -12,3 +12,5 @@ Private live matches use the bundled PeerJS client for signalling and WebRTC dat
 Run the application suite with `npm test`. See the handoff for the separately runnable native WebRTC campaign and deployed relay checks.
 
 The 0.2.59 match preview composites the local video and puppet into the same canvas used by live tracking. Lightning uses a timed warning, illustrated challenge, chant, acquisition, reveal and combo presentation. The match still settles the result independently of images, audio and animations.
+
+Quick Emotes are best-effort reactions in the lobby, fight and results. They use the authenticated peer channel with no effect on round timing or scoring. Practice can display local reactions.

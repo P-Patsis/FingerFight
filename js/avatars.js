@@ -179,7 +179,7 @@ export function landmarksOf(msg) {
  * views draw the bones, every other view the puppet in the sender's skin (this phone's copy of it). The photo itself, when
  * there is one, is shown by the caller; this is what appears when there is none (no hand, photos switched off).
  */
-export function drawFromMessage(ctx, w, h, msg, withNumbers=true) {
+export function drawFromMessage(ctx, w, h, msg, withNumbers=true, {noBg=false}={}) {
   const view = normalizeView(msg.view) || 'puppet';
   const { lms, ar } = landmarksOf(msg);
   if (!lms.length) {
@@ -189,9 +189,9 @@ export function drawFromMessage(ctx, w, h, msg, withNumbers=true) {
     return [];
   }
   if (view === 'skeleton' || view === 'photo-skeleton') return drawSkeletonPicture(ctx, w, h, lms, msg.hands || [], ar, withNumbers, msg.sk, msg.ss);
-  const rec = resolveLoadout(msg.skin, msg.lay ?? msg.cos, msg.bc, { gc: msg.gc, sd: msg.sd, fi: msg.fi, nl: msg.nl, el: msg.el });               // this phone's copies of the sender's skin and cosmetics (unknown ids are skipped)
+  const rec = resolveLoadout(msg.skin, msg.lay ?? msg.cos, msg.bc, { gc: msg.gc, sd: msg.sd, fi: msg.fi, nl: msg.nl, el: msg.el, fit: msg.fit });               // this phone's copies of the sender's skin and cosmetics (unknown ids are skipped)
   const backs = Array.isArray(msg.bk) ? msg.bk.slice(0, 2).map(x => (x === true || x === false ? x : undefined)) : [];     // which way the sender's hand faced (nails show on the back)
-  return drawPuppetPicture(ctx, w, h, lms, msg.hands || [], ar, rec.skin, withNumbers, { ...rec, backs, depths:msg.pd?.map((hand,i)=>hand??msg.dz?.[i])??msg.dz, nails:msg.nv, normals:msg.nf?.map(hand=>hand?.map(n=>n&&({x:n[0]/100,y:n[1]/100,z:n[2]/100}))), cb: msg.cb });
+  return drawPuppetPicture(ctx, w, h, lms, msg.hands || [], ar, rec.skin, withNumbers, { ...rec, noBg, backs, depths:msg.pd?.map((hand,i)=>hand??msg.dz?.[i])??msg.dz, nails:msg.nv, normals:msg.nf?.map(hand=>hand?.map(n=>n&&({x:n[0]/100,y:n[1]/100,z:n[2]/100}))), cb: msg.cb });
 }
 
 /** The sample open hand used by the Profile preview and the Store, as pixel points in a w x h picture: for animating particles on it. */

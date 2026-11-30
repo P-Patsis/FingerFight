@@ -1979,3 +1979,135 @@ body:has(#game:not([hidden])) #scenery {transition:filter .65s ease;}
 #game #banner.lightning-explain small {max-width:100%;margin-top:3px;}
 #game #banner.lightning-explain .rps-poses{margin-top:4px;}
 #game #banner.lightning-explain canvas{height:clamp(24px,5.25dvh,47px);}
+
+/* Ephemeral reactions use the existing room and match layout. */
+.emote-trigger {
+  display:inline-grid;place-items:center;flex:none;width:30px;height:28px;padding:0;
+  border:1px solid #efba6a8c;border-radius:9px;background:#211626e8;color:#ffdf99;
+  cursor:pointer;pointer-events:auto;box-shadow:0 2px 0 #100a17;
+}
+.emote-trigger i {position:relative;width:15px;height:11px;border:1.5px solid currentColor;border-radius:4px;}
+.emote-trigger i::before {content:"";position:absolute;inset:3px 3px auto;height:1px;background:currentColor;}
+.emote-trigger i::after {content:"";position:absolute;bottom:-3px;left:2px;width:4px;height:4px;border-left:1.5px solid;border-bottom:1.5px solid;transform:skewY(-32deg);}
+.emote-trigger[aria-expanded="true"] {color:#252030;background:#ffd786;}
+.emote-name {display:flex;align-items:center;justify-content:flex-start;gap:5px;min-width:0;}
+.emote-name .pname {min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.emote-name .emote-trigger {width:29px;height:23px;margin-block:-4px;}
+.fighter-emote-trigger {
+  position:absolute;z-index:7;inset:auto 5% 8px;height:calc(var(--fighter-height)*.80);
+  border:0;background:transparent;cursor:pointer;pointer-events:auto;touch-action:manipulation;
+}
+.fighter-emote-trigger:focus-visible {outline:2px dashed #ffc96c;outline-offset:-4px;border-radius:15px;}
+.lobby-emote-trigger {position:absolute;z-index:3;inset:6px 6px auto auto;}
+.lobby-player {position:relative;}
+.emote-tappable,#localResultArt:has(+button:not([hidden])) {cursor:pointer;pointer-events:auto;}
+.emote-mute {display:flex;align-items:center;gap:8px;margin:4px 0;color:#ffe3b5;font:700 13px system-ui;}
+.emote-mute input {accent-color:#ffcc72;width:17px;height:17px;}
+.emote-mute.emote-inapplicable {display:none;}
+
+.quick-emote-picker {
+  position:fixed;z-index:110;top:50%;left:50%;translate:-50% -50%;
+  width:min(calc(100% - 24px),370px);max-height:calc(100dvh - 24px);overflow:auto;scrollbar-width:thin;scrollbar-color:#a67254 transparent;
+  padding:9px;border:1px solid #cc985e;border-radius:15px;color:#ffe9be;
+  background:linear-gradient(155deg,#362438f8,#180f20f5 64%);box-shadow:0 5px 0 #150d1a,0 14px 46px #09040bc0;
+}
+.emote-picker-header {display:flex;align-items:center;justify-content:space-between;padding:0 2px 7px 4px;}
+.emote-picker-header strong {font:900 19px/1 var(--display);color:#ffd783;text-transform:uppercase;letter-spacing:.035em;}
+.emote-close {width:30px;height:28px;border-radius:8px;background:#4e333e;color:#ffe4ab;border:1px solid #b78657;font:700 20px/1 system-ui;}
+.emote-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;}
+.emote-choice {
+  display:grid;justify-items:center;align-content:center;gap:1px;min-width:0;min-height:63px;padding:3px 2px;
+  border-radius:8px;border:1px solid #8e604884;color:#ffe8c1;background:linear-gradient(#493044,#281c2d);
+  font:750 clamp(9px,2.65vw,11px)/1.15 system-ui;text-align:center;cursor:pointer;
+}
+.emote-choice:hover,.emote-choice:focus-visible {outline:1px solid #ffca75;border-color:#ffd188;background:linear-gradient(#664040,#352432);}
+.emote-choice .emote-art {width:49px;height:35px;}
+.emote-label {position:relative;z-index:1;}
+.emote-art {display:grid;place-items:center;position:relative;flex:none;width:38px;height:33px;isolation:isolate;}
+.emote-art :is(canvas,svg){position:absolute;inset:0;margin:auto;display:block;max-width:100%;max-height:100%;object-fit:contain;pointer-events:none;}
+.emote-art svg {width:100%;height:100%;overflow:hidden;filter:none;}
+.emote-art canvas {width:100%;height:100%;}
+.emote-art:not(.emote-motion-beckon):has(canvas + canvas) canvas {width:72%;}
+.emote-art:not(.emote-motion-beckon):has(canvas + canvas) canvas:first-child {translate:-23% 0;}
+.emote-art:not(.emote-motion-beckon):has(canvas + canvas) canvas:last-child {translate:23% 0;scale:-1 1;}
+
+.quick-emote-bubble {
+  position:absolute;z-index:8;left:50%;bottom:100%;translate:-50% 0;
+  display:flex;align-items:center;justify-content:center;gap:3px;width:max-content;
+  max-width:min(100%,145px);min-height:33px;padding:2px 6px 2px 3px;
+  color:#ffe9bd;border:1px solid #edb166;border-radius:10px;background:#261a2aef;
+  box-shadow:0 3px 0 #120a17b0;text-align:center;pointer-events:none;
+  animation:emote-pop 2s ease both;
+}
+.quick-emote-bubble::after {
+  content:"";position:absolute;width:6px;height:6px;bottom:-4px;left:calc(50% - 3px);
+  rotate:45deg;border:solid #edb166;border-width:0 1px 1px 0;background:#261a2a;
+}
+.quick-emote-bubble b {font:800 clamp(9px,2.85vw,12px)/1.1 system-ui;}
+#game .quick-emote-bubble {bottom:calc(var(--fighter-height)*.77);}
+#matchStage:has(#banner:not(:empty)) .quick-emote-bubble {
+  min-height:22px;max-width:70%;padding:2px 5px;
+}
+#matchStage:has(#banner:not(:empty)) .quick-emote-bubble .emote-art {display:none;}
+#matchStage:has(#banner:not(:empty)) #localMatchEmote .quick-emote-bubble {left:3px;translate:0 0;}
+#matchStage:has(#banner:not(:empty)) #remoteMatchEmote .quick-emote-bubble {left:auto;right:3px;translate:0 0;}
+#matchStage.lightning-stage .quick-emote-bubble,
+#game:has(#gameMenu:not([hidden])) .quick-emote-bubble {visibility:hidden;}
+#lobby .quick-emote-bubble {top:4px;bottom:auto;left:50%;z-index:4;}
+.results-topbar {display:flex;align-items:center;justify-content:space-between;gap:7px;}
+.result-emotes {display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-inline-start:auto;}
+.result-emote-player {position:relative;display:flex;align-items:center;}
+.result-emote-art {display:grid;place-items:center;height:45px;width:38px;}
+.result-emote-art svg {display:block;width:100%;height:100%;overflow:visible;}
+.result-emotes .quick-emote-bubble {bottom:4px;left:auto;right:0;translate:0 0;z-index:15;max-width:115px;}
+.result-emotes .quick-emote-bubble::after {display:none;}
+#localResultEmote .quick-emote-bubble {right:calc(100% + 6px);}
+@media(max-width:385px){
+  .result-emotes .quick-emote-bubble {max-width:85px;}
+  #localResultEmote .quick-emote-bubble {right:0;}
+}
+
+@media(prefers-reduced-motion:no-preference){
+  .quick-emote-bubble .emote-motion-wave canvas {transform-origin:50% 83%;animation:emote-wave .52s ease-in-out 3;}
+  .quick-emote-bubble .emote-motion-cross canvas {animation:emote-cross .75s ease-out 2;}
+  .quick-emote-bubble .emote-motion-thumb canvas {animation:emote-bob .58s ease-out 2;}
+  .quick-emote-bubble .emote-motion-palm canvas {animation:emote-palm .48s ease-out both;}
+  .quick-emote-bubble .emote-motion-bump canvas:first-child {animation:emote-bump .62s ease-out 2;}
+  .quick-emote-bubble .emote-motion-beckon canvas {animation:emote-beckon .50s steps(1,end) 3;}
+  .quick-emote-bubble .emote-motion-beckon canvas:last-child {animation-direction:reverse;}
+  .quick-emote-bubble :is(.emote-motion-clap,.emote-motion-clash) canvas:first-child {animation:emote-together .58s ease-in-out 3;}
+  .quick-emote-bubble :is(.emote-motion-clap,.emote-motion-clash) canvas:last-child {animation:emote-together .58s ease-in-out 3 reverse;}
+  .quick-emote-bubble .emote-motion-clash canvas {animation-iteration-count:2!important;}
+  .quick-emote-bubble .emote-motion-bow .body,
+  :is(.lobby-player-art,.result-emote-art)[data-quick-reaction="bow"] .body,
+  #matchStage:not(.sparring,.lightning-stage):not(:has(#banner:not(:empty))) .fighter.idle[data-quick-reaction="bow"] .body
+    {transform-origin:60px 154px;animation:emote-bow .82s ease-in-out;}
+  .quick-emote-bubble .emote-motion-laugh .body,
+  :is(.lobby-player-art,.result-emote-art)[data-quick-reaction="laugh"] .body,
+  #matchStage:not(.sparring,.lightning-stage):not(:has(#banner:not(:empty))) .fighter.idle[data-quick-reaction="laugh"] .body
+    {animation:emote-laugh .30s ease-in-out 4;}
+  .quick-emote-bubble .emote-motion-facepalm .arm-l,
+  :is(.lobby-player-art,.result-emote-art)[data-quick-reaction="facepalm"] .arm-l,
+  #matchStage:not(.sparring,.lightning-stage):not(:has(#banner:not(:empty))) .fighter.idle[data-quick-reaction="facepalm"] .arm-l
+    {transform-origin:22px 62px;animation:emote-facepalm 1.13s ease both;}
+  .quick-emote-bubble .emote-motion-shrug :is(.arm-l,.arm-r),
+  :is(.lobby-player-art,.result-emote-art)[data-quick-reaction="shrug"] :is(.arm-l,.arm-r),
+  #matchStage:not(.sparring,.lightning-stage):not(:has(#banner:not(:empty))) .fighter.idle[data-quick-reaction="shrug"] :is(.arm-l,.arm-r)
+    {transform-origin:22px 62px;animation:emote-shrug .93s ease both;}
+  :is(.emote-motion-shrug,[data-quick-reaction="shrug"]) .arm-r {transform-origin:98px 62px!important;--shrug-turn:-1;}
+}
+@media(prefers-reduced-motion:reduce){.quick-emote-bubble {animation:none;}}
+@keyframes emote-pop {0%{opacity:0;transform:translateY(5px) scale(.86);}12%,84%{opacity:1;transform:none;}100%{opacity:0;transform:translateY(-4px);}}
+@keyframes emote-wave {0%,100%{rotate:-15deg;}50%{rotate:15deg;}}
+@keyframes emote-cross {0%,100%{scale:1;}45%{scale:1.15;rotate:-8deg;}}
+@keyframes emote-bob {0%,100%{transform:none;}45%{transform:translateY(-4px) scale(1.12);}}
+@keyframes emote-palm {0%{scale:.64;}66%{scale:1.13;}100%{scale:1;}}
+@keyframes emote-bump {0%,100%{transform:none;}42%{transform:translateX(4px) scale(1.16);}}
+.emote-motion-beckon canvas:last-child{opacity:0;}
+@keyframes emote-beckon {0%,100%{opacity:1;}50%{opacity:0;}}
+@keyframes emote-together {0%,100%{transform:translateX(-3px) rotate(-8deg);}50%{transform:translateX(7px) rotate(6deg);}}
+@keyframes emote-bow {0%,100%{rotate:0deg;}45%,62%{rotate:17deg;transform:scaleY(.81);}}
+@keyframes emote-laugh {0%,100%{translate:0 0;}50%{translate:0 -7px;}}
+@keyframes emote-facepalm {0%,100%{rotate:0deg;}30%,75%{rotate:-133deg;}}
+@keyframes emote-shrug {0%,100%{rotate:0deg;}35%,70%{rotate:calc(57deg * var(--shrug-turn,1));}}
+@media(max-width:340px){.emote-grid {grid-template-columns:repeat(3,minmax(0,1fr));}}

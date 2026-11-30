@@ -178,12 +178,12 @@
       </div>
       <div class="players lobby-versus">
         <article id="hostPlayerRow" class="pl lobby-player">
-          <span id="hostLobbyArt" class="lobby-player-art" aria-hidden="true"></span>
+          <span id="hostLobbyArt" class="lobby-player-art" aria-hidden="true"></span><button id="hostLobbyEmote" class="emote-trigger lobby-emote-trigger" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden><i></i></button>
           <strong id="nameHost">Host</strong><div class="lobby-ready-status"><span class="dot" id="dotHost"></span><em id="stHost"></em></div>
         </article>
         <span class="lobby-vs" aria-label="versus">VS</span>
         <article id="guestPlayerRow" class="pl lobby-player">
-          <span id="guestLobbyArt" class="lobby-player-art" aria-hidden="true"></span>
+          <span id="guestLobbyArt" class="lobby-player-art" aria-hidden="true"></span><button id="guestLobbyEmote" class="emote-trigger lobby-emote-trigger" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden><i></i></button>
           <strong id="nameGuest">Waiting…</strong><div class="lobby-ready-status"><span class="dot" id="dotGuest"></span><em id="stGuest"></em></div>
         </article>
       </div>
@@ -302,7 +302,7 @@
       <span id="roundLabel">ROUND 1</span>
       <div id="matchCameraSlot"></div>
     </header>
-    <div id="gameMenu" class="game-menu card" hidden><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="copyMatchDiagnostics" class="btn small ghost" type="button" hidden>Copy diagnostics</button><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><button id="gameReconnect" class="btn ghost" type="button" hidden>Check connection / Reconnect</button><p class="fine">The round timer keeps running.</p></div>
+    <div id="gameMenu" class="game-menu card" hidden><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="copyMatchDiagnostics" class="btn small ghost" type="button" hidden>Copy diagnostics</button><label class="emote-mute"><input id="muteEmotes" type="checkbox"> Mute opponent emotes</label><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><button id="gameReconnect" class="btn ghost" type="button" hidden>Check connection / Reconnect</button><p class="fine">The round timer keeps running.</p></div>
     <div id="top" class="panel opp">
       <div class="match-context" id="opponentContext"></div>
       <div class="content" id="topContent"></div>
@@ -312,7 +312,7 @@
       <div id="timerWrap"><div id="timerNum">5</div><div id="timerBar" role="presentation"><i></i></div></div>
       <div id="handWarning" role="status" hidden></div>
       <div class="match-hud">
-        <div class="hud local-hud"><span class="pname" id="botName"></span><div class="hp" id="botHp"></div></div>
+        <div class="hud local-hud"><div class="emote-name"><span class="pname" id="botName"></span><button id="gameEmote" class="emote-trigger" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden><i></i></button></div><div class="hp" id="botHp"></div></div>
         <div class="hud opponent-hud"><span class="pname" id="topName"></span><div class="hp" id="topHp"></div></div>
       </div>
       <div id="rangeChange" role="status" aria-live="polite" hidden><b>FINGER LIMIT REDUCED</b><span id="rangeChangeNumbers"></span></div>
@@ -320,8 +320,8 @@
       <div id="matchGround" aria-hidden="true"></div>
       <div id="banner" role="status" aria-live="polite"></div>
       <div id="fx"></div>
-      <div class="match-actor"><div class="fighter" id="bottomFighter"></div></div>
-      <div class="match-actor"><div class="fighter" id="topFighter"></div></div>
+      <div class="match-actor" id="localMatchEmote"><div class="fighter" id="bottomFighter"></div><button id="fighterEmote" class="fighter-emote-trigger" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden></button></div>
+      <div class="match-actor" id="remoteMatchEmote"><div class="fighter" id="topFighter"></div></div>
     </div>
     <div id="bottom" class="panel me">
       <div class="content" id="bottomContent"></div>
@@ -337,7 +337,12 @@
 
   <!-- ===== Game over ===== -->
   <section id="over" class="screen" hidden>
-    <div class="topbar"><button id="overLeave" class="btn small danger">← Leave room</button></div>
+    <div class="topbar results-topbar"><button id="overLeave" class="btn small danger">← Leave room</button>
+      <div id="resultEmotes" class="result-emotes" hidden>
+        <div class="result-emote-player" id="localResultEmote"><span id="localResultArt" class="result-emote-art"></span><button id="resultEmote" class="emote-trigger" type="button" aria-label="Quick emotes" aria-haspopup="dialog"><i></i></button></div>
+        <div class="result-emote-player" id="remoteResultEmote"><span id="remoteResultArt" class="result-emote-art"></span></div>
+      </div>
+    </div>
     <h2 id="overTitle" class="logo small">K.O.</h2>
     <p id="matchRecordStatus" class="msg" role="status" hidden></p><p id="overText" class="tag"></p>
     <div id="collage" class="collage" tabindex="0" aria-label="Round photos. Scroll for more rounds." hidden></div>

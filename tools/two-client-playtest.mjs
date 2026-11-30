@@ -144,6 +144,7 @@ async function campaign(){
   let expiration, signallingOnly;
   const reloadSide=process.env.FF_RELOAD_SIDE;
   const lightning=process.env.FF_LIGHTNING==='1';
+  const emoteChecks=process.env.FF_EMOTES==='1';
   let lightningResults=[];
   const reloadPhase=process.env.FF_RELOAD_PHASE||'result';
   async function reload(n=1){
@@ -196,6 +197,13 @@ async function campaign(){
     await wait(s=>s.every(x=>x.open&&x.opponents),'both seats');
     timings.joinMs=Math.round(performance.now()-start);
     timings.guestAttempts=(await guest('state')).joinAttempts;
+    if(emoteChecks){
+      await host('emote',{id:'hey',fault:true});
+      await host('emote',{id:'luck'});
+      const lobby=await wait(([h,g])=>h.emotes.length&&g.emotes.length,'lobby emote');
+      const expected=[{id:'hey',side:'host',space:'lobby',skin:'robot'}];
+      assert.deepEqual(lobby.map(state=>state.emotes),[expected,expected]);
+    }
     for(let index=0;index<normalN+faultN;index++){
       const fault=index>=normalN;
       const missedFirst=fault&&index%2===0||Boolean(reloadSide)&&index===0;
@@ -287,6 +295,22 @@ async function campaign(){
           const startAt=Math.max(...prepared.map(x=>x.start));
           await tick(Math.max(0,startAt-time+5));
           await wait(s=>s.every(x=>x.phase==='guess'),'countdown');
+          if(emoteChecks&&index===0&&n===1){
+            await guest('emote',{id:'nice',fault:true});
+            const reactions=await wait(s=>s.every(x=>x.emotes.length===2),'game emote');
+            assert.deepEqual(reactions.map(x=>x.emotes.at(-1)),Array(2).fill({id:'nice',side:'guest',space:'game',skin:'cartoon'}));
+            assert.ok(reactions.every(x=>x.phase==='guess'&&x.history===0&&x.health.host===1&&x.health.guest===1));
+            await guest('emote-mute',{value:true});
+            await interrupt(index,n,'game-emote');
+            await tick(2001);
+            await guest('emote-replay');
+            await host('emote',{id:'palm'});
+            const muted=await wait(([h])=>h.emotes.length===3,'muted game emote sent');
+            assert.deepEqual(muted[0].emotes.at(-1),{id:'palm',side:'host',space:'game',skin:'robot'});
+            await sleep(100);
+            assert.equal((await guest('state')).emotes.length,2);
+            await guest('emote-mute',{value:false});
+          }
           const count=input();
           const missing=missedFirst&&n===1;
           await host('input',{count,missing});
@@ -352,6 +376,13 @@ async function campaign(){
         await tick(lightning?3500:2550);
         await tick(2900);
         const result=await wait(s=>s.every(x=>x.screen==='over'),'results');
+        if(emoteChecks&&index===0){
+          await guest('emote',{id:'rematch'});
+          const results=await wait(([h,g])=>h.emotes.length===4&&g.emotes.length===3,'results emote');
+          const reaction={id:'rematch',side:'guest',space:'over',skin:'cartoon'};
+          assert.deepEqual(results.map(x=>x.emotes.at(-1)),[reaction,reaction]);
+          assert.equal(results[0].winner,results[1].winner);
+        }
         if(inject&&dropPhase==='over')await interrupt(index,result[0].n,dropPhase);
         assert.equal(result[0].winner,result[1].winner);
         assert.deepEqual(result[0].health,result[1].health);

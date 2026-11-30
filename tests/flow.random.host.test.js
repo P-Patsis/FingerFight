@@ -54,6 +54,21 @@ test('a stranger connects and is accepted at once (no approval); the lobby is th
   assert.equal($('randomBtn').hidden, false, 'search UI is reset');
 });
 
+test('the random lobby accepts only the occupied guest seat and its room emotes', async () => {
+  assert.equal($('hostLobbyEmote').hidden,false);
+  assert.equal($('guestLobbyEmote').hidden,true);
+  const packet={t:'quick-emote',id:'hey',room:'ffight-r-0',space:'lobby',from:'guest',
+    event:crypto.randomUUID(),at:Date.now(),hand:{skin:'robot'}};
+  conn.send({...packet,room:'unrelated-room'});
+  conn.send({...packet,from:'host'});
+  await sleep(30);
+  assert.equal($('guestPlayerRow').querySelector('.quick-emote-bubble'),null);
+  assert.equal($('hostPlayerRow').querySelector('.quick-emote-bubble'),null);
+  conn.send(packet);
+  await until(()=>$('guestPlayerRow').querySelector('.quick-emote-bubble'),'random guest emote');
+  assert.equal($('guestPlayerRow').querySelector('.quick-emote-bubble').children.at(-1).textContent,'Hey!');
+});
+
 test('photo reveal styles are not offered against a random opponent and cannot be forced', async () => {
   const modes = $('modePicker').children;
   assert.deepEqual(modes.filter(x => !x.hidden).map(x => x.dataset.mode).sort(), ['puppet'], 'strangers see Puppet only');

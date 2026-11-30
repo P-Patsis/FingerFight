@@ -1,8 +1,22 @@
 // Loaded inside the controller module by two-client-playtest.mjs.
 const harnessSide=globalThis.__playtestSide;
-let duplicateNext=false,lightningFault=false;
+let duplicateNext=false,lightningFault=false,emoteFault=false,lastEmote=null;
+const emoteEvents=[];
+const presentReaction=quickEmotes.present.bind(quickEmotes);
+quickEmotes.present=(event,context)=>{
+  presentReaction(event,context);
+  if(quickEmotes.bubbles.has(event.from))emoteEvents.push({id:event.id,side:event.from,space:event.space,skin:event.hand?.skin});
+};
 const originalHarnessSend=Link.prototype.send;
 Link.prototype.send=function(message){
+  if(message.t==='quick-emote'){
+    lastEmote=message;
+    if(emoteFault)originalHarnessSend.call(this,{...message,room:'another-room'});
+    originalHarnessSend.call(this,message);
+    if(emoteFault)originalHarnessSend.call(this,message);
+    emoteFault=false;
+    return;
+  }
   if(lightningFault===true&&message.t==='rps-commit'){
     lightningFault='duplicate';
     return;
@@ -39,6 +53,9 @@ process.on('message',async({id,action,data})=>{
         break;
       case 'drop':link?.conn?.close();break;
       case 'grace':link.reconnectMs=data.ms;break;
+      case 'emote':emoteFault=!!data.fault;quickEmotes.select(data.id);break;
+      case 'emote-replay':if(lastEmote)originalHarnessSend.call(link,lastEmote);break;
+      case 'emote-mute':$('muteEmotes').checked=data.value;$('muteEmotes').onchange();break;
       case 'duplicate':duplicateNext=true;break;
       case 'rps':selectSyntheticLightning(data.value);break;
       case 'rps-fault':lightningFault=true;break;
@@ -62,7 +79,7 @@ process.on('message',async({id,action,data})=>{
         lightning:round?.rps?{local:round.rps.capture?.value,revealed:!!round.rps.remote}:null,
         lightningResult:fightLog.find(h=>h.lightning)?.result,regularRound:game?.round,limit:curMax(),
         joinAttempts:matchDiagnostics.filter(x=>x.event.startsWith('join-')).map(({event,mode,elapsedMs,code})=>({event,mode,elapsedMs,code})),
-        fighter:opponentFighter.outfit,matches:matchStats().matches,lobby:$('lobbyMsg').textContent,
+        emotes:emoteEvents,bubbles:[...quickEmotes.bubbles.keys()],fighter:opponentFighter.outfit,matches:matchStats().matches,lobby:$('lobbyMsg').textContent,
       };break;
       default:throw Error('Unknown campaign action');
     }

@@ -1,3 +1,4 @@
+import {QuickEmotes} from './quick-emotes.js';
 import {RPS, CHANT_MS, SHOOT_MS, EXPLAIN_MS, WARNING_MS, LIGHTNING_MS, STABLE_MS, classifyRps, observeRps, stableRps, lightningBefore, resolveRps, rpsDigest, rpsHand, rpsPose} from './lightning-round.js';
 import { TERRAIN, stageSurface, terrainImage, groundedFall } from './arena-terrain.js';
 import { arenaThumbnail, panoramaHTML } from './arena-art.js';
@@ -31,7 +32,7 @@ import { drawFromMessage, drawPuppetPicture, drawViewPreview, drawSkeletonPictur
 import { setMotionStrength } from './dynamics.js';
 import { statesToLandmarks } from './puppet.js';
 import { skinIds, getSkin, skinIdOf, loadUserSkins, isUserSkin } from './skins.js';
-import { loadCatalog, catalog, filterCatalog, entryOf, resolveLoadout, gen, genWire, setGen, rerollPainting } from './cosmetics.js';
+import { loadCatalog, catalog, filterCatalog, entryOf, resolveLoadout, stackToWire, gen, genWire, setGen, rerollPainting } from './cosmetics.js';
 import { cleanGc, GC_MIN, GC_MAX, newSeed } from './generated.js';
 import { CATEGORIES, CATEGORY_LABELS, LAYERS, LAYER_LABELS, MAX_STACK, PROFILE_LAYERS, SKELETON_STYLES, cleanSkelStyle, INTENSITY_MIN, INTENSITY_MAX, INTENSITY_DEFAULT, cleanColor } from './layers.js';
 import { Inventory } from './inventory.js';
@@ -144,6 +145,78 @@ takeLoadout();
 // ---- the phone's BACK button: while in a room / fight / sub-screen we hold one extra history entry, so Back lands here instead of leaving the site
 let currentScreen = 'menu', navPushed = false, ignorePop = 0;
 let lobbyPanel=null,lobbyMusicPreview=null,panelTrigger=null,handEditorActive=false;
+let muteOpponentEmotes=store.get('ff-mute-emotes')==='1';
+let emoteLink, emoteGuest;
+
+function emoteContext(){
+  const space=currentScreen;
+  if(!me||!['lobby','game','over'].includes(space)||turnBasedDraft)return null;
+  const localOnly=matchKind==='computer';
+  const seated=!!(names.host&&names.guest&&link?.roomId);
+  const remote=!localOnly&&seated&&link.open?other(me):null;
+  return {
+    space,side:me,remote,room:localOnly?'practice':link?.roomId,
+    canSend:localOnly||!!remote,
+    presentationAllowed:()=>!appInBackground()&&!lobbyPanel&&!handEditorActive,
+    anchor:side=>space==='lobby'?$(side+'PlayerRow'):
+      $((side===me?'local':'remote')+(space==='game'?'Match':'Result')+'Emote'),
+    rig:side=>space==='lobby'?$(side+'LobbyArt'):space==='game'?fighterEl(side):
+      $((side===me?'local':'remote')+'ResultArt'),
+  };
+}
+
+function emoteFighter(side) {
+  const look=side===me?fighterLook:opponentFighter;
+  return fighterSVG(side,look,{effects:false,grounded:true});
+}
+
+const quickEmotes=new QuickEmotes({
+  doc:document,context:emoteContext,fighter:emoteFighter,muted:()=>muteOpponentEmotes,trace:matchTrace,
+  hand:()=>{
+    const selected=effectiveStyle();
+    return {skin:skinIdOf(selected.skin),lay:stackToWire(selected.stack),bc:cleanColor(selected.baseColor),...genWire(selected.skin)};
+  },
+  send:event=>link?.send(event),
+});
+
+function refreshEmoteControls(){
+  const context=emoteContext();
+  if(emoteLink!==link||emoteGuest!==names.guest){
+    quickEmotes.reset();
+    emoteLink=link;emoteGuest=names.guest;
+  }
+  const connected=!!context?.canSend;
+  const practice=matchKind==='computer';
+  for(const side of ['host','guest']){
+    const show=side===me&&connected;
+    $(side+'LobbyEmote').hidden=!show;
+    const art=$(side+'LobbyArt');
+    art.classList.toggle('emote-tappable',show);
+    art.onclick=show?()=>quickEmotes.toggle($(side+'LobbyEmote')):null;
+  }
+  $('gameEmote').hidden=!connected;
+  $('fighterEmote').hidden=!connected;
+  $('muteEmotes').parentElement?.classList.toggle('emote-inapplicable',practice);
+  $('resultEmotes').hidden=context?.space!=='over'||!me;
+  if(context?.space==='over')for(const side of ['host','guest']){
+    try{
+      const art=$((side===me?'local':'remote')+'ResultArt');
+      const svg=emoteFighter(side);
+      if(art.dataset.look!==svg){art.dataset.look=svg;art.innerHTML=svg;}
+    }catch(error){matchTrace('emote-results-art',error);}
+  }
+  $('resultEmote').hidden=!connected;
+  $('localResultArt').onclick=connected?()=>quickEmotes.toggle($('resultEmote')):null;
+}
+
+for(const id of ['hostLobbyEmote','guestLobbyEmote','gameEmote','fighterEmote','resultEmote'])quickEmotes.bind($(id));
+$('muteEmotes').checked=muteOpponentEmotes;
+$('muteEmotes').onchange=()=>{
+  muteOpponentEmotes=$('muteEmotes').checked;
+  store.set('ff-mute-emotes',muteOpponentEmotes?'1':'0');
+  if(muteOpponentEmotes&&me)quickEmotes.remove(other(me));
+};
+
 const lobbyPanels={
   rules:['rulesOverlay','openRules','closeRules'],
   fighter:['fighterOverlay','openFighter','closeFighter'],
@@ -160,6 +233,7 @@ function placeJoinPrompt(){
 }
 function openLobbyPanel(name,trigger){
   if(lobbyPanel||handEditorActive||!(currentScreen==='lobby'||currentScreen==='profile'&&['fighter','arena','music'].includes(name)))return;
+  quickEmotes.clear();
   lobbyPanel=name;
   const [id,opener,close]=lobbyPanels[name];
   panelTrigger=trigger||opener;
@@ -221,6 +295,7 @@ globalThis.addEventListener?.('popstate', () => {
   if (ignorePop > 0) { ignorePop--; return; }
   if (!navPushed) return;
   navPushed = false;                                      // the browser has already taken our entry away
+  if(quickEmotes.close(true)){navPush();return;}
   if(handEditorActive){navPush();closeHandEditor();return;}
   if(lobbyPanel){navPush();closeLobbyPanel();return;}
   if (currentScreen === 'lobby' || currentScreen === 'game' || currentScreen === 'over') {
@@ -231,6 +306,7 @@ globalThis.addEventListener?.('popstate', () => {
 
 function show(id) {
   if(id!==currentScreen){
+    quickEmotes.clear();
     if(handEditorActive)closeHandEditor(false);
     if(lobbyPanel)closeLobbyPanel(false);
   }
@@ -246,6 +322,7 @@ function show(id) {
   }
   if(id!==currentScreen)$(id).scrollTop=0;
   currentScreen = id;
+  refreshEmoteControls();
   if(id==='game')alignMatchScenery();
   if(id==='over')startCollageScroll();else stopCollageScroll();
   if(id!=='menu'){if(joinPromptState)closeJoinPanel();menuMsg('');}
@@ -431,6 +508,7 @@ $('profileMusic').onclick=()=>openLobbyPanel('music','profileMusic');
 $('profileHand').onclick=openHandEditor;
 $('openHand').onclick=openHandEditor;
 function openHandEditor(){
+  quickEmotes.clear();
   if(inGame&&!game?.over||handEditorActive)return;
   stopTryOn();
   handEditorActive=true;
@@ -873,9 +951,11 @@ function makeLink(quiet = false, iceServers = null, forceRelay=false) {
     canResume: () => !searching && !!names.host && !!names.guest,
     keepRoom: () => me === 'host' && (matchKind === 'private' || (matchKind === 'random' && !names.guest)),   // a private room outlives its guest; a waiting random host survives an aborted probe
     canReplaceSeat: () => me === 'host' && matchKind === 'private' && !inGame,       // nothing to protect between fights
-    onSeatReplaced: () => { names.guest = ''; ready.guest = false; pendingGuest = null; guestToken = null; netBadge(''); },
+    onSeatReplaced: () => { quickEmotes.reset(); names.guest = ''; ready.guest = false; pendingGuest = null; guestToken = null; netBadge(''); },
     onSeatFreed: reason => hostSeatFreed(reason),
     onReconnecting: expires => {
+      quickEmotes.clear();
+      refreshEmoteControls();
       reconnectNotice(expires);
       matchTrace('transport-interrupted');
       if(inGame&&!game?.over){
@@ -1416,6 +1496,7 @@ function backToLobby(msg, keepGuest = false, keepReady = false) {
 }
 
 function onReconnected() {
+  refreshEmoteControls();
   if(rejoinInFlight&&!inGame)return;
   netBadge('');
   matchTrace('transport-restored');
@@ -1549,6 +1630,9 @@ $('rejectBtn').onclick = () => {
 
 function onMessage(m) {
   switch (m.t) {
+    case 'quick-emote':
+      quickEmotes.receive(m);
+      break;
     case 'fighter-look':
       if(me&&names.host&&names.guest&&!inGame){opponentFighter=cleanFighterLook(m.fighter);rememberFriendFighter(matchFriends.state?.other||friendOpponentId);if(currentScreen==='lobby')renderLobbyFighters();}
       break;
@@ -1943,6 +2027,7 @@ function renderLobbyFighters(){
 }
 
 function renderLobby() {
+  refreshEmoteControls();
   refreshMatchFriends();
   const random = matchKind === 'random';
   const canShare=matchKind==='private'&&me==='host'&&!!roomCodeRaw;
@@ -2114,7 +2199,7 @@ $('friendShare').onclick=()=>{
   if(service.user?.code)return shareInvitation('friend',service.user.code,'Add me in Finger Fight!',$('socialMsg'));
 };
 $('leaveBtn').onclick = () => { if (askLeave(currentScreen)) leave(); };
-$('gameMenuBtn').onclick=()=>{$('gameReconnect').hidden=!link||link.closed;$('gameMenu').hidden=!$('gameMenu').hidden;};
+$('gameMenuBtn').onclick=()=>{quickEmotes.close();$('gameReconnect').hidden=!link||link.closed;$('gameMenu').hidden=!$('gameMenu').hidden;};
 $('gameReconnect').onclick=()=>{
   if(!link||link.closed)return;
   $('gameMenu').hidden=true;
@@ -4779,6 +4864,7 @@ $('againBtn').onclick = () => {
 // Reset
 // ---------------------------------------------------------------------------------------------
 function resetAll() {
+  quickEmotes.reset();
   clearLightningUi();
   opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;peerIdleFive=false;peerLightning=false;
   peerContactCard=null;myContactCard=null;matchFriends.clear();friendInvites.reset();
@@ -4865,6 +4951,7 @@ function pausePracticeCamera(){
 }
 
 const camOff = () => {
+  quickEmotes.clear();
   if(!pausePracticeCamera()){
     if(inGame&&round?.phase==='guess')endGuessPhase(!!round.synced);
     if(inGame&&round?.synced&&['intro','armed'].includes(round.phase))abortCameraRound('Camera paused when the app went into the background. Press Ready to retry.');

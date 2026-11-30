@@ -102,7 +102,6 @@ Run the native test with `FF_RTC_MODULES=/tmp/ff-rtc FF_LIGHTNING=1 FF_NORMAL_MA
 
 The guest process reloaded after capturing a gesture in 1.60 seconds. The host process reloaded after a match-ending lightning hit in 17.95 seconds. Both matches completed with the same score on both clients. Separate native runs passed with the feature disabled and with an injected camera preparation abort. The first exploratory network run timed out reconnecting; the later targeted guest drop recovered in 11.99 seconds. The successful reruns establish behavior for those cases without establishing a device failure rate.
 
-
 ## 0.2.59 camera and Lightning rework
 
 The previous live preview relied on separate video and transparent puppet layers. Published frames and snapshots already had a separate compositing path, explaining how captures could remain available with a blank live view. The match view now paints both layers into one canvas with explicit, contained bounds. The exact Android WebView failure has yet to be reproduced here.
@@ -116,3 +115,13 @@ A headless portrait replay with a synthetic camera stream also reproduced “SCI
 For reproducible portrait recordings, start Firefox headless with Marionette listening on port 18260 and run `node tools/record-lightning.mjs`. `FF_RECORD_DIR` sets the output folder. The recorder uses synthetic video and landmarks with the actual UI. Its AVI files are silent and its screenshots and timing traces do not stand in for a physical Android check.
 
 Validation on this candidate passed all 513 Node tests with concurrency limited to four. The uncapped run encountered a libuv polling assertion in the host environment. Three local native WebRTC scenarios passed, including a scored disconnect and recovery. Portrait Firefox recordings cover Rock, Paper, Scissors and a draw using deterministic inputs. Frame review found and corrected hidden announcements, a guide overlapping the HUD, a stale camera badge and a redundant finger-count readout during RPS. The recorder dropped short animation beats under load. Smooth motion, live landmarks, Android WebView compositing and audio playback remain physical-device checks.
+
+## 0.2.60 Quick Emotes
+
+Tap your fighter or the speech-bubble button to open the 12-reaction picker. Private and random live rooms support reactions in the lobby, fight and results. Practice supports local reactions. The match menu has a persistent Mute opponent emotes switch. Reduced motion keeps the art and text with movement disabled.
+
+Reactions use `quick-emote` on the existing adopted peer channel. The receiver checks the room, scene and occupied opposing seat. It enforces a two-second expiry and per-sender cooldown with bounded duplicate tracking. Hand events carry validated cosmetic settings with authored poses supplied exclusively by each client. No photos, tracked landmarks or chat text are sent. Events have no retry, replay, matchmaking effects or scoring authority. Normal banners take presentation priority, and Lightning is given exclusive use of the arena effects layer.
+
+Run the transport campaign with `FF_RTC_MODULES=/tmp/ff-rtc FF_EMOTES=1 FF_NORMAL_MATCHES=1 FF_FAULT_MATCHES=0 node tools/two-client-playtest.mjs`. It checks attribution from both seats, equipped hand configuration, duplicate and wrong-room rejection, cooldown, mute, expiry across transport recovery and results delivery. Browser checks use a synthetic camera. Touch accessibility and rendering performance still need a physical Android check.
+
+Separate multiplayer stability work remains open for divergent live checkpoints, random-match reload, and physical Android network switching and suspension. These issues do not gate cosmetic reactions.
