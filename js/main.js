@@ -40,7 +40,7 @@ import { hsvToHex, hexToHsv, drawSV, svAt } from './colorpick.js';
 import { unlockItem, unlockLabel, unlockProviderName } from './unlock.js';
 import { ParticleSystem } from './particles.js';
 import {
-  NAME_MAX, DEFAULTS, normalizeSettings, newGame, pointerFor, other, resolveRound, applyResult, describe,
+  NAME_MAX, DEFAULTS, normalizeSettings, newGame, pointerFor, other, resolveRound, applyResult,
   sanitizeName, validGuessMsg, validReveal, viewOf, safeViewOf, isSafeView, cameraWarning, RANDOM_SLOTS, RUDE_GESTURES, effectiveMax, effectiveMin, liveRoundSeconds, withoutLivePacing, autoCameraWanted, HIT_MS, newIdle, trackIdle, IDLE_ROUNDS, LEGACY_IDLE_ROUNDS,
 } from './logic.js';
 import { cleanName, uniqueName, flagEmoji, countryCode, countryFromText, isObscene } from './names.js';
@@ -53,6 +53,7 @@ import {InviteNotifications} from './notifications.js';
 import {completeNativeSignIn,cancelNativeSignIn,isNative} from './native-auth.js';
 
 const missingIds = [];
+let runtimeTrace;
 /** A missing element must not stop the whole script (every handler after it would stay dead); it is reported on screen instead. */
 const $ = id => document.getElementById(id) || (missingIds.push(id), document.createElement('div'));
 
@@ -60,7 +61,8 @@ const $ = id => document.getElementById(id) || (missingIds.push(id), document.cr
 function showFatal(e) {
   const text = String(e?.message || e || 'unknown error');
   if (/ResizeObserver|^Script error/i.test(text)) return;
-  console.warn('[FingerFight] runtime failure', e?.name||'Error');
+  console.warn('[FingerFight] runtime failure', e?.name||'Error', e?.stack);
+  runtimeTrace?.('runtime-failure',e);
   for (const id of ['camStatus', 'lobbyMsg', 'menuMsg']) { const m=$(id);m.textContent='Something went wrong. Check match diagnostics for details.';m.classList.add('err'); }
 }
 globalThis.addEventListener?.('error', ev => showFatal(ev.error || ev.message));
@@ -390,6 +392,9 @@ $('volSlider').oninput = e => { sfx.unlock(); sfx.setVolume(Number(e.target.valu
 $('volSlider').onchange = () => sfx.ui();
 renderSound();
 // every button gets a small tap sound (capture phase, so it also covers buttons built later)
+// A regular browser may still require the first interaction; it can be anywhere on the menu.
+document.addEventListener?.('pointerdown', () => sfx.unlock(), {capture:true,once:true});
+document.addEventListener?.('keydown', () => sfx.unlock(), {capture:true,once:true});
 document.addEventListener?.('click', e => { if (e.target?.closest?.('button')) { sfx.unlock(); sfx.ui(); } }, true);
 fx.initFx($('matchStage'));
 
@@ -3309,6 +3314,7 @@ function startGame(restored=null) {
   serverMatchUsed=true;if(!restored)saveSession();
   token++;
   inGame = true;
+  practiceRoundPending=false;
   $('matchRecordStatus').hidden=true;$('matchRecordStatus').textContent='';
   game = newGame(settings);
   if(restored){game={...game,round:restored.round.n,health:restored.health};idle=restored.idle||newIdle();}
@@ -3407,6 +3413,8 @@ if(typeof ResizeObserver==='function'){
 function setMatchPhase(phase){
   const mid=$('mid');
   mid.dataset.phase=phase;
+  $('handWarning').hidden=true;
+  $('handWarning').replaceChildren();
   const choosing=phase==='intro'||phase==='tracking';
   $('matchStage').classList.toggle('sparring',choosing);
   $('roleDemo').hidden=phase!=='intro'||round.n>2;
@@ -3419,6 +3427,12 @@ function setMatchPhase(phase){
   }
 }
 
+function showHandWarning(text){
+  const notice=$('handWarning');
+  notice.hidden=!text;
+  if(notice.textContent!==text)notice.textContent=text;
+}
+
 function showDetectedHand(has,count){
   const max=curMax(),min=curMin();
   const state=!has?'missing':count>max?'over-limit':count<min?'outside':'found';
@@ -3428,8 +3442,9 @@ function showDetectedHand(has,count){
   readout.dataset.raw=String(count);
   readout.dataset.state=state;
   $('liveCount').textContent=value;
+  if(round?.phase==='guess')showHandWarning(!has?'No hand detected · Show your hand':'');
   $('liveCountLabel').textContent=state==='over-limit'?'Effective count · '+count+' fingers detected · Maximum '+max
-    :state==='found'?'Fingers detected':has?'Show at least '+min:'No hand detected. Show your hand.';
+    :state==='found'?'Fingers detected':has?'Show at least '+min:'No hand detected';
 }
 
 function renderHp(side, flashFrom = null) {
@@ -3445,6 +3460,7 @@ function renderHp(side, flashFrom = null) {
 const usesCameraClock=()=>peerCameraClock||matchKind==='computer'&&!SIM;
 function nextRound() {
   if(!inGame||game.over||peerInputAck&&(link?.grace||round?.lockedInput&&!round.inputAcknowledged))return;
+  if(matchKind==='computer'&&usesCameraClock()&&appInBackground()){practiceRoundPending=true;return;}
   const n=game.round+1;
   const message={t:'round',n,...(usesCameraClock()?{ticket:Date.now().toString(36)+'-'+token,sent:Date.now()}:{})};
   send(message);
@@ -3452,6 +3468,9 @@ function nextRound() {
 }
 
 const LEGACY_INTRO_MS=4100;
+const RANGE_NOTICE_MS=2200;
+let practiceRoundPending=false, nativeBackground=false;
+const appInBackground=()=>document.hidden||nativeBackground;
 function beginRound(n,clock={}){
   token++;
   game.round=n;
@@ -3502,15 +3521,12 @@ function beginRound(n,clock={}){
     $('rangeChangeNumbers').textContent=previous+' → '+max;
     $('rangeChange').hidden=false;
     sfx.whoosh();
-    later(1300,()=>{$('rangeChange').hidden=true;});
+    later(RANGE_NOTICE_MS,()=>{$('rangeChange').hidden=true;});
   }else $('rangeChange').hidden=true;
   if(synced){
     // Let the existing role/reduced-range graphics play while the hardware starts.
-    round.presentationUntil=Date.now()+(previous>max?1300:n===1?950:0);
-    later(CAMERA_READY_TIMEOUT_MS,()=>{
-      if(round?.phase==='intro'||round?.phase==='armed')abortCameraRound('Camera readiness timed out. Check camera access and press Ready to retry.');
-    });
-    void prepareUsableCamera(cam,round);
+    round.presentationUntil=Date.now()+(previous>max?RANGE_NOTICE_MS:n===1?950:0);
+    startCameraPreparation();
   }else{
     releaseCamera();
     if(n===1&&!SIM&&!document.hidden&&cam)round.cameraPrep=prepareRoundCamera(cam);
@@ -3519,14 +3535,23 @@ function beginRound(n,clock={}){
   }
 }
 
+function startCameraPreparation(){
+  later(CAMERA_READY_TIMEOUT_MS,()=>{
+    if(round?.phase==='intro'||round?.phase==='armed')abortCameraRound('Camera readiness timed out. Check camera access and press Ready to retry.');
+  });
+  void prepareUsableCamera(cam,round);
+}
+
 function abortCameraRound(message,notify=true){
   if(!inGame||!round?.synced||round.resolved)return;
+  if(appInBackground()&&pausePracticeCamera()){releaseCamera();return;}
   if(notify)send({t:'camera-abort',n:round.n,ticket:round.ticket});
   backToLobby(message,true);
 }
 
 async function prepareUsableCamera(target,activeRound){
-  const active=()=>round===activeRound&&round.phase==='intro'&&cam===target&&inGame&&!document.hidden;
+  const attempt=token;
+  const active=()=>attempt===token&&round===activeRound&&round.phase==='intro'&&cam===target&&inGame&&!appInBackground();
   const cameraStart=performance.now();
   const ready=()=>{
     if(!active()||activeRound.localReady)return;
@@ -3563,8 +3588,8 @@ async function prepareUsableCamera(target,activeRound){
     const onFrame=target.onFrame;
     target.onFrame=sample=>{
       if(!active())return;
-      onFrame(sample);
       target.onFrame=onFrame;
+      try{onFrame?.(sample);}catch(error){matchTrace('camera-readout-failure',error);}
       $('camBox').classList.remove('camera-starting');
       camIndicator(true);
       $('cameraPrepLine').textContent=matchKind==='computer'?'Get ready…':'Waiting for both cameras…';
@@ -3596,13 +3621,14 @@ function scheduleCameraRound(start){
   matchTrace('timer-armed');
   $('cameraPrepLine').textContent='Get ready…';
   round.startsAt=start;
-  round.endsAt=start+round.seconds*1000;
+  round.endsAt=start+(round.practiceRemaining??round.seconds*1000);
+  delete round.practiceRemaining;
   later(Math.max(0,start-Date.now()),()=>{
     if(round?.phase!=='armed')return;
     if(me==='host'&&matchKind!=='computer'&&!round.peerArmed){
       abortCameraRound('Your opponent could not start the round. Press Ready to retry.');return;
     }
-    if(document.hidden){abortCameraRound('Camera paused when the app went into the background. Press Ready to retry.');return;}
+    if(appInBackground()){abortCameraRound('Camera paused when the app went into the background. Press Ready to retry.');return;}
     round.phase='guess';
     round.openedAt=performance.now();
     matchTrace('timer-start');
@@ -3610,6 +3636,8 @@ function scheduleCameraRound(start){
     setMatchPhase('tracking');
     $('cameraPrepLine').hidden=true;
     $('flipBtn').disabled=SIM||round.cameraUnavailable;
+    $('liveReadout').dataset.state='';
+    if(!SIM)showDetectedHand(false,0);
     runTimer(round.seconds);
     try{sfx.roundStart();}catch(error){matchTrace('round-sound-failure',error);}
   });
@@ -3809,6 +3837,7 @@ function matchTrace(event,error){
   if(matchDiagnostics.length>MATCH_DIAGNOSTICS_LIMIT)matchDiagnostics.shift();
   if(error)console.warn('[FingerFight]',entry);
 }
+runtimeTrace=matchTrace;
 $('copyMatchDiagnostics').hidden=!matchDebug;
 $('copyMatchDiagnostics').onclick=async()=>{
   try{await navigator.clipboard.writeText(JSON.stringify(matchDiagnostics,null,2));$('copyMatchDiagnostics').textContent='Diagnostics copied';}
@@ -3958,7 +3987,7 @@ function tryResolve() {
   const verdict = trackIdle(idle, away, liveIdleLimit());
   idle = verdict.idle;
   if (verdict.forfeit && !game.over && !keepIdleGrace()) game = { ...game, over: true, winner: other(verdict.forfeit), forfeit: verdict.forfeit };
-  if (verdict.warn.includes(me)) later(2200, () => showBanner('Hand out of view', keepIdleGrace()?'Move your hand into the camera view.':'Show your hand next round to stay in the match.', 2200, 'crit'));
+  if(verdict.warn.includes(me))round.idleWarning=true;
   matchTrace('round-resolved');
   if(peerInputAck)saveSession();
   playResult(result, reveal, before);
@@ -4002,7 +4031,7 @@ function showReveal(pointer, reveal, guessMsg) {
     context.replaceChildren(el('b','',showing?'Fingers shown':'Guess'),
       el('strong','revealed-count',missing?'–':String(showing?reveal.count:guessMsg.guess)));
     if(RUDE_GESTURES.includes(msg.gesture)&&!hideRude)context.append(el('span','',GESTURE_NAMES[msg.gesture]));
-    if(missing)context.append(el('small','',showing?'Hand out of view':'No guess recorded'));
+    if(missing&&side!==me)context.append(el('small','',showing?'Hand out of view':'No guess recorded'));
   }
 }
 
@@ -4038,7 +4067,6 @@ function spark(side, strong, damage) {
 }
 
 function playResult(result, reveal, before) {
-  const text = describe(result, round.pointer, me);
   if (!result.target) {
     finishRound(round.synced?2100:2800);
     streak = { side: null, n: 0 };
@@ -4054,7 +4082,7 @@ function playResult(result, reveal, before) {
       });
     }else{
       sfx.miss();
-      later(500,()=>showBanner(result.reason==='nohand'?'Hand out of view':'No guess',text,2000));
+      later(500,()=>showHandWarning(round.idleWarning?(keepIdleGrace()?'Show your hand next round.':'Show your hand next round to stay in the match.'):result.reason==='nohand'?'Hand out of view':'No guess recorded'));
     }
     return;
   }
@@ -4300,6 +4328,7 @@ function resetAll() {
 
 setBackground(fav.bg);
 show('menu');
+if(isNative()&&!document.hidden)sfx.unlock();
 updateRejoin();
 // A reload (or the browser killing the tab) must not end a private match: pick the session up again by itself.
 const resumeSavedRoom=()=>{if(loadSession()&&!SIM&&!link&&!searching&&!joinPromptState&&!sharedRoom&&!sharedFriend&&!sharedTurn&&!notificationLink&&currentScreen==='menu')void $('rejoinBtn').onclick();};
@@ -4330,15 +4359,64 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location
 }
 
 // The camera must never stay on in the background: leave the page (home button, app switch, screen off) and it goes dark.
+function pausePracticeCamera(){
+  if(!inGame||matchKind!=='computer'||!round?.synced||!['intro','armed','guess'].includes(round.phase))return false;
+  if(round.phase==='guess')round.practiceRemaining=Math.max(0,round.endsAt-Date.now());
+  else if(round.phase==='armed')round.practiceRemaining=round.endsAt-round.startsAt;
+  token++;
+  roundTick?.();
+  round.phase='practice-paused';
+  setMatchPhase('paused');
+  $('cameraPrepLine').hidden=false;
+  $('cameraPrepLine').textContent='Practice paused';
+  matchTrace('practice-paused');
+  return true;
+}
+
 const camOff = () => {
-  if(inGame&&round?.phase==='guess')endGuessPhase(!!round.synced);
-  if(inGame&&round?.synced&&['intro','armed'].includes(round.phase))abortCameraRound('Camera paused when the app went into the background. Press Ready to retry.');
+  if(!pausePracticeCamera()){
+    if(inGame&&round?.phase==='guess')endGuessPhase(!!round.synced);
+    if(inGame&&round?.synced&&['intro','armed'].includes(round.phase))abortCameraRound('Camera paused when the app went into the background. Press Ready to retry.');
+  }
   if(round?.phase==='intro')round.cameraPrep=null;
   if(tryOn.on)stopTryOn();
   releaseCamera();
 };
-document.addEventListener?.('visibilitychange', () => { if (document.hidden) camOff(); else {deadlines.flush();roundTick?.();link?.nudge?.();redrawThumbnails();renderViewPreview(effectiveStyle().mode);} });
-globalThis.addEventListener?.('pagehide', ()=>{saveSession();camOff();});
+
+function resumeMatchView(){
+  if(appInBackground())return;
+  if(inGame&&round?.phase==='practice-paused'){
+    round.phase='intro';
+    round.localReady=false;
+    round.presentationUntil=Date.now();
+    setMatchPhase('intro');
+    startCameraPreparation();
+    matchTrace('practice-resumed');
+  }else if(inGame&&practiceRoundPending){
+    practiceRoundPending=false;
+    nextRound();
+  }
+  deadlines.flush();
+  roundTick?.();
+  link?.nudge?.();
+  redrawThumbnails();
+  renderViewPreview(effectiveStyle().mode);
+}
+document.addEventListener?.('visibilitychange',()=>{if(appInBackground())camOff();else resumeMatchView();});
+globalThis.addEventListener?.('pagehide',()=>{saveSession();camOff();});
+globalThis.addEventListener?.('pageshow',resumeMatchView);
+globalThis.addEventListener?.('ff-native-background',()=>{
+  nativeBackground=true;
+  sfx.setBackground(true);
+  saveSession();
+  camOff();
+});
+globalThis.addEventListener?.('ff-native-foreground',()=>{
+  nativeBackground=false;
+  sfx.setBackground(!!document.hidden);
+  sfx.unlock();
+  resumeMatchView();
+});
 bindPageFocus(document, globalThis);                          // sound stops with the page (hidden tab, another app in front, window blurred) and resumes when it is visible AND focused
 globalThis.addEventListener?.('online', () => link?.nudge?.());       // wifi / 4G came back: re-open the match link now, not at the next timer
 

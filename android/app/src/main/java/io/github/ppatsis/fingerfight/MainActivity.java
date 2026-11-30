@@ -33,6 +33,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(InstallSetup.class);
         super.onCreate(savedInstanceState);
         if (getBridge() == null) pageReady = true;
+        else getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
         LauncherIcons.schedule(getApplicationContext());
     }
     @Override protected void onNewIntent(Intent intent) {

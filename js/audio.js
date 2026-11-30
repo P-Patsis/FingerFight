@@ -3,7 +3,7 @@ import { ARENA_AUDIO, BACKGROUNDS } from './arena-catalog.js';
 //  - sfx:   arcade-style effects SYNTHESISED here with the Web Audio API (no sound files).
 //  - music: one looping track per arena from assets/audio/, fetched lazily (never blocks the first paint), crossfaded when the
 //           arena changes. A missing or undecodable file is silently skipped: the game just has no music for that arena.
-//  - mute and volume are remembered in localStorage. Audio starts on the first tap, as browsers require.
+//  - mute and volume are remembered in localStorage. Android starts audio on launch. A browser can require an interaction.
 //
 // Graph:  osc/noise -> sfxBus --\
 //                                master -> destination
@@ -18,6 +18,10 @@ let background = false;        // the page is hidden or not focused: all audio (
 function load(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function save(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } }
 function clamp01(v) { return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.45; }
+
+function audioTask(action, pending) {
+  pending?.catch?.(error => console.warn('[FingerFight] audio '+action, error?.name || 'Error'));
+}
 
 function applyVolume() {
   if (master) master.gain.value = muted ? 0 : volume * volume;     // squared: the slider feels even to the ear
@@ -38,8 +42,8 @@ export const sfx = {
         applyVolume();
         music.onUnlocked();
       }
-      if (ctx.state === 'suspended' && !background) ctx.resume();
-      if (background && ctx.state === 'running') ctx.suspend();
+      if (ctx.state === 'suspended' && !background) audioTask('resume',ctx.resume());
+      if (background && ctx.state === 'running') audioTask('suspend',ctx.suspend());
     } catch { /* no audio */ }
   },
   /** The page went to the background (hidden tab, app switched away, window blurred) or came back. Suspending the audio context pauses EVERYTHING
@@ -48,8 +52,8 @@ export const sfx = {
     background = !!on;
     try {
       if (!ctx) return;
-      if (background) { if (ctx.state === 'running') ctx.suspend(); }
-      else if (ctx.state === 'suspended') ctx.resume();
+      if (background) { if (ctx.state === 'running') audioTask('suspend',ctx.suspend()); }
+      else if (ctx.state === 'suspended') audioTask('resume',ctx.resume());
     } catch { /* no audio */ }
   },
   get background() { return background; },
@@ -173,9 +177,9 @@ export const music = {
     current = { index: wantIndex, src, gain };
   },
   stop() { wantIndex = null; loading++; if (ctx) { stopTrack(current, 0.5); current = null; } },
-  onUnlocked() { if (wantIndex !== null) this.setArena(wantIndex); },
+  onUnlocked() { this.resume(); },
   pauseSoon() { if (ctx && current) { stopTrack(current, 0.3); current = null; loading++; } },
-  resume() { if (wantIndex !== null) this.setArena(wantIndex); },
+  resume() { if (wantIndex !== null) audioTask('track',this.setArena(wantIndex)); },
 };
 
 /**

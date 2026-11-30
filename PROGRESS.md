@@ -861,3 +861,10 @@ Newest first.
 ### 0.2.54 recovery playtest
 
 Extended the live connection grace to five minutes and the negotiated idle limit to five consecutive misses. Added a manual, non-reloading reconnect action below Forfeit. See the multiplayer handoff for mixed-version behavior and the pending online score compatibility update.
+
+### 0.2.55 audio and practice resume playtest
+
+- The Android WebView allows launch music to start without tapping a menu. Browser builds unlock audio on the first pointer or keyboard interaction. Async audio failures are handled separately from match errors.
+- Backgrounding a computer match during camera preparation or active input pauses the same round and releases the camera. Returning waits for a new processed frame before restoring the remaining countdown. A not-yet-started practice round waits for the foreground. Confirmed live multiplayer timing keeps its existing policy.
+- The progressive difficulty announcement stays visible for 2.2 seconds. Hand warnings use the HUD above the health bars, alongside the timer during tracking.
+- The camera lifecycle regression backgrounds practice during cold startup and during tracking, advances the test clock by 45 seconds, and checks the camera is off and the same round resumes after a fresh frame. Physical-device audio and app switching still need a playtest.
