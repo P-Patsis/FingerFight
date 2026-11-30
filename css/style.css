@@ -1892,3 +1892,90 @@ body:has(#game:not([hidden])) #netBadge {top:calc(env(safe-area-inset-top) + 42p
   .lightning-stage #bottomFighter {--rps-toward:1;}
 }
 @keyframes rps-backstep {0%,100%{translate:0 0;}46%{translate:calc(var(--rps-toward)*-16px) -14px;}}
+
+/* A composed preview and the native video share the same mirror and contain geometry. */
+#game #camBox {position:absolute;inset:0;}
+#game #bottomContent {position:relative;min-height:0;min-width:0;isolation:isolate;}
+#game #camBox video {opacity:1;z-index:0;}
+#game #camBox canvas {z-index:1;}
+#game #camBox:has(canvas.camera-composited) video {opacity:0;}
+#game #camBox :is(button,#camCaption) {z-index:2;}
+#game #roleLabel.rps-locked b {color:#d8ffa1;text-shadow:0 0 10px #8fd764;}
+
+/* Stage announcements use one envelope. Camera, health and timer layers remain in place. */
+#game #banner.arena-announcement > :is(b,small),#rangeChange:not([hidden]) {
+  animation:arena-type var(--announce-ms,2200ms) linear both;
+}
+@keyframes arena-type {
+  0%{opacity:0;transform:translateY(-15px) scale(.73);}
+  13%{opacity:1;transform:translateY(0) scale(1.09);}
+  22%,83%{opacity:1;transform:none;}
+  100%{opacity:0;transform:translateY(5px) scale(.98);}
+}
+#game:has(#mid[data-phase="intro"]) #matchStage #banner.round-start {display:flex;}
+#game #banner.round-start b {font-size:clamp(21px,6.4vw,34px);}
+#rangeChange {background:linear-gradient(120deg,#151020f5,#603a24f5);box-shadow:0 4px 0 #35142a,0 0 21px #ffc36a65;letter-spacing:.04em;}
+
+body:has(#game:not([hidden]) .lightning-stage) #scenery {filter:brightness(.54) saturate(.64) hue-rotate(13deg);}
+body:has(#game:not([hidden])) #scenery {transition:filter .65s ease;}
+.lightning-stage {--storm-blue:#a8dcff;}
+.rps-weather {display:none;position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden;}
+.lightning-stage .rps-weather {display:block;background:radial-gradient(ellipse at 55% 35%,#658cff18,transparent 70%);}
+.rps-weather i {
+  position:absolute;top:0;height:89%;width:clamp(18px,8vw,54px);
+  background:linear-gradient(180deg,#effaff 8%,#8cceff 55%,#9c96f800);
+  clip-path:polygon(61% 0,28% 28%,69% 26%,29% 55%,56% 51%,15% 100%,75% 43%,49% 45%,96% 19%,49% 22%,77% 0);
+  transform:rotate(7deg);opacity:.22;animation:storm-edge 1.65s ease-out infinite;
+}
+.rps-weather i:nth-child(1){left:2%;}
+.rps-weather i:nth-child(2){right:2%;transform:scaleX(-1) rotate(4deg);animation-delay:.58s;}
+.rps-weather i:nth-child(3){left:18%;top:9%;height:38%;opacity:.12;animation-delay:.94s;}
+@keyframes storm-edge {0%,100%{opacity:.21;}12%{opacity:.78;}24%{opacity:.39;}36%{opacity:.56;}60%{opacity:.27;}}
+#game #matchStage.lightning-stage #banner.arena-announcement:is(.lightning-warning,.lightning-title,.lightning-explain,.lightning-cue,.lightning-reveal,.lightning-move){
+  display:flex;inset:12% 5% auto;justify-content:center;z-index:10;
+}
+#game .lightning-stage #banner b{
+  color:#fff0ae;-webkit-text-stroke-color:#232950;
+  text-shadow:0 4px #171737,0 0 11px #6eb4ff,0 0 21px #6a80db;
+}
+#game .lightning-stage #banner:is(.lightning-warning,.lightning-title,.lightning-cue) b{
+  font-size:clamp(33px,10.8vw,62px);line-height:.94;letter-spacing:.04em;
+}
+#game .lightning-stage #banner.lightning-warning b{color:#e4f3ff;}
+#game .lightning-stage #banner.lightning-explain b{font-size:clamp(22px,6.8vw,39px);}
+#game .lightning-stage #banner.lightning-reveal b{font-size:clamp(26px,8.6vw,48px);}
+#game .lightning-stage #banner.lightning-move{top:5%;}
+.rps-poses{display:flex;justify-content:center;gap:7px;margin-top:6px;}
+.rps-pose{
+  border:1px solid #aabfff9e;border-radius:6px;box-shadow:0 0 8px #7898e668;
+  background:#161d34e8;display:grid;justify-items:center;padding:3px 4px;color:#ffe4a7;
+  font:800 clamp(8px,2.65vw,13px)/1.1 system-ui;
+}
+.rps-pose canvas{width:clamp(34px,11vw,67px);height:clamp(33px,7.1dvh,63px);object-fit:contain;}
+#game #matchStage[data-rps-cue="explain"] #timerWrap{visibility:hidden;}
+#game:has(.lightning-stage) #liveReadout{display:none;}
+.rps-winner{outline:2px solid #ffe085;box-shadow:0 0 14px #bcdfff99!important;}
+.rps-medal{outline:1px solid #ffd36b;outline-offset:-1px;background:#2c2947;}
+.rps-history .cg-n{
+  background:linear-gradient(110deg,#2b2247,#484274,#271c40);
+  box-shadow:0 0 8px #768eff8c;color:#fff1b4;letter-spacing:.055em;padding:4px 1px;
+}
+.rps-history .rps-result{background:#151a2a;padding:5px 3px;}
+/* Additional limb accents and a clear planted impact silhouette. */
+.match-stage[data-rps="paper"] .rps-attack .arm-l{transform-origin:center top;animation:rps-palm-follow 2.1s ease both;}
+.match-stage[data-rps="paper"] .rps-attack .leg-r{transform-origin:center top;animation:rps-spin-finish 2.1s ease both;}
+.match-stage .rps-clash .arm-r{transform-origin:98px 62px;animation:rps-clash-arm 2.1s ease both;}
+@keyframes rps-palm-follow{0%,100%{rotate:0deg;}28%,46%{rotate:-100deg;}36%,56%{rotate:-20deg;}}
+@keyframes rps-spin-finish{0%,45%,78%,100%{rotate:0deg;}57%{rotate:35deg;}63%,68%{rotate:-67deg;}}
+@keyframes rps-clash-arm{0%,26%,82%,100%{rotate:0deg;}42%{rotate:-110deg;}60%,67%{rotate:-85deg;}}
+@media(prefers-reduced-motion:reduce){
+  #game #banner.arena-announcement > :is(b,small),#rangeChange:not([hidden]),.rps-weather i,
+  .match-stage .rps-attack :is(.arm-l,.leg-r),.match-stage .rps-clash .arm-r{animation:none;}
+}
+
+/* Keep the three gesture references above the health HUD at portrait sizes. */
+#game #matchStage.lightning-stage #banner.lightning-explain {top:4%;inset-inline:3%;}
+#game #banner.lightning-explain b {font-size:clamp(18px,5.5vw,31px);text-wrap:nowrap;}
+#game #banner.lightning-explain small {max-width:100%;margin-top:3px;}
+#game #banner.lightning-explain .rps-poses{margin-top:4px;}
+#game #banner.lightning-explain canvas{height:clamp(24px,5.25dvh,47px);}

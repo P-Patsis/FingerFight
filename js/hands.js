@@ -210,6 +210,15 @@ export class HandCam {
         this.samples.push(s);
         if (this.samples.length > SAMPLES) this.samples.shift();
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        if(this.matchPreview){
+          try{
+            this.ctx.drawImage(v,0,0,this.canvas.width,this.canvas.height);
+            this.canvas.classList?.add('camera-composited');
+          }catch{
+            // Keep drawing the puppet and let the underlying video show through.
+            this.canvas.classList?.remove?.('camera-composited');
+          }
+        }
         s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds);
         const t2 = performance.now();
         this.timing = { detect: this.timing.detect * 0.8 + (t1 - t0) * 0.2, draw: this.timing.draw * 0.8 + (t2 - t1) * 0.2 };
@@ -323,7 +332,13 @@ export class HandCam {
     pts.forEach((lm,i)=>drawPuppetHand(ctx,lm,rec.skin,rec.layers,backs?.[i],dynamics?.[i],nails?.[i],normals?.[i],{overlayOnly:true}));
   }
 
+  setMatchPreview(enabled){
+    this.matchPreview=enabled;
+    if(!enabled)this.canvas.classList?.remove?.('camera-composited');
+  }
+
   pause() {
+    this.canvas.classList?.remove?.('camera-composited');
     this.running = false;this.runId=(this.runId||0)+1;
     this.cloak.clear();
     this.comic.clear();
@@ -341,6 +356,7 @@ export class HandCam {
 
   /** Pause + camera off + forget the frames. The camera is opened again (startCamera) only for the next guess window. */
   release() {
+    this.setMatchPreview(false);
     this.pause();
     this.stopCamera();
     this.samples = [];this.puppetBroken=false;this.hd=[];
@@ -353,7 +369,7 @@ export class HandCam {
    * one of VIEWS. Always returns the structured finger data (`hands`, and `lm` landmarks) so the receiver can draw a
    * cartoon or skeleton itself; `photo` is a JPEG only for the photo-based modes, otherwise ''.
    */
-  snap(style = {}, {freshnessMs, min=0, now=performance.now(), sample=null}={}) {
+  snap(style = {}, {freshnessMs, min=0, now=performance.now(), sample=null, withNumbers=true}={}) {
     const mode = viewOf(style.mode);
     const recent = this.samples.slice(-Math.round(TUNING.frames));
     const candidates=sample?[sample]:freshnessMs===undefined?recent:this.samples;
@@ -393,7 +409,7 @@ export class HandCam {
     const photoMode = mode.startsWith('photo-');
     let photo='';
     if(photoMode&&hands.length&&(freshnessMs===undefined||recent.at(-1)?.has&&now-best.at<=180)){
-      try{photo=this.#photo(hands,states,mode,ar,skinIdOf(style.skin),style.stack,style.baseColor,style.skel,backs,style.skelStyle,nails,points,screenNormals);}
+      try{photo=this.#photo(hands,states,mode,ar,skinIdOf(style.skin),style.stack,style.baseColor,style.skel,backs,style.skelStyle,nails,points,screenNormals,withNumbers);}
       catch(error){console.warn('[FingerFight] round photo unavailable',error?.name||'Error');}
     }
     // photo-based views without a photo (no hand) are shown as a cartoon by the receiver
@@ -401,7 +417,7 @@ export class HandCam {
     return { count, gesture, noHand, photo, view: mode, skin: skinIdOf(style.skin), ...genWire(skinIdOf(style.skin)), ...(style.skin === 'comic' && this.comic.snapshot().length ? { cb: this.comic.snapshot(mirror) } : {}), lay: stackToWire(style.stack), bc: cleanColor(style.baseColor), sk: cleanColor(style.skel) || undefined, ss: cleanSkelStyle(style.skelStyle) || undefined, bk: backs.some(x => x !== undefined) ? backs.map(x => (x === undefined ? null : x)) : undefined, hands: states, lm, ar, dz: depths.some(Boolean)?depths:undefined, nv:nails.some(Boolean)?nails:undefined, pd:renderDepth.some(Boolean)?renderDepth:undefined, nf:screenNormals.some(Boolean)?screenNormals.map(frame=>frame?.map(n=>n&&[n.x,n.y,n.z].map(v=>Math.round(v*100)))??null):undefined };
   }
 
-  #photo(hands, states, mode, ar, skinId, stack, baseColor, skel = null, backs = [], skelStyle = null, nails = null, points = null, normals = null) {
+  #photo(hands, states, mode, ar, skinId, stack, baseColor, skel = null, backs = [], skelStyle = null, nails = null, points = null, normals = null, withNumbers=true) {
     const v = this.video;
     if (!v.videoWidth) return '';
     const w = PHOTO_WIDTH, h = Math.round((w * v.videoHeight) / v.videoWidth);
@@ -424,7 +440,7 @@ export class HandCam {
     hands.forEach((lm, i) => {
       for (const f of FINGERS) if (states[i] && states[i][f]) { const p = lm[TIP_ID[f]]; tips.push({ finger: f, x: (mirror ? 1 - p.x : p.x) * w, y: p.y * h }); }
     });
-    if (skinId !== 'comic') annotate(ctx, tips, Math.max(8, h * 0.07));
+    if (withNumbers && skinId !== 'comic') annotate(ctx, tips, Math.max(8, h * 0.07));
     return c.toDataURL('image/jpeg', 0.6);
   }
 }

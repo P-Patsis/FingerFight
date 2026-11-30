@@ -206,3 +206,51 @@ test('a live guest acknowledges only a ready camera and starts on the host deadl
   $('leaveBtn').onclick();
   host.destroy();
 });
+
+test('a scissors lock survives image capture crossing the acquisition deadline', async()=>{
+  const {makeHand}=await import('./helpers.js');
+  const {Computer}=await import('../js/computer.js');
+  const choose=Computer.prototype.lightning;
+  Computer.prototype.lightning=()=> 'paper';
+  await $('computerBtn').onclick();
+  $('shrinkBtn').onclick();
+  await $('startBtn').onclick();
+  try{
+    advance(300);
+    for(let n=1;n<=2;n++){
+      await until(()=>camera?.running,'normal camera');
+      frame(false);
+      if(n===1)advance(960);
+      await until(()=>phase()==='tracking','normal round ready');
+      advance(n===1?6001:5001);
+      assert.equal(phase(),'result');
+      advance(2300);
+    }
+    assert.equal($('roundLabel').textContent,'LIGHTNING ROUND');
+    await until(()=>camera?.running,'lightning camera');
+    frame(false);
+    advance(2010);
+    await until(()=>phase()==='tracking','lightning tracking');
+    const openBefore=opens;
+    advance(7350);
+    const snap=camera.snap;
+    camera.snap=()=>{clock+=100;throw Error('synthetic image capture failure');};
+    try{
+      const scissors=makeHand({index:true,middle:true});
+      camera.onFrame({has:true,hands:[scissors],at:10});
+      camera.onFrame({has:true,hands:[scissors],at:90});
+      camera.onFrame({has:true,hands:[scissors],at:180});
+      assert.match($('roleLabel').children[0].textContent,/GESTURE LOCKED/);
+      assert.equal(camera.cameraOn,true,'camera stays active while the window is actionable');
+      advance(0);
+      assert.equal(phase(),'result');
+      assert.equal($('roleLabel').children[0].textContent,'SCISSORS');
+      advance(3500);
+      assert.equal($('roundLabel').textContent,'ROUND 3');
+      assert.equal(opens,openBefore,'the stream is reused after Lightning');
+    }finally{camera.snap=snap;}
+  }finally{
+    Computer.prototype.lightning=choose;
+    $('leaveBtn').onclick();
+  }
+});

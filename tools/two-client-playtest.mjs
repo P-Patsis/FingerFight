@@ -245,7 +245,7 @@ async function campaign(){
             await advanceToOpen(3,2200);
             const hidden=await all('state');
             assert.ok(hidden.every(x=>x.lightning&&!x.lightning.revealed&&x.regularRound===2&&x.history===2));
-            await tick(2400);
+            await tick(4400);
             const picks=[process.env.FF_RPS_HOST||'rock',process.env.FF_RPS_GUEST||'scissors'];
             for(const [i,call] of [host,guest].entries())if(picks[i]!=='none')await call('rps',{value:picks[i]});
             if(fault)await interrupt(index,3,'lightning-after-lock');
@@ -253,7 +253,7 @@ async function campaign(){
             const preReveal=await all('state');
             assert.ok(preReveal.every(x=>x.lightning&&!x.lightning.revealed));
             if(process.env.FF_RPS_MESSAGE_FAULT==='1')await guest('rps-fault');
-            await tick(2600);
+            await tick(3000);
             if(process.env.FF_RPS_MESSAGE_FAULT==='1'){
               await wait(s=>s.every(x=>x.phase==='waiting'),'before commitment retry');
               await tick(1100);
@@ -266,7 +266,7 @@ async function campaign(){
             if(process.env.FF_RPS_RESULT_DROP==='1')await interrupt(index,3,'lightning-resolved');
             if(reloadSide&&reloadPhase==='result')await reload(3);
             if(!scored[0].winner){
-              await advanceToOpen(3,2200);
+              await advanceToOpen(3,3500);
               assert.ok((await all('state')).every(x=>!x.lightning&&x.regularRound===3&&x.limit===4));
               await all('input',{count:2,missing:false});
               await tick(3001);
@@ -349,7 +349,7 @@ async function campaign(){
         }
         if(expiration)break;
         assert.equal(wins,1);
-        await tick(2550);
+        await tick(lightning?3500:2550);
         await tick(2900);
         const result=await wait(s=>s.every(x=>x.screen==='over'),'results');
         if(inject&&dropPhase==='over')await interrupt(index,result[0].n,dropPhase);

@@ -101,3 +101,16 @@ The Worker still has no authoritative live snapshot. Private checkpoints retain 
 Run the native test with `FF_RTC_MODULES=/tmp/ff-rtc FF_LIGHTNING=1 FF_NORMAL_MATCHES=1 FF_FAULT_MATCHES=0 node tools/two-client-playtest.mjs`. Set `FF_RPS_HOST` and `FF_RPS_GUEST` to rock, paper, scissors or none. `FF_RPS_MESSAGE_FAULT=1` drops the first commitment and sends a stale and duplicated reveal. The existing reload and drop options can also select lightning phases.
 
 The guest process reloaded after capturing a gesture in 1.60 seconds. The host process reloaded after a match-ending lightning hit in 17.95 seconds. Both matches completed with the same score on both clients. Separate native runs passed with the feature disabled and with an injected camera preparation abort. The first exploratory network run timed out reconnecting; the later targeted guest drop recovered in 11.99 seconds. The successful reruns establish behavior for those cases without establishing a device failure rate.
+
+
+## 0.2.59 camera and Lightning rework
+
+The previous live preview relied on separate video and transparent puppet layers. Published frames and snapshots already had a separate compositing path, explaining how captures could remain available with a blank live view. The match view now paints both layers into one canvas with explicit, contained bounds. The exact Android WebView failure has yet to be reproduced here.
+
+A stable RPS gesture could expire while its capture was being generated. The acquisition now records the lock timestamp and value first, tolerates brief unclassified frames, and retains the lock through tracking loss and phase changes. Diagnostics distinguish classification, stability, lock, submission and resolution, without saving raw images. Focused controller coverage deliberately crosses the deadline during capture and checks that scissors is retained.
+
+Presentation timings are about 2 s of warning during preparation, 2 s of illustrated challenge, a 2.4 s chant and a 3 s acquisition. Reveal holds for 1.25 s before independently timed combo or clash choreography. The first progressive reduction still applies to the next regular round. Native WebRTC on a local signalling broker resolved Rock versus Scissors for both clients with a single hit. The signed debug APK is version 0.2.59-prototype, code 70. Physical Android preview, audio and performance still require verification.
+
+A headless portrait replay with a synthetic camera stream also reproduced “SCISSORS DETECTED” without a lock under slow inference. The stability gate now permits up to 700 ms between matching samples. It still requires three samples, at least 150 ms of stability, and a fresh matching frame within the acquisition window. The native WebRTC harness additionally passed a draw with a dropped commitment and duplicated/stale reveal, and Scissors versus Paper with a host transport interruption after resolution. Both clients retained the same result.
+
+For reproducible portrait recordings, start Firefox headless with Marionette listening on port 18260 and run `node tools/record-lightning.mjs`. `FF_RECORD_DIR` sets the output folder. The recorder uses synthetic video and landmarks with the actual UI. Its AVI files are silent and its screenshots and timing traces do not stand in for a physical Android check.

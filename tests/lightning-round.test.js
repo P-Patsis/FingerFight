@@ -34,8 +34,18 @@ test('a gesture needs successive frames and a stability span, with resets for in
   state=observeRps(state,'rock',155);
   assert.equal(stableRps(state),true);
   assert.equal(stableRps(observeRps(state,'scissors',170)),false);
-  assert.equal(stableRps(observeRps(state,'rock',500)),false);
-  assert.equal(observeRps(state,null,180),null);
+  assert.equal(stableRps(observeRps(state,'rock',1000)),false);
+  assert.equal(observeRps(state,null,180),state);
+  assert.equal(observeRps(state,null,600),null);
+});
+
+test('low inference rates can still establish a fresh, stable scissors gesture',()=>{
+  let state=observeRps(null,'scissors',0);
+  state=observeRps(state,'scissors',480);
+  assert.equal(stableRps(state),false);
+  state=observeRps(state,'scissors',990);
+  assert.equal(stableRps(state),true);
+  assert.equal(stableRps(observeRps(state,'scissors',1800)),false);
 });
 
 test('scheduling follows the active reduction rules and preserves regular roles and explicit disablement',()=>{

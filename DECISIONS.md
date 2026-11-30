@@ -480,3 +480,9 @@ Random queue: the old scan tried the 8 slots one Peer at a time (4-8 s) and then
 - Negotiate Lightning Round support through the existing live capability exchange. Derive its insertion from the active finger-range rules. Keep the normal round counter and idle streak independent.
 - Commit a salted gesture before exposing its reveal and require matching tickets and acknowledgements. Keep rendering, media and audio outside the scoring transition.
 - Preserve a photo-free checkpoint for recovery. Keep regular score submissions compatible with the deployed Worker. A lightning-damage match needs server transcript support before it can be confirmed online.
+
+## 0.2.59 live preview and Lightning presentation
+
+- The match preview draws the video backing and puppet in one canvas using the same source dimensions and mirroring rules as captures. It keeps the existing media stream and detector lifecycle. Native video is the fallback if a frame cannot be drawn.
+- A fresh, stable gesture is committed with its acquisition timestamp before capture or conversion. The round locks once and has an authored puppet fallback if a frame is unavailable. A recognised gesture during the chant or with insufficient stable frames is not a submission.
+- Lightning protocol capability 2 adds the longer synchronized timing. Mixed versions keep ordinary rounds. The client-owned authority applies a result once, and the finishing impact presents that health change later. Camera failure, audio failure and missing images cannot extend the deadline.

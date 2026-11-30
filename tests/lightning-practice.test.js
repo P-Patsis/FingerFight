@@ -32,19 +32,19 @@ test('practice CPU commits its own gesture, Lightning deals one hit, and normal 
   }
   assert.equal(choices,1);
   assert.equal($('roundLabel').textContent,'LIGHTNING ROUND');
-  advance(1200);
+  advance(2000);
   const pick=value=>$('bottomContent').querySelectorAll('[data-rps]').find(b=>b.dataset.rps===value)?.onclick();
   pick('paper');
-  advance(2450);
+  advance(4450);
   pick('rock');
   pick('paper');
   const hit=sfx.hit;
   sfx.hit=()=>{throw Error('test audio failure');};
-  advance(2550);
+  advance(2950);
   assert.equal($('mid').dataset.phase,'result');
-  try{advance(1400);}finally{sfx.hit=hit;}
+  try{advance(1250);advance(1400);}finally{sfx.hit=hit;}
   assert.equal($('topHp').children.filter(i=>i.classList.contains('lost')).length,1);
-  advance(710);
+  advance(810);
   assert.equal($('roundLabel').textContent,'ROUND 3');
   assert.match($('roleLabel').children[0].textContent,/YOUR TURN TO CHOOSE/);
   assert.equal(choices,1);

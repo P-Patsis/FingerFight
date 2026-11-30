@@ -176,6 +176,19 @@ export const music = {
     stopTrack(current, FADE_S);
     current = { index: wantIndex, src, gain };
   },
+  setLightning(active) {
+    if(!ctx||!musicBus)return;
+    const now=ctx.currentTime;
+    const gain=musicBus.gain;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(gain.value,now);
+    gain.linearRampToValueAtTime(active ? 0.12 : 0.35,now+.3);
+    if(active&&!muted){
+      for(const [index,note] of [98,147,131,196,185,294].entries()){
+        sfx.tone(note,.23,'triangle',.07,null,.22+index*.19);
+      }
+    }
+  },
   stop() { wantIndex = null; loading++; if (ctx) { stopTrack(current, 0.5); current = null; } },
   onUnlocked() { this.resume(); },
   pauseSoon() { if (ctx && current) { stopTrack(current, 0.3); current = null; loading++; } },
