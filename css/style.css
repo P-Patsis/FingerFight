@@ -1975,7 +1975,7 @@ body:has(#game:not([hidden])) #scenery {transition:filter .65s ease;}
 
 /* Keep the three gesture references above the health HUD at portrait sizes. */
 #game #matchStage.lightning-stage #banner.lightning-explain {top:4%;inset-inline:3%;}
-#game #banner.lightning-explain b {font-size:clamp(18px,5.5vw,31px);text-wrap:nowrap;}
+#game #matchStage #banner.lightning-explain b {font-size:clamp(18px,5.5vw,31px);text-wrap:nowrap;}
 #game #banner.lightning-explain small {max-width:100%;margin-top:3px;}
 #game #banner.lightning-explain .rps-poses{margin-top:4px;}
 #game #banner.lightning-explain canvas{height:clamp(24px,5.25dvh,47px);}
