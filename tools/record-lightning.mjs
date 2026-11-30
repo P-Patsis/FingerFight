@@ -76,7 +76,11 @@ let closeSession;
 try{
   const pending=new Map();
   let id=0,buffer=Buffer.alloc(0),hello;
-  const greeting=new Promise((resolve,reject)=>{hello=resolve;socket.once('error',reject);});
+  const greeting=new Promise((resolve,reject)=>{
+    hello=resolve;
+    socket.once('error',reject);
+    socket.once('close',()=>reject(Error('Firefox closed the recording connection before opening a session.')));
+  });
   socket.on('data',chunk=>{
     buffer=Buffer.concat([buffer,chunk]);
     for(;;){
