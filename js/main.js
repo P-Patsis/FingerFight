@@ -23,7 +23,7 @@ import { ELEMENTS } from './special-skins.js';
 // resolveRound() on the same inputs, so both screens show the same result. The host starts every round.
 import { sfx, music, bindPageFocus, TRACK_NAMES } from './audio.js';
 import * as fx from './fx.js';
-import { Link, newCode, cleanCode, formatCode, privateId, randomId, CODE_LEN, newToken, validToken } from './net.js';
+import { Link, RECONNECT_GRACE_MS, newCode, cleanCode, formatCode, privateId, randomId, CODE_LEN, newToken, validToken } from './net.js';
 import { HandCam, SimCam } from './hands.js';
 import { createWakeLock } from './wake.js';
 import { drawFromMessage, drawPuppetPicture, drawViewPreview, drawSkeletonPicture, statesFromCount, previewHandPx, SKELETON_COLOR } from './avatars.js';
@@ -41,7 +41,7 @@ import { unlockItem, unlockLabel, unlockProviderName } from './unlock.js';
 import { ParticleSystem } from './particles.js';
 import {
   NAME_MAX, DEFAULTS, normalizeSettings, newGame, pointerFor, other, resolveRound, applyResult, describe,
-  sanitizeName, validGuessMsg, validReveal, viewOf, safeViewOf, isSafeView, cameraWarning, RANDOM_SLOTS, RUDE_GESTURES, effectiveMax, effectiveMin, liveRoundSeconds, withoutLivePacing, autoCameraWanted, HIT_MS, newIdle, trackIdle, IDLE_ROUNDS,
+  sanitizeName, validGuessMsg, validReveal, viewOf, safeViewOf, isSafeView, cameraWarning, RANDOM_SLOTS, RUDE_GESTURES, effectiveMax, effectiveMin, liveRoundSeconds, withoutLivePacing, autoCameraWanted, HIT_MS, newIdle, trackIdle, IDLE_ROUNDS, LEGACY_IDLE_ROUNDS,
 } from './logic.js';
 import { cleanName, uniqueName, flagEmoji, countryCode, countryFromText, isObscene } from './names.js';
 import { FIGHTER_CHOICES, FIGHTER_SHAPES, FIGHTER_HEAD_SIZES, FIGHTER_BODY_SIZES, FIGHTER_PRESETS, cleanFighterLook, fighterColors, fighterSVG, backgroundHTML, BACKGROUNDS, GESTURE_NAMES } from './fighters.js';
@@ -75,7 +75,7 @@ let link = null;
 let me = null;                          // 'host' | 'guest'
 let names = { host: '', guest: '' };
 let flags = { host: '', guest: '' };       // optional 2-letter country codes the players chose to show (never derived from an IP address)
-let pendingFlag = '', peerCameraClock=false,peerInputAck=false;
+let pendingFlag = '', peerCameraClock=false,peerInputAck=false,peerIdleFive=false;
 let profile = null;                     // set below: name lives in the input, the rest here (see "Profile")
 let settings = { ...DEFAULTS };                   // replaced by freshSettings() once the profile is read
 let ready = { host: false, guest: false };   // camera + hand model ready on that phone
@@ -867,8 +867,8 @@ function makeLink(quiet = false, iceServers = null, forceRelay=false) {
     canReplaceSeat: () => me === 'host' && matchKind === 'private' && !inGame,       // nothing to protect between fights
     onSeatReplaced: () => { names.guest = ''; ready.guest = false; pendingGuest = null; guestToken = null; netBadge(''); },
     onSeatFreed: reason => hostSeatFreed(reason),
-    onReconnecting: () => {
-      reconnectNotice();
+    onReconnecting: expires => {
+      reconnectNotice(expires);
       matchTrace('transport-interrupted');
       if(inGame&&!game?.over){
         if(peerInputAck&&round&&['guess','waiting','result'].includes(round.phase))return;
@@ -881,7 +881,7 @@ function makeLink(quiet = false, iceServers = null, forceRelay=false) {
     },
     onReconnected: () => onReconnected(),
     onStatus: t => { if (!quiet) menuMsg(t); },
-  }, { relay: forceRelay || matchKind === 'random' && hideIp, iceServers, reconnectMs:60000 });
+  }, { relay: forceRelay || matchKind === 'random' && hideIp, iceServers });
 }
 
 /** Private rooms use the same server-issued relay fallback as the random queue. */
@@ -1206,7 +1206,7 @@ const allowPhotos = () => matchKind === 'private' || matchKind === 'computer';  
 const pictureOf = m => ({ ...genWire(m.skin,m),cb:m.cb, photo: m.photo, view: m.view, skin: matchKind==='random'&&!usableRandomHand(m.skin)?'cartoon':m.skin, lay: m.lay, bc: m.bc, sk: m.sk, ss: m.ss, bk: m.bk, cos: m.cos, hands: m.hands, lm: m.lm, ar: m.ar, dz:m.dz, nv:m.nv, pd:m.pd, nf:m.nf });
 
 function onLinkOpen() {
-  if (me === 'guest') send({ t: 'hello', v: PROTOCOL, kind: matchKind, cameraClock:1,inputAck:1, skipIdle:true, name: names.guest, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), token: link?.token || undefined, pair: link?.pairProof?.() });
+  if (me === 'guest') send({ t: 'hello', v: PROTOCOL, kind: matchKind, cameraClock:1,inputAck:1,idleFive:true, skipIdle:true, name: names.guest, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), token: link?.token || undefined, pair: link?.pairProof?.() });
   if (me === 'host') {                                     // a connection that never says hello must not hog the room
     clearTimeout(helloTimer);
     helloTimer = setTimeout(() => { if (me === 'host' && !names.guest && !pendingGuest) link?.dropGuest(); }, 8000);
@@ -1301,9 +1301,9 @@ function withoutRoundPhoto(picture){
 
 function resumableFight(){
   if(!inGame||!peerInputAck||!round||!game||game.over||!['guess','waiting','result'].includes(round.phase))return null;
-  const {n,pointer,phase,seconds,endsAt,ticket,resolved,nextAt,inputAcknowledged,inputWaitUntil}=round;
-  return {at:Date.now(),health:{...game.health},idle:{...idle},scoreRounds,
-    round:{n,pointer,phase,seconds,endsAt,ticket,resolved,nextAt,inputAcknowledged,inputWaitUntil,synced:true,
+  const {n,pointer,phase,seconds,endsAt,ticket,resolved,nextAt,inputAcknowledged,inputWaitUntil,usedTransportGrace}=round;
+  return {at:Date.now(),health:{...game.health},idle:{...idle},scoreRounds,idleFive:peerIdleFive,
+    round:{n,pointer,phase,seconds,endsAt,ticket,resolved,nextAt,inputAcknowledged,inputWaitUntil,usedTransportGrace,synced:true,
       lockedInput:withoutRoundPhoto(round.lockedInput),reveal:withoutRoundPhoto(round.reveal),guessMsg:withoutRoundPhoto(round.guessMsg)}};
 }
 
@@ -1331,12 +1331,11 @@ function netBadge(text){
   $('netBadge').textContent=text;
   $('netBadge').hidden=!text;
 }
-function reconnectNotice(){
+function reconnectNotice(expires){
   netBadge('');
-  const expires=Date.now()+60000;
   const update=()=>{
     const seconds=Math.max(0,Math.ceil((expires-Date.now())/1000));
-    $('netBadge').textContent=seconds?'Connection interrupted · reconnecting ('+seconds+'s)':'Reconnection window expired';
+    $('netBadge').textContent=seconds?'Connection interrupted · reconnecting ('+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+')':'Reconnection window expired';
     $('netBadge').hidden=false;
     if(!seconds){clearInterval(reconnectNoticeTimer);reconnectNoticeTimer=null;}
   };
@@ -1352,7 +1351,7 @@ function hostSeatFreed(reason) {
   if(inGame&&!game?.over&&continueAfterDrop(reason))return;
   const who = names.guest || 'Your opponent';
   names.guest = ''; ready = { host: false, guest: false }; pendingGuest = null; guestToken = null; netBadge('');
-  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;
+  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;peerIdleFive=false;
   const why = reason === 'left' ? who + ' left.' : who + ' disconnected.';
   if (game?.over) {                                  // keep the result screen; the host chooses when to reopen the room
     opponentGone = true;
@@ -1389,7 +1388,7 @@ function onReconnected() {
     advanceAfterLock(round);
     return;
   }
-  send({t:'camera-capability',cameraClock:1,inputAck:1});
+  send({t:'camera-capability',cameraClock:1,inputAck:1,idleFive:true});
   showBanner('RECONNECTED', '', 1200);
   send({ t: 'ready', ready: ready[me] });
   if (me !== 'host') return;
@@ -1433,13 +1432,13 @@ $('rejoinBtn').onclick=async()=>{
   finally{rejoinInFlight=false;$('rejoinBtn').disabled=false;}
 };
 function restorePrivateFight(snapshot){
-  if(!snapshot?.round||Date.now()-snapshot.at>60000)return false;
+  if(!snapshot?.round||Date.now()-snapshot.at>RECONNECT_GRACE_MS)return false;
   const saved=snapshot.round;
   const {n,ticket,seconds,endsAt}=saved;
   if(!Number.isInteger(n)||n<1||n>500||!Number.isFinite(endsAt)||typeof ticket!=='string'||ticket.length>48||
     !Number.isInteger(seconds)||seconds<3||seconds>20||!['guess','waiting','result'].includes(saved.phase)||
     !['host','guest'].every(side=>Number.isInteger(snapshot.health?.[side])&&snapshot.health[side]>0&&snapshot.health[side]<=settings.hits))return false;
-  peerInputAck=true;peerCameraClock=true;
+  peerInputAck=true;peerCameraClock=true;peerIdleFive=snapshot.idleFive===true;
   startGame(snapshot);
   return true;
 }
@@ -1463,7 +1462,7 @@ async function rejoinPrivateRoom(){
     else { link.setToken(x.token); await link.rehost(privateId(x.code)); if (x.names.guest && x.token) link.expectResume(); else names.guest = ''; }
   } catch (e) {
     if(attempt!==token)return;
-    menuMsg(x.role === 'guest' ? 'Could not rejoin. The match may be over.' : 'Could not reopen the match (' + e.message + '). Try again in a minute.', true);
+    menuMsg(x.role === 'guest' ? 'Could not rejoin. The match may be over.' : 'Could not reopen the room. Check your connection and try rejoining again.', true);
     resetAll();updateRejoin();
     return;
   }
@@ -1474,12 +1473,13 @@ async function rejoinPrivateRoom(){
   if(restored){
     send({t:'fight-restored',n:round.n,ticket:round.ticket});
     resendLockedInput(round);
-    netBadge(link.grace?'Match restored. Reconnecting…':'Match restored');
+    if(link.grace)reconnectNotice(link.reconnectUntil);
+    else netBadge('Match restored');
     saveSession();
     return;
   }
   enterLobby();
-  if (x.role === 'guest') { void sharePrivateContact(); send({ t: 'rejoined',cameraClock:1,inputAck:1 }); send({t:'fighter-look',fighter:fighterLook}); send({ t: 'ready', ready: ready.guest }); }
+  if (x.role === 'guest') { void sharePrivateContact(); send({ t: 'rejoined',cameraClock:1,inputAck:1,idleFive:true }); send({t:'fighter-look',fighter:fighterLook}); send({ t: 'ready', ready: ready.guest }); }
   else menuMsg('');
   saveSession();
 }
@@ -1495,7 +1495,7 @@ function acceptGuest(name) {
   opponentFighter=pendingFighter;
   link?.setToken(guestToken);
   saveSession();
-  send({ t: 'welcome', v: PROTOCOL, kind: matchKind, cameraClock:1,inputAck:1, skipIdle:skipPrivateIdle, name: names.host, yourName: name, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), settings, ready: ready.host, pair: link?.pairProof?.() });
+  send({ t: 'welcome', v: PROTOCOL, kind: matchKind, cameraClock:1,inputAck:1,idleFive:true, skipIdle:skipPrivateIdle, name: names.host, yourName: name, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), settings, ready: ready.host, pair: link?.pairProof?.() });
   hostWaiter?.(true);
   void sharePrivateContact();refreshMatchFriends();
   renderLobby();
@@ -1538,14 +1538,14 @@ function onMessage(m) {
       }
       break;
     case 'rejoined':
-      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;
-      send({t:'camera-capability',cameraClock:1,inputAck:1});
+      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;
+      send({t:'camera-capability',cameraClock:1,inputAck:1,idleFive:true});
       send({t:'fighter-look',fighter:fighterLook});
       void sharePrivateContact();                                // host: the guest reloaded their page, so their side of any fight is gone
       if (me === 'host' && inGame && !game?.over) { send({ t: 'abort' }); backToLobby('The fight was cancelled because ' + (names.guest || 'your opponent') + ' reloaded their page. Press ready to start again.', true); }
       break;
     case 'abort':                                   // guest: the host reloaded (or cancelled): back to the lobby, seats kept
-      if (me === 'guest' && (inGame || !$('over').hidden)) backToLobby('The fight was cancelled (the host reloaded the page). Press ready to start again.', true);
+      if (me === 'guest' && (inGame || !$('over').hidden)) backToLobby('The live match could not be restored. You are back in the room.', true);
       break;
     case 'full':
       if (matchWaiter) { matchWaiter(false); break; }
@@ -1561,7 +1561,7 @@ function onMessage(m) {
       clearTimeout(helloTimer);
       guestToken = validToken(m.token) ? m.token : null;
       skipPrivateIdle=matchKind==='private'&&m.skipIdle===true;
-      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;
+      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;
       pendingFlag = m.flag;
       pendingFighter=cleanFighterLook(m.fighter);
       if (matchKind === 'private') { pendingGuest = cleanName(m.name); renderLobby(); $('joinPrompt').scrollIntoView?.({block:'nearest'}); }
@@ -1570,7 +1570,7 @@ function onMessage(m) {
     case 'welcome':                                 // guest: accepted; here are the host's details
       if (me !== 'guest' || m.kind !== matchKind) break;
       skipPrivateIdle=matchKind==='private'&&m.skipIdle===true;
-      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;
+      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;
       names.host = cleanName(m.name);
       if (typeof m.yourName === 'string') names.guest = cleanName(m.yourName, 20);       // the host may have numbered us ("Pano (2)")
       flags.host = countryCode(m.flag);
@@ -1609,7 +1609,7 @@ function onMessage(m) {
       if(me==='host'&&inGame&&game&&!game.over&&Number.isInteger(m.n)&&m.n===game.round+1&&(!round||round.resolved&&(!round.synced||Date.now()>=round.nextAt)))nextRound();
       break;
     case 'camera-capability':
-      if(!inGame&&names.host&&names.guest){peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;}
+      if(!inGame&&names.host&&names.guest){peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;}
       break;
     case 'camera-ready':
       if(me==='host'&&round?.synced&&round.phase==='intro'&&m.n===round.n&&m.ticket===round.ticket&&!round.peerReady){
@@ -2049,7 +2049,13 @@ $('friendShare').onclick=()=>{
   if(service.user?.code)return shareInvitation('friend',service.user.code,'Add me in Finger Fight!',$('socialMsg'));
 };
 $('leaveBtn').onclick = () => { if (askLeave(currentScreen)) leave(); };
-$('gameMenuBtn').onclick=()=>{$('gameMenu').hidden=!$('gameMenu').hidden;};
+$('gameMenuBtn').onclick=()=>{$('gameReconnect').hidden=!link||link.closed;$('gameMenu').hidden=!$('gameMenu').hidden;};
+$('gameReconnect').onclick=()=>{
+  if(!link||link.closed)return;
+  $('gameMenu').hidden=true;
+  matchTrace('manual-reconnect-check');
+  link.nudge();
+};
 $('gameResume').onclick=()=>{$('gameMenu').hidden=true;};
 $('gameForfeit').onclick=()=>{if(!askLeave('game'))return;send({t:'forfeit',n:round?.n||0});if(serverMatchId&&service.enabled)void service.request('/matches/'+serverMatchId+'/concede','POST',{}).catch(()=>{});if(inGame&&game&&!game.over)endOfMatch(false);clearSession();resetAll();show('menu');menuMsg('Match forfeited.');};
 $('overLeave').onclick = () => { if (askLeave(currentScreen)) leave(); };
@@ -3848,9 +3854,16 @@ function snapshotRoundInput(forceNoHand){
 }
 
 function watchRoundCompletion(active){
-  active.inputWaitUntil??=Date.now()+(peerInputAck?60000:matchKind==='private'?300000:60000);
+  active.inputWaitUntil??=Date.now()+RECONNECT_GRACE_MS;
   later(Math.max(0,active.inputWaitUntil-Date.now()),()=>{
     if(round!==active||active.resolved&&(!peerInputAck||active.inputAcknowledged))return;
+    if(!active.usedTransportGrace&&link?.grace&&link.reconnectUntil>Date.now()){
+      active.usedTransportGrace=true;
+      active.inputWaitUntil=link.reconnectUntil;
+      saveSession();
+      watchRoundCompletion(active);
+      return;
+    }
     matchTrace('round-watchdog-expired');
     if(continueAfterDrop('round-timeout'))return;
     if(peerInputAck){backToLobby('The round could not be confirmed. The match ended without another score.',matchKind==='private');return;}
@@ -3902,7 +3915,7 @@ function endOfMatch(won) {
   matchStats().recordMatch(won);
   if(matchKind!=='computer'&&serverMatchId&&game.over&&game.winner){
     const id=serverMatchId,currentGame=game,st=$('matchRecordStatus');st.hidden=false;st.textContent='Saving match result…';
-    void submitMatchResult(service,id,settings,scoreRounds,{skipIdle:keepIdleGrace()}).then(async result=>{
+    void submitMatchResult(service,id,settings,scoreRounds,{skipIdle:keepIdleGrace(),idleFive:peerIdleFive}).then(async result=>{
       if(game!==currentGame||serverMatchId!==id)return;
       st.textContent=result?.confirmed?'Result saved':'Waiting for opponent confirmation';
       if(!result?.confirmed){await sleep(1800);const saved=await service.request('/matches/'+id);if(game===currentGame&&serverMatchId===id&&saved.match?.state==='done')st.textContent='Result saved';}
@@ -3915,6 +3928,7 @@ function endOfMatch(won) {
 const curMax = () => effectiveMax(settings, round?.n || 1);
 const curMin = () => effectiveMin(settings, round?.n || 1);
 
+const liveIdleLimit=()=>matchKind==='computer'||peerIdleFive?IDLE_ROUNDS:LEGACY_IDLE_ROUNDS;
 const keepIdleGrace=()=>skipPrivateIdle&&(!peerInputAck||settings.continueByTurn===true);
 
 function tryResolve() {
@@ -3941,7 +3955,7 @@ function tryResolve() {
   const away = { host: false, guest: false };
   away[pointer] = !!reveal.noHand;
   away[other(pointer)] = guessMsg.guess === null;
-  const verdict = trackIdle(idle, away);
+  const verdict = trackIdle(idle, away, liveIdleLimit());
   idle = verdict.idle;
   if (verdict.forfeit && !game.over && !keepIdleGrace()) game = { ...game, over: true, winner: other(verdict.forfeit), forfeit: verdict.forfeit };
   if (verdict.warn.includes(me)) later(2200, () => showBanner('Hand out of view', keepIdleGrace()?'Move your hand into the camera view.':'Show your hand next round to stay in the match.', 2200, 'crit'));
@@ -4188,10 +4202,10 @@ function knockout() {
     inGame = false;
     const won = winner === me;
     $('overTitle').textContent = won ? 'YOU WIN!' : 'YOU LOSE';
-    $('overText').textContent = game.forfeit ? names[game.forfeit] + ' showed no hand for ' + IDLE_ROUNDS + ' rounds in a row, so ' + names[winner] + ' wins by forfeit.' : names[winner] + ' wins ' + (game.health[winner]) + ' hit' + (game.health[winner] === 1 ? '' : 's') + ' to ' + game.health[loser] + '.';
+    $('overText').textContent = game.forfeit ? names[game.forfeit] + ' showed no hand for ' + liveIdleLimit() + ' rounds in a row, so ' + names[winner] + ' wins by forfeit.' : names[winner] + ' wins ' + (game.health[winner]) + ' hit' + (game.health[winner] === 1 ? '' : 's') + ' to ' + game.health[loser] + '.';
     clearSession();                                    // the match is over: nothing to rejoin
     if (game.forfeit) {                                // anti-grief forfeit: no result screen, the match is simply over
-      const why = names[game.forfeit] + ' showed no hand for ' + IDLE_ROUNDS + ' rounds in a row, so ' + names[winner] + ' wins by forfeit.';
+      const why = names[game.forfeit] + ' showed no hand for ' + liveIdleLimit() + ' rounds in a row, so ' + names[winner] + ' wins by forfeit.';
       if (matchKind === 'random') {                    // strangers: nothing is held, back to the menu to find someone else
         resetAll();
         show('menu');
@@ -4247,7 +4261,7 @@ $('againBtn').onclick = () => {
 // Reset
 // ---------------------------------------------------------------------------------------------
 function resetAll() {
-  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;
+  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;peerIdleFive=false;
   peerContactCard=null;myContactCard=null;matchFriends.clear();friendInvites.reset();
   serverMatchId=null;friendOpponentId=null;serverMatchUsed=false;serverStartBusy=false;
   $('matchRecordStatus').hidden=true;$('matchRecordStatus').textContent='';

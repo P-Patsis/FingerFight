@@ -857,3 +857,7 @@ Newest first.
 
 - See [MULTIPLAYER.md](MULTIPLAYER.md#0253-stability-playtest) for the failure analysis, timeout and reconnect rules, protocol compatibility, and remaining release blockers.
 - The release touches `js/main.js`, `js/hands.js`, `index.html`, the service-worker stamp, Android version metadata, and multiplayer/snapshot tests. The live Worker was not changed for this build.
+
+### 0.2.54 recovery playtest
+
+Extended the live connection grace to five minutes and the negotiated idle limit to five consecutive misses. Added a manual, non-reloading reconnect action below Forfeit. See the multiplayer handoff for mixed-version behavior and the pending online score compatibility update.

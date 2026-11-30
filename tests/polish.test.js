@@ -33,14 +33,16 @@ test('a near (big) hand and two hands still fit the picture; a degenerate single
 });
 
 // ---- anti-grief -------------------------------------------------------------------------------------------------
-test('anti-grief: the idle limit is a clear constant (3) and a warning comes one round before the forfeit', () => {
-  assert.equal(IDLE_ROUNDS, 3);
-  let s = trackIdle(newIdle(), { host: false, guest: true });
-  assert.deepEqual([s.idle.guest, s.warn, s.forfeit], [1, [], null]);
-  s = trackIdle(s.idle, { host: false, guest: true });
-  assert.deepEqual([s.idle.guest, s.warn, s.forfeit], [2, ['guest'], null], 'warned after 2');
-  s = trackIdle(s.idle, { host: false, guest: true });
-  assert.equal(s.forfeit, 'guest', 'forfeit on the 3rd');
+test('anti-grief warns after four consecutive misses and forfeits on the fifth', () => {
+  assert.equal(IDLE_ROUNDS, 5);
+  let idle = newIdle();
+  for (let miss = 1; miss <= IDLE_ROUNDS; miss++) {
+    const verdict = trackIdle(idle, { host: false, guest: true });
+    assert.equal(verdict.idle.guest, miss);
+    assert.deepEqual(verdict.warn, miss === 4 ? ['guest'] : []);
+    assert.equal(verdict.forfeit, miss === 5 ? 'guest' : null);
+    idle = verdict.idle;
+  }
 });
 
 test('anti-grief: seeing a hand resets the counter; both idle forfeits nobody', () => {

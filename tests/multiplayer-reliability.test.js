@@ -27,7 +27,7 @@ async function open(){
   const conn=new Conn();
   host.emit('connection',conn);
   conn.emit('open');
-  conn.emit('data',{t:'hello',v:2,kind:'private',cameraClock:1,inputAck:1,skipIdle:true,token:RESUME_TOKEN,name:'Guest',fighter:{outfit:'karate'}});
+  conn.emit('data',{t:'hello',v:2,kind:'private',cameraClock:1,inputAck:1,idleFive:true,skipIdle:true,token:RESUME_TOKEN,name:'Guest',fighter:{outfit:'karate'}});
   $('acceptBtn').onclick();
   conn.emit('data',{t:'ready',ready:true});
   await $('startBtn').onclick();
@@ -82,7 +82,10 @@ async function exercise(faulty){
     }
     if(faulty&&n===2){
       conn.emit('close');
-      advance(2400);
+      $('gameMenuBtn').onclick();
+      assert.equal($('gameReconnect').hidden,false);
+      $('gameReconnect').onclick();
+      advance(299000);
       assert.equal($('mid').dataset.phase,'locked');
       const replacement=new Conn();
       room.host.emit('connection',replacement);
@@ -132,7 +135,9 @@ test('a peer that never submits reaches an explicit timeout instead of waiting f
   clockRound(conn,1);
   advance(packet(conn,'start').settings.seconds*1000);
   assert.equal($('mid').dataset.phase,'locked');
-  advance(60000);
+  advance(299999);
+  assert.deepEqual(browser.visible(),['game']);
+  advance(1);
   assert.deepEqual(browser.visible(),['lobby']);
   assert.match($('lobbyMsg').textContent,/could not be confirmed/);
   $('leaveBtn').onclick();

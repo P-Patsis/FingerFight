@@ -65,3 +65,17 @@ test('private matches with the agreed idle exemption score past three missed det
   assert.equal(result.body.winner,host.user.id);
  }finally{s.DB.close();}
 });
+
+test('five-miss transcripts require the new rules and confirm consistently for both players',async()=>{
+ const s=await setup();
+ try{
+  const [host,guest]=s.users,path='/matches/'+s.id+'/result';
+  const data={settings:normalizeSettings({hits:1}),rounds:[[3,null],[null,2],[3,null],[null,2],[3,null]]};
+  assert.equal((await s.call(path,host.token,data)).status,400);
+  const modern={...data,idleFive:true};
+  assert.equal((await s.call(path,host.token,modern)).body.confirmed,false);
+  const result=await s.call(path,guest.token,modern);
+  assert.equal(result.body.confirmed,true);
+  assert.equal(result.body.winner,host.user.id);
+ }finally{s.DB.close();}
+});

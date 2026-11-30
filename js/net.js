@@ -31,7 +31,7 @@ export const randomId = slot => RANDOM + slot;
 
 const PING_MS = 3000;           // heartbeat: a silent link is declared dead after DEAD_MS and re-dialled
 const DEAD_MS = 10000;
-const GRACE_MS = 60000;         // how long a dropped link keeps trying before the match is given up
+export const RECONNECT_GRACE_MS = 5 * 60_000;         // how long a dropped link keeps trying before the match is given up
 /** [relay]: only ever talk through a TURN relay, so the other phone never learns this phone's IP address. */
 export const newPeer = (id, relay = false, iceServers = null) => {
   const config = {
@@ -53,7 +53,7 @@ export class Link {
   constructor(handlers, opts = {}) {
     this.h = handlers;
     this.renewal=new RelayRenewal(()=>this.closed||this.grace?null:this.conn,()=>this.role);
-    this.reconnectMs = opts.reconnectMs ?? GRACE_MS;
+    this.reconnectMs = opts.reconnectMs ?? RECONNECT_GRACE_MS;
     this.relay = !!opts.relay;
     this.iceServers = opts.iceServers || null;
     this.peer = null;
@@ -316,7 +316,8 @@ export class Link {
     if (this.closed || this.grace) return;
     if (this.token && this.h.canResume?.()) {
       this.grace = true;
-      this.h.onReconnecting?.();
+      this.reconnectUntil = Date.now() + this.reconnectMs;
+      this.h.onReconnecting?.(this.reconnectUntil);
       this.timers.push(setTimeout(() => { this.grace = false; this.#lost('timeout'); }, this.reconnectMs));
       try { this.conn?.close(); } catch { /* ignore */ }
       if (this.role === 'guest') this.#redial();
@@ -331,8 +332,9 @@ export class Link {
    */
   nudge() {
     if (this.closed) return;
-    this.#softReconnectPeer();
-    if (this.grace) { if (Date.now() - (this.lastRedial || 0) > 2000) this.#redial(); }
+    if (this.peer?.disconnected) this.#softReconnectPeer();
+    if (!this.grace && this.peerPings && Date.now() - this.lastSeen > DEAD_MS) this.#drop('silent');
+    if (this.grace) { if (this.role === 'guest' && Date.now() - (this.lastRedial || 0) > 7000) this.#redial(); }
     else if (this.conn?.open) { try { this.conn.send({ t: 'ping' }); } catch { /* ignore */ } }
   }
 
@@ -375,7 +377,8 @@ export class Link {
   expectResume() {
     if (this.closed || this.grace || this.conn) return;
     this.grace = true;
-    this.h.onReconnecting?.();
+    this.reconnectUntil = Date.now() + this.reconnectMs;
+    this.h.onReconnecting?.(this.reconnectUntil);
     this.timers.push(setTimeout(() => { this.grace = false; this.#lost('timeout'); }, this.reconnectMs));
   }
 

@@ -77,7 +77,8 @@ export function effectiveMax(settings, round) {
 export function effectiveMin(settings,round){return normalizeSettings(settings).shrink&&effectiveMax(settings,round)<=SHRINK_FLOOR?1:0;}
 
 // ---- anti-grief: a player who shows no hand for IDLE_ROUNDS rounds in a row forfeits ------------------------------
-export const IDLE_ROUNDS = 3;    // consecutive rounds with no detected hand before the match is forfeited (a warning comes one round earlier)
+export const LEGACY_IDLE_ROUNDS = 3;
+export const IDLE_ROUNDS = 5;    // consecutive rounds with no detected hand before the match is forfeited (a warning comes one round earlier)
 
 export const newIdle = () => ({ host: 0, guest: 0 });
 
@@ -86,10 +87,10 @@ export const newIdle = () => ({ host: 0, guest: 0 });
  * (as pointer: no answer; as guesser: no guess). Seeing a hand resets the counter.
  * @returns {{idle: {host:number, guest:number}, warn: string[], forfeit: 'host'|'guest'|null}}
  */
-export function trackIdle(idle, noHand) {
+export function trackIdle(idle, noHand, limit = IDLE_ROUNDS) {
   const next = { host: noHand.host ? idle.host + 1 : 0, guest: noHand.guest ? idle.guest + 1 : 0 };
-  const warn = ['host', 'guest'].filter(s => next[s] === IDLE_ROUNDS - 1);
-  const gone = ['host', 'guest'].filter(s => next[s] >= IDLE_ROUNDS);
+  const warn = ['host', 'guest'].filter(s => next[s] === limit - 1);
+  const gone = ['host', 'guest'].filter(s => next[s] >= limit);
   return { idle: next, warn, forfeit: gone.length === 1 ? gone[0] : null };   // both idle at once: nobody forfeits (nobody is being left waiting)
 }
 

@@ -78,3 +78,10 @@ Known coverage limits include live ICE/TURN reconnection on Android, system slee
 ### Verification
 
 The controller harness completed 100 randomized matches and 30 fault-injected matches across 1,172 rounds. The injected cases exercised missing hands, dropped acknowledgements, duplicate and stale input, latency, and token-based reconnection after input lock. Separate tests covered the grace-period expiry, reopening the host with a locked input and the guest appearance intact, and the difference between a retained fresh fist and an expired or out-of-range sample. The signed Android debug APK was checked against the current staged web assets. Physical Android playtesting remains open.
+
+## 0.2.54 recovery settings
+
+- Live peer recovery and the round confirmation watchdog use a five-minute limit. Private match checkpoints are eligible for restoration for five minutes. The reconnect badge counts down from the transport's actual deadline. The match menu's **Check connection / Reconnect** action checks the existing link and prompts an eligible redial without reloading, clearing locked input, or restarting the grace period.
+- Compatible peers warn after four consecutive misses and forfeit a single idle player on the fifth. Seeing a hand resets the streak. Two idle players still do not forfeit each other. Mixed-version matches retain the three-miss rule so both peers score identically. The explicit private continue-by-turn exemption still applies.
+- Most completed results continue to use the deployed transcript format. A result that continued past a legacy three-miss forfeit needs the five-miss transcript capability in this commit's Worker. That Worker change requires deployment, with no schema migration. Until deployed, those results can finish locally but online confirmation can fail.
+- Asynchronous turns are stored by the service and use a separate seven-day deadline and revision check. Reopening the match fetches the committed turn and rejects stale submissions. An unsubmitted choice is local. Real Android crash/reopen testing and authority for live matches remain open.
