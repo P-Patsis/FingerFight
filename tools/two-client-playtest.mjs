@@ -1,0 +1,314 @@
+// Runs two independent application controllers over bundled PeerJS and native WebRTC.
+// Requires Node 22+ and optional test dependencies: npm install --prefix /tmp/ff-rtc @roamhq/wrtc ws
+// FF_RTC_MODULES=/tmp/ff-rtc node tools/two-client-playtest.mjs
+import assert from 'node:assert/strict';
+import {fork} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import vm from 'node:vm';
+
+const root=fileURLToPath(new URL('../',import.meta.url));
+const deps=createRequire(resolve(process.env.FF_RTC_MODULES||root,'package.json'));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+if(process.argv[2]==='client')await client();
+else await campaign();
+
+async function client(){
+  const side=process.argv[3];
+  const port=Number(process.argv[4]);
+  const deployed=process.argv[5]==='live';
+  const {installBrowser}=await import('../tests/harness.js');
+  const {Service}=await import('../js/service.js');
+  const {API_URL}=await import('../js/service-config.js');
+  installBrowser('?sim=1');
+  if(deployed){
+    Object.defineProperty(Service.prototype,'enabled',{get(){return Boolean(this.base);},configurable:true});
+    const fetchFiles=fetch;
+    globalThis.fetch=(url,options)=>fetchFiles(url,String(url).startsWith(API_URL)?
+      {...options,headers:{...options?.headers,Origin:'https://localhost'}}:options);
+  }
+  const Socket=deps('ws');
+  let suppressedConnection;
+  class TestSocket extends Socket {
+    send(data,...options){
+      if(process.env.FF_FORCE_FALLBACK==='1'&&side==='guest'){
+        const packet=JSON.parse(data);
+        const id=packet.payload?.connectionId;
+        if(id&&packet.type==='OFFER'&&!suppressedConnection)suppressedConnection=id;
+        if(id&&id===suppressedConnection)return;
+      }
+      return super.send(data,...options);
+    }
+  }
+  Object.assign(globalThis,deps('@roamhq/wrtc'),{window:globalThis,WebSocket:TestSocket,MediaStream:deps('@roamhq/wrtc').MediaStream});
+  location.protocol=deployed?'https:':'http:';
+  location.hostname='127.0.0.1';
+  localStorage.setItem('ff-name',side==='host'?'Test Host':'Test Guest');
+  localStorage.setItem('ff-mode','puppet');
+  localStorage.setItem('ff-puppet',side==='host'?'robot':'cartoon');
+  localStorage.setItem('ff-fighter-look',JSON.stringify({outfit:side==='host'?'karate':'santa'}));
+  const peerjs=await readFile(new URL('../vendor/peerjs.min.js',import.meta.url),'utf8');
+  vm.runInThisContext(peerjs);
+  const NativePeer=globalThis.Peer;
+  globalThis.Peer=class extends NativePeer{
+    constructor(id,options){
+      if(id&&typeof id==='object'){options=id;id=undefined;}
+      const config={...options?.config};
+      if(!deployed)config.iceServers=[];
+      if(process.env.FF_RELAY_ONLY==='1')config.iceTransportPolicy='relay';
+      super(id,{...options,config,...(deployed?{}:{host:'127.0.0.1',port,secure:false})});
+    }
+  };
+
+  let clock=Date.now();
+  Date.now=()=>clock;
+  globalThis.__setPlaytestTime=value=>{clock=value;};
+  globalThis.__playtestSide=side;
+  let source=await readFile(new URL('../js/main.js',import.meta.url),'utf8');
+  source=source.replace(/from '([.]\/[^']+)'/g,(_,file)=>"from '"+pathToFileURL(resolve(root,'js',file)).href+"'");
+  // The campaign controls application deadlines. ICE, PeerJS, sockets and retransmission of the transport use real time.
+  source=source.replace('const deadlines=new DeadlineQueue();','const deadlines=new DeadlineQueue({schedule:()=>null,cancel:()=>{}});');
+  const driver=await readFile(new URL('./two-client-driver.js',import.meta.url),'utf8');
+  await import('data:text/javascript;base64,'+Buffer.from(source+'\n'+driver).toString('base64'));
+}
+
+async function campaign(){
+  const live=process.argv.includes('--deployed');
+  const {WebSocketServer}=deps('ws');
+  const peers=new Map();
+  let signallingBlocked=false;
+  const server=createServer((req,res)=>{
+    if(req.url.includes('/id'))res.end(randomUUID());
+    else {res.statusCode=404;res.end();}
+  });
+  const wsServer=new WebSocketServer({server});
+  wsServer.on('connection',(socket,request)=>{
+    const id=new URL(request.url,'http://localhost').searchParams.get('id');
+    if(!id||signallingBlocked){socket.close();return;}
+    if(peers.has(id)){socket.send(JSON.stringify({type:'ID-TAKEN'}));socket.close();return;}
+    peers.set(id,socket);
+    socket.send(JSON.stringify({type:'OPEN'}));
+    socket.on('message',raw=>{
+      const packet=JSON.parse(raw);
+      if(signallingBlocked||!packet.dst)return;
+      const other=peers.get(packet.dst);
+      if(other?.readyState===1)other.send(JSON.stringify({...packet,src:id}));
+      else if(packet.type==='OFFER')socket.send(JSON.stringify({type:'EXPIRE',src:packet.dst}));
+    });
+    socket.on('close',()=>{if(peers.get(id)===socket)peers.delete(id);});
+  });
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const port=server.address().port;
+  const children=[];
+  const create=side=>{
+    const p=fork(fileURLToPath(import.meta.url),['client',side,String(port),live?'live':'local'],{stdio:['ignore','ignore','inherit','ipc']});
+    children.push(p);
+    let next=0;
+    const pending=new Map();
+    p.on('message',m=>{const f=pending.get(m.id);if(f){pending.delete(m.id);m.error?f.reject(Error(side+': '+m.error)):f.resolve(m.value);}});
+    p.on('exit',code=>{for(const f of pending.values())f.reject(Error(side+' exited '+code));});
+    const call=(action,data={})=>new Promise((resolve,reject)=>{
+      const id=++next;
+      const timeout=setTimeout(()=>{pending.delete(id);reject(Error(side+' timed out: '+action));},25000);
+      pending.set(id,{resolve:v=>{clearTimeout(timeout);resolve(v);},reject:e=>{clearTimeout(timeout);reject(e);}});
+      p.send({id,action,data});
+    });
+    call.stop=()=>new Promise(r=>{p.once('exit',r);p.kill();});
+    return call;
+  };
+  let host=create('host'),guest=create('guest');
+  const all=(action,data)=>Promise.all([host,guest].map(call=>call(action,data)));
+  let time=Date.now()+500;
+  const tick=async(ms=0)=>{time+=ms;await all('set-time',{time});await all('flush');};
+  const wait=async(check,label,timeout=4000)=>{
+    const end=Date.now()+timeout;
+    let states;
+    do{
+      states=await all('state');
+      if(check(states))return states;
+      await sleep(15);
+    }while(Date.now()<end);
+    throw Error(label+' '+JSON.stringify(states));
+  };
+  let seed=73921;
+  const input=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%6;};
+  const timings={};
+  const failures=[];
+  let completed=0, faulted=0, rematches=0, reconnects=0;
+  const networkFaults=[],reloads=[];
+  let expiration, signallingOnly;
+  const reloadSide=process.env.FF_RELOAD_SIDE;
+  const reloadPhase=process.env.FF_RELOAD_PHASE||'result';
+  async function reload(){
+    const start=performance.now();
+    const reloadHost=reloadSide==='host'||reloadSide==='both';
+    const reloadGuest=reloadSide==='guest'||reloadSide==='both';
+    const snapshots=await Promise.all([reloadHost?host('checkpoint'):null,reloadGuest?guest('checkpoint'):null]);
+    await Promise.all([reloadHost?host.stop():null,reloadGuest?guest.stop():null]);
+    if(reloadHost){
+      host=create('host');
+      await host('restore',{snapshot:snapshots[0],time});
+    }
+    if(reloadGuest){
+      guest=create('guest');
+      await guest('restore',{snapshot:snapshots[1],time});
+    }
+    await wait(s=>s.every(x=>x.open&&x.n===1&&x.screen==='game'),'reload reconciliation',20000);
+    reloads.push({side:reloadSide,phase:reloadPhase,elapsed:Math.round(performance.now()-start)});
+  }
+  const dropPhase=process.env.FF_DROP_PHASE||'countdown';
+  const forceDrop=Boolean(process.env.FF_DROP_PHASE);
+  const durations=(process.env.FF_DROP_DURATIONS||'1000,3000,5000,10000,30000').split(',').map(Number);
+  async function interrupt(index,n,phase){
+    const started=performance.now();
+    const duration=durations[reconnects%durations.length];
+    const side=process.env.FF_DROP_SIDE||(reconnects%2===0?'host':'guest');
+    signallingBlocked=!live;
+    await Promise.all([side!=='guest'?host('drop'):null,side!=='host'?guest('drop'):null]);
+    await wait(states=>states.some(state=>state.grace),'drop detected',4000);
+    await sleep(duration);
+    signallingBlocked=false;
+    await wait(states=>states.every(state=>state.open),'reconnected',25000);
+    const elapsed=Math.round(performance.now()-started);
+    (timings.reconnectMs??=[]).push(elapsed);
+    networkFaults.push({index,n,phase,side,duration,elapsed});
+    reconnects++;
+  }
+  const normalN=Number(process.env.FF_NORMAL_MATCHES??(live?1:100));
+  const faultN=Number(process.env.FF_FAULT_MATCHES??(live?1:100));
+  try{
+    await wait(s=>s.every(x=>x.screen==='menu'),'startup');
+    time=Date.now();
+    await tick();
+    const start=performance.now();
+    await host('create');
+    const [{code}]=await wait(([h])=>h.code&&h.signal,'room open',20000);
+    await guest('join',{code});
+    await wait(([h])=>h.pendingGuest,'incoming hello',20000);
+    await host('accept');
+    await wait(s=>s.every(x=>x.open&&x.opponents),'both seats');
+    timings.joinMs=Math.round(performance.now()-start);
+    timings.guestAttempts=(await guest('state')).joinAttempts;
+    for(let index=0;index<normalN+faultN;index++){
+      const fault=index>=normalN;
+      const missedFirst=fault&&index%2===0||Boolean(reloadSide)&&index===0;
+      const duplicate=fault&&!missedFirst;
+      const inject=fault&&(forceDrop||index%10===1);
+      try{
+        if(index){
+          await host('again');
+          await wait(s=>s.every(x=>x.screen==='lobby'&&x.open),'rematch lobby');
+          rematches++;
+        }
+        if(inject&&dropPhase==='lobby')await interrupt(index,0,dropPhase);
+        await host('rules');
+        await wait(s=>s.every(x=>x.hits===1),'rules synchronised');
+        await guest('ready');
+        await host('ready');
+        await wait(s=>s.every(x=>x.screen==='game'),'match start');
+        let wins=0;
+        for(let n=1;n<=(missedFirst?2:1);n++){
+          await tick(n===1?300:2600);
+          let prepared=await wait(s=>s[0].armed&&s.every(x=>x.n===n&&x.start),'camera start acknowledged');
+          if(inject&&n===1&&dropPhase==='armed'){
+            const previousStart=prepared[0].start;
+            await interrupt(index,n,dropPhase);
+            await tick(1505);
+            prepared=await wait(s=>s[0].armed&&s[0].start!==previousStart&&s.every(x=>x.n===n&&x.start),'camera rearmed');
+          }
+          const startAt=Math.max(...prepared.map(x=>x.start));
+          await tick(Math.max(0,startAt-time+5));
+          await wait(s=>s.every(x=>x.phase==='guess'),'countdown');
+          const count=input();
+          const missing=missedFirst&&n===1;
+          await host('input',{count,missing});
+          await guest('input',{count,missing:false});
+          if(duplicate)await guest('duplicate');
+          if(index===0&&n===1&&process.env.FF_SIGNAL_ONLY==='1'){
+            if(live)throw Error('Signalling-only injection requires the local broker');
+            signallingBlocked=true;
+            for(const socket of peers.values())socket.terminate();
+            await sleep(1000);
+            signallingBlocked=false;
+            const states=await all('state');
+            assert.ok(states.every(x=>x.open&&x.phase==='guess'&&!x.grace));
+            signallingOnly={duration:1000,dataChannelStayedOpen:true};
+          }
+          if(index===0&&n===1&&process.env.FF_EXPIRE_GRACE==='1'){
+            if(live)throw Error('Grace-expiry injection requires the local broker');
+            await all('grace',{ms:1200});
+            signallingBlocked=true;
+            const started=performance.now();
+            await all('drop');
+            const states=await wait(s=>s[0].screen==='lobby'&&s[1].screen==='menu','explicit expiry',6000);
+            assert.ok(states.every(s=>s.matches===0));
+            expiration={configuredMs:1200,elapsed:Math.round(performance.now()-started),outcomes:states.map(s=>s.screen)};
+            break;
+          }
+          if(inject&&n===1&&dropPhase==='countdown')await interrupt(index,n,dropPhase);
+          if(inject&&n===1&&dropPhase==='one-locked'){
+            time+=3001;
+            await host('set-time',{time});
+            await host('flush');
+            await wait(([h,g])=>h.phase==='waiting'&&g.phase==='guess','one side locked');
+            await interrupt(index,n,dropPhase);
+            await tick();
+          }
+          if(reloadSide&&index===0&&n===1&&reloadPhase==='locked'){
+            time+=3001;
+            await host('set-time',{time});
+            await host('flush');
+            await wait(([h,g])=>h.phase==='waiting'&&g.phase==='guess','host locked first');
+            await reload();
+            await guest('set-time',{time});
+            await guest('flush');
+          }else if(!inject||n!==1||dropPhase!=='one-locked')await tick(3001);
+          const state=await wait(s=>s.every(x=>x.phase==='result'&&x.ack),'round resolution');
+          if(inject&&n===1&&dropPhase==='result')await interrupt(index,n,dropPhase);
+          assert.deepEqual(state[0].health,state[1].health);
+          assert.deepEqual(state[0].rounds,state[1].rounds);
+          assert.equal(state[0].rounds.length,n);
+          assert.deepEqual(state[0].rounds[n-1],[missing?null:count,missing&&reloadPhase==='locked'&&['guest','both'].includes(reloadSide)?null:count]);
+          assert.equal(state[0].history,state[1].history);
+          assert.deepEqual(state[0].skins,state[1].skins);
+          assert.notEqual(state[0].fighter,state[1].fighter);
+          if(reloadSide&&index===0&&n===1&&reloadPhase==='result')await reload();
+          if(missing)assert.deepEqual(state[0].health,{host:1,guest:1});
+          else {
+            assert.deepEqual(state[0].health,n%2?{host:0,guest:1}:{host:1,guest:0});
+            wins++;
+          }
+        }
+        if(expiration)break;
+        assert.equal(wins,1);
+        await tick(2550);
+        await tick(2900);
+        const result=await wait(s=>s.every(x=>x.screen==='over'),'results');
+        if(inject&&dropPhase==='over')await interrupt(index,result[0].n,dropPhase);
+        assert.equal(result[0].winner,result[1].winner);
+        assert.deepEqual(result[0].health,result[1].health);
+        assert.equal(result[0].matches,index+1);
+        assert.equal(result[1].matches,index+1);
+        if(fault)faulted++;else completed++;
+        if((index+1)%50===0)console.error(JSON.stringify({completed,faulted,rematches,reconnects}));
+      }catch(error){failures.push({index,fault,seed,error:error.message});break;}
+    }
+    const states=await all('state');
+    const transport=await all('transport');
+    console.log(JSON.stringify({scope:live?'deployed signalling and TURN configuration':'local signalling broker and native WebRTC',seed:73921,completed,faulted,rematches,reconnects,networkFaults,reloads,expiration,signallingOnly,timings,transport,failures,states},null,2));
+    if(expiration)return;
+    assert.equal(completed,normalN);
+    assert.equal(faulted,faultN);
+    if(normalN+faultN>=21)assert.ok(rematches>=20);
+  }finally{
+    for(const p of children)p.kill();
+    for(const socket of peers.values())socket.terminate();
+    wsServer.close();
+    server.close();
+  }
+}

@@ -26,12 +26,17 @@ export class Stats {
     try { j = JSON.parse(this.storage.getItem(this.key)); } catch { j = null; }
     j = j && typeof j === 'object' && !Array.isArray(j) ? j : {};
     this.wins = cnt(j.w); this.losses = cnt(j.l);
+    this.forfeits = { inactivity:cnt(j.forfeits?.inactivity), disconnect:cnt(j.forfeits?.disconnect) };
     this.shown = hist(j.shown); this.guessed = hist(j.guessed);
   }
-  #save() { try { this.storage.setItem(this.key, JSON.stringify({ w: this.wins, l: this.losses, shown: this.shown, guessed: this.guessed })); } catch { /* blocked storage: kept in memory only */ } }
+  #save() { try { this.storage.setItem(this.key, JSON.stringify({ w: this.wins, l: this.losses, shown: this.shown, guessed: this.guessed, ...(this.forfeits.inactivity||this.forfeits.disconnect?{forfeits:this.forfeits}:{}) })); } catch { /* blocked storage: kept in memory only */ } }
   get matches() { return this.wins + this.losses; }
   /** A finished match: [won] true or false. */
-  recordMatch(won) { if (won) this.wins++; else this.losses++; this.#save(); }
+  recordMatch(won, reason) {
+    if (won) this.wins++; else this.losses++;
+    if (reason === 'inactivity' || reason === 'disconnect') this.forfeits[reason]++;
+    this.#save();
+  }
   /** The finger count I held up as the pointer (a round with no hand seen is not counted). */
   recordShown(n) { if (Number.isInteger(n) && n >= 0 && n <= MAX_FINGERS) { this.shown[n]++; this.#save(); } }
   /** The total I guessed as the guesser (no guess = not counted). */
@@ -39,5 +44,5 @@ export class Stats {
   /** FAVOURITE NUMBER = the finger count shown most often; `favouriteGuess` = the total guessed most often. */
   get favouriteShown() { return favouriteOf(this.shown); }
   get favouriteGuess() { return favouriteOf(this.guessed); }
-  reset() { this.wins = 0; this.losses = 0; this.shown = hist(); this.guessed = hist(); this.#save(); }
+  reset() { this.wins = 0; this.losses = 0; this.forfeits = { inactivity:0, disconnect:0 }; this.shown = hist(); this.guessed = hist(); this.#save(); }
 }

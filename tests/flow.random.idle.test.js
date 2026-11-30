@@ -1,4 +1,4 @@
-// Random match: anti-grief forfeit ends the match (back to the menu, nothing held), and the screen wake lock is held
+// Random match: anti-grief forfeit ends the match (results, nothing held), and the screen wake lock is held
 // during a random fight exactly as in a private one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,7 +34,7 @@ test('a random match is found and starts; the screen wake lock is held during th
   assert.equal(locks[0].released, false);
 });
 
-test('three idle rounds in a random match: the match ends at the menu, nothing is held, the lock is released', async () => {
+test('three idle rounds in a random match: the match shows results, nothing is held, the lock is released', async () => {
   await until(() => of('reveal').length === 1, 'host reveal 1', 20000);
   conn.send({ t: 'guess', n: 1, guess: null, ...picture() });
   await until(() => of('round').length === 2, 'round 2', 20000);
@@ -45,9 +45,9 @@ test('three idle rounds in a random match: the match ends at the menu, nothing i
   await until(() => of('reveal').length === 2, 'host reveal 3', 20000);
   conn.send({ t: 'guess', n: 3, guess: null, ...picture() });
 
-  await until(() => b.visible()[0] === 'menu', 'forfeit returns to the menu', 25000);
-  assert.match($('menuMsg').textContent, /Ghost showed no hand for 3 rounds in a row/);
-  assert.match($('menuMsg').textContent, /wins by forfeit/);
+  await until(() => b.visible()[0] === 'over', 'forfeit shows results', 25000);
+  assert.match($('overText').textContent, /Ghost showed no hand for 3 rounds in a row/);
+  assert.match($('overText').textContent, /wins by forfeit/);
   await until(() => conn.open === false, 'the connection to the stranger is closed');
   assert.equal(network.has('ffight-r-0'), false, 'no slot is held');
   assert.equal(locks[0].released, true, 'screen may sleep again');

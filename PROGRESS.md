@@ -872,3 +872,7 @@ Extended the live connection grace to five minutes and the negotiated idle limit
 ### 0.2.56 live playtest wire fix
 
 Fixed PeerJS BinaryPack null handling for optional pose data after reproducing an input-acknowledgement stall with an Android player. See the multiplayer handoff for the separate test-host signalling issue.
+
+### 0.2.57 multiplayer reliability campaign
+
+Retained the local locked picture and added pose-first history with photo decode fallback. Corrected result score wording and kept inactivity forfeits in results. Fixed identical settings clearing Ready, shortened the automatic join before relay fallback, and tightened signalling and guest redial ownership. The two-client native WebRTC campaign completed 100 normal and 100 fault-injected matches with 199 consecutive rematches. See HANDOFF.md for exact measurements, earlier failed trials and untested physical-device conditions.

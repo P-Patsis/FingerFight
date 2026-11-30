@@ -467,3 +467,10 @@ Random queue: the old scan tried the 8 slots one Peer at a time (4-8 s) and then
 - **Idle animation is data on shapes (`anim`) with a clock held by `HandDynamics`**; stills never animate; reduced motion and slow phones freeze it. Generated hands animate without consuming random numbers, so the same seed still gives the same hand on every phone.
 - **Flame uses the existing particle system at its cap** (4 emitters of the 6, ~112/s) rather than a bigger budget; the static look covers reduced motion.
 - **Removed**: Chrome skeleton (hand), Blade fingers (became Long claws; old id mapped), old nails-item hook (now a hand).
+
+## 0.2.57 — Separate live score inputs from capture presentation
+
+- Preserve gameplay inputs when their optional photos fail validation or decoding. Draw the recorded pose first and upgrade to a photo only after a successful decode and when privacy permits.
+- Preserve a bounded puppet-only history in private reload checkpoints. Keep captured photos in match memory.
+- End inactivity via the result screen and retain actual damage totals. Identical settings packets must not invalidate Ready on rematch.
+- Test two independent controllers over native WebRTC alongside the scripted timer and camera suites. Report any synthetic clock, camera, display, signalling or transport limits with the results.

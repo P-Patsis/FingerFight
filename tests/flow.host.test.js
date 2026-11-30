@@ -107,16 +107,17 @@ test('game 1: the host points, the guesser is right, the host loses', async () =
   assert.equal(rev.view, 'photo-puppet', 'private matches default to Photo + Puppet'); assert.match(rev.photo,/^data:image\/jpeg/);
   assert.equal(rev.hands[0].index && rev.hands[0].pinky, true, 'finger data for 4 fingers');
 
-  for (const bad of [{ guess: 99, ...picture() }, { guess: 4, ...picture({ view: 'gif' }) }, { guess: 4, ...picture({ photo: 'http://evil/x.jpg' }) }, { guess: 4 }]) {
+  for (const bad of [{ guess: 99, ...picture() }, { guess: 4, ...picture({ view: 'gif' }) }, { guess: 4 }]) {
     conn.emit('data', { t: 'guess', n: 1, ...bad });
   }
   conn.emit('data', { t: 'guess', n: 7, guess: 4, ...picture() });         // wrong round
   await sleep(150);
   assert.equal($('topContent').children[0].textContent, 'Opponent’s hand is hidden', 'still waiting: nothing invalid was accepted');
 
-  conn.emit('data', { t: 'guess', n: 1, guess: 4, ...picture() });         // right
+  conn.emit('data', { t: 'guess', n: 1, guess: 4, ...picture({view:'photo-puppet',photo:'http://evil/x.jpg'}) }); // valid input, unusable photo
   await until(() => b.visible()[0] === 'over', 'game over screen', 20000);
   assert.equal($('overTitle').textContent, 'YOU LOSE');
+  assert.equal($('topContent').children[0].children[0].tagName,'CANVAS','an external image URL is discarded while the valid input still scores');
   assert.ok($('botHp').children[0].classList.contains('lost'));
   assert.equal($('collage').hidden, false, 'the final screen shows the collage');
   assert.equal($('collage').children[0].children.length, 2, 'a label column plus one column for the one round played');

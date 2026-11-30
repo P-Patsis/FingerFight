@@ -95,10 +95,11 @@ test('game 1: the guesser shows 4 fingers and is right; the friend\'s photo is d
   assert.equal($('bottomContent').querySelectorAll('[data-g]').length, 0, 'the guesser has no gesture controls');
   simButton('[data-count]', '4').onclick();
   await until(() => sentByGuest('guess').length === 1, 'the guesser snaps and sends at 0', 9000);
+  assert.equal($('bottomContent').children[0].className,'reveal','local captured representation stays visible after lock');
   const g = sentByGuest('guess')[0];
   assert.equal(g.n, 1); assert.equal(g.guess, 4); assert.equal(g.view, 'photo-puppet'); assert.match(g.photo,/^data:image\/jpeg/);
 
-  for (const bad of [{ count: 99 }, { gesture: 'rude' }, { photo: 'http://evil/x.jpg', view: 'photo' }]) {
+  for (const bad of [{ count: 99 }, { gesture: 'rude' }]) {
     hostConn.send({ t: 'reveal', n: 1, count: 4, gesture: null, noHand: false, ...picture(), ...bad });
   }
   await sleep(150);
@@ -106,8 +107,13 @@ test('game 1: the guesser shows 4 fingers and is right; the friend\'s photo is d
   hostConn.send({ t: 'reveal', n: 1, count: 4, gesture: null, noHand: false, ...picture({ view: 'photo', photo: 'data:image/jpeg;base64,AAAA' }) });
   await until(() => $('topContent').children[0]?.className === 'reveal', 'result shown', 5000);
   const card = $('topContent').children[0];
-  assert.equal(card.children[0].tagName, 'IMG', "the friend's real photo is displayed in a private match");
-  assert.equal(card.children[0].src, 'data:image/jpeg;base64,AAAA');
+  const pictureFrame=card.children[0];
+  assert.equal(pictureFrame.children[0].tagName,'CANVAS','puppet stays visible while the photo decodes');
+  const image=pictureFrame.children[1];
+  assert.equal(image.hidden,true);
+  assert.equal(image.src,'data:image/jpeg;base64,AAAA');
+  image.onerror();
+  assert.deepEqual(pictureFrame.children.map(child=>child.tagName),['CANVAS']);
   await until(() => b.visible()[0] === 'over', 'game over', 20000);
   assert.equal($('overTitle').textContent, 'YOU WIN!');
   assert.equal($('againBtn').disabled, true);
@@ -128,10 +134,13 @@ test('game 2 preserves the hand picture when the gesture filter is off and the s
     ...picture({view:'photo',photo:'data:image/jpeg;base64,AAAA'}) });
   await until(() => $('topContent').children[0]?.className === 'reveal', 'result shown', 5000);
   const reveal=$('topContent').children[0];
-  assert.equal(reveal.children[0].tagName,'IMG','the captured pose is still rendered');
+  assert.equal(reveal.children[0].children[0].tagName,'CANVAS','the pose is still rendered while the photo loads');
   assert.equal($('opponentContext').children[1].textContent,'5','the score still caps at the round limit');
   await until(() => b.visible()[0] === 'over', 'game over', 20000);
   assert.equal($('overTitle').textContent, 'YOU WIN!');
-  assert.equal($('collage').children[0].children[1].children[1].children[0].tagName,'IMG');
+  const historyPicture=$('collage').children[0].children[1].children[1].children[0];
+  historyPicture.children[1].onload();
+  assert.equal(historyPicture.children[0].tagName,'IMG');
+  assert.equal(historyPicture.children[0].hidden,false);
   setTimeout(() => process.exit(0), 50).unref();
 });

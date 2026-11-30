@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { installBrowser } from './harness.js';
+import { installBrowser, Conn } from './harness.js';
 import { setTurnServers, hasRelay, STUN_SERVERS, turnServers } from '../js/ice.js';
 import { newPeer, Link } from '../js/net.js';
 
@@ -63,4 +63,26 @@ test('relay refresh updates active ICE and future dials while preserving relay-o
  l.peer={options:{config:{iceTransportPolicy:'relay'}}};
  const servers=[{urls:'turns:fresh.invalid:443',username:'temporary',credential:'new'}];l.setRelayServers(servers);
  assert.equal(seen.iceTransportPolicy,'relay');assert.ok(seen.iceServers.includes(servers[0]));assert.equal(l.peer.options.config.iceTransportPolicy,'relay');assert.equal(closed,false);assert.equal(l.conn.open,true);
+});
+
+
+test('a pre-open channel error rejects the attempt without resetting the room controller', async () => {
+  const previous=globalThis.Peer;
+  let peer, failureCount=0;
+  globalThis.Peer=class{
+    handlers={};
+    constructor(){peer=this;}
+    on(type,callback){this.handlers[type]=callback;}
+    connect(){return this.conn=new Conn();}
+  };
+  const link=new Link({onClose:()=>failureCount++});
+  try{
+    const joined=link.join('private-room',1000);
+    peer.handlers.open();
+    peer.conn.emit('error',{type:'webrtc'});
+    peer.conn.emit('close');
+    await assert.rejects(joined,/webrtc/);
+    assert.equal(failureCount,0);
+    assert.equal(link.closed,false);
+  }finally{link.close();globalThis.Peer=previous;}
 });

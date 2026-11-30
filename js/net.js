@@ -31,6 +31,7 @@ export const randomId = slot => RANDOM + slot;
 
 const PING_MS = 3000;           // heartbeat: a silent link is declared dead after DEAD_MS and re-dialled
 const DEAD_MS = 10000;
+const isSignallingError=type=>['network','server-error','socket-error','socket-closed','disconnected'].includes(type);
 export const RECONNECT_GRACE_MS = 5 * 60_000;         // how long a dropped link keeps trying before the match is given up
 /** [relay]: only ever talk through a TURN relay, so the other phone never learns this phone's IP address. */
 export const newPeer = (id, relay = false, iceServers = null) => {
@@ -94,7 +95,7 @@ export class Link {
       this.peer.on('error', e => {
         if (e.type === 'unavailable-id') reject(new Error('taken'));
         else if (!this.conn && !this.grace) reject(new Error(e.type || 'error'));
-        else if (['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'].includes(e.type)) this.#softReconnectPeer();
+        else if (isSignallingError(e.type)) this.#softReconnectPeer();
         // other errors while a game is on (e.g. a failed stranger) do not end it
       });
       this.peer.on('connection', c => this.#incoming(c));
@@ -116,8 +117,14 @@ export class Link {
   }
 
   #softReconnectPeer() {
-    if (this.closed || !this.peer) return;
-    try { this.peer.reconnect(); } catch { /* ignore */ }
+    if(this.closed||!this.peer||this.signallingRetry)return;
+    this.signallingRetry=setTimeout(()=>{
+      this.signallingRetry=null;
+      if(!this.closed&&this.peer?.disconnected&&!this.peer.destroyed){
+        try{this.peer.reconnect();}catch{ /* peer is no longer reconnectable */ }
+      }
+    },1000);
+    this.signallingRetry.unref?.();
   }
 
   /** Joins the room [peerId]. Resolves when the data channel is open (and, with [resume], the host took us back). */
@@ -125,17 +132,31 @@ export class Link {
     this.role = 'guest'; this.roomId = peerId;
     if (resume) this.setToken(resume);
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
-      this.peer = newPeer(null, this.relay, this.iceServers);
-      this.peer.on('error', e => {
+      let pending=true, joined=false;
+      const finish=error=>{
+        if(!pending)return false;
+        pending=false;
         clearTimeout(timer);
-        if (!this.conn || !this.conn.open) reject(new Error(e.type === 'peer-unavailable' ? 'no-room' : e.type || 'error'));
-        else if (!this.grace) this.#drop(e.type || 'error');
+        if(error)reject(new Error(error));else resolve();
+        return true;
+      };
+      const timer=setTimeout(()=>finish('timeout'),timeoutMs);
+      this.peer=newPeer(null,this.relay,this.iceServers);
+      this.peer.on('error',e=>{
+        if(pending){finish(e.type==='peer-unavailable'?'no-room':e.type||'error');}
+        else if(isSignallingError(e.type))this.#softReconnectPeer();
+        // Once joined, connection-specific close/error or heartbeat owns data-channel recovery.
       });
-      this.peer.on('disconnected', () => this.#softReconnectPeer());
-      this.peer.on('open', () => {
+      this.peer.on('disconnected',()=>this.#softReconnectPeer());
+      this.peer.on('open',()=>{
+        if(!pending||this.closed)return;
         this.h.onStatus?.('Connecting…');
-        this.#dial(resume ? () => { clearTimeout(timer); resolve(); } : () => { clearTimeout(timer); resolve(); }, !!resume);
+        try{this.#dial(()=>{joined=true;finish();},!!resume,()=>{
+          if(joined)return false;
+          finish('webrtc');
+          return true;
+        });}
+        catch{finish('webrtc');}
       });
     });
   }
@@ -207,15 +228,15 @@ export class Link {
     });
   }
 
-  #dial(onUp, resuming) {
+  #dial(onUp, resuming, onFailure) {
     const c = this.peer.connect(this.roomId, { reliable: true });
     this.#adopt(c, () => {
       if (resuming) c.send({ t: 'resume', token: this.token });
       else onUp();
-    }, resuming ? onUp : null);
+    }, resuming ? onUp : null, false, onFailure);
   }
 
-  #adopt(conn, onOpen, onResumed, trusted = false) {
+  #adopt(conn, onOpen, onResumed, trusted = false, onFailure) {
     this.renewal.close();
     let authenticated = !this.pairGuard || !!onResumed || trusted;
     this.conn = conn;
@@ -239,8 +260,11 @@ export class Link {
       if (d.t === 'resume') return;                       // only meaningful on a fresh connection (see #incoming)
       this.h.onMessage?.(d);
     });
-    conn.on('close', () => { if (conn === this.conn) this.#drop('closed'); });
-    conn.on('error', e => { if (conn === this.conn) this.#drop(e.type || 'error'); });
+    const failed=reason=>{
+      if(conn===this.conn&&!this.closed&&!onFailure?.())this.#drop(reason);
+    };
+    conn.on('close',()=>failed('closed'));
+    conn.on('error',e=>failed(e.type||'error'));
   }
 
   #heartbeat() {
@@ -269,8 +293,14 @@ export class Link {
     }
     this.candidates.add(c);
     const kill = reply => { this.candidates.delete(c); if (reply) { try { c.send(reply); } catch { /* ignore */ } } setTimeout(() => { try { c.close(); } catch { /* ignore */ } }, 300); };
-    const timer = setTimeout(() => kill(), 4000);
+    let timer=setTimeout(()=>kill(),12000);
     timer.unref?.();
+    c.on('open',()=>{
+      if(!this.candidates.has(c))return;
+      clearTimeout(timer);
+      timer=setTimeout(()=>kill(),4000);
+      timer.unref?.();
+    });
     c.on('data', d => {
       if (!this.candidates.has(c)) return;
       clearTimeout(timer);
@@ -297,7 +327,7 @@ export class Link {
         this.h.onMessage?.(d);
       } else kill({ t: 'full' });
     });
-    c.on('close', () => this.candidates.delete(c));
+    c.on('close',()=>{clearTimeout(timer);this.candidates.delete(c);});
   }
 
   /** A live player pings every PING_MS; two missed pings mean the phone is gone even though the browser has not noticed yet. */
@@ -305,6 +335,7 @@ export class Link {
 
   #resumedOk(asHost = false) {
     if (!this.grace && !this.rejoining && !asHost) { this.resumedCb?.(); this.resumedCb = null; return; }
+    this.#stopRedial();
     this.grace = false; this.rejoining = false;
     this.timers.forEach(clearTimeout); this.timers = [];
     this.lastSeen = Date.now();
@@ -338,25 +369,44 @@ export class Link {
     else if (this.conn?.open) { try { this.conn.send({ t: 'ping' }); } catch { /* ignore */ } }
   }
 
+  #stopRedial() {
+    clearTimeout(this.redialRetry);
+    clearTimeout(this.redialPending?.timer);
+    this.redialRetry=null;
+    this.redialPending=null;
+  }
+
   #redial() {
-    if (this.closed || !this.grace) return;
-    this.lastRedial = Date.now();
-    const again = () => { if (this.grace && !this.closed) this.timers.push(setTimeout(() => this.#redial(), 3000)); };
-    try {
-      if (!this.peer || this.peer.destroyed || this.peer.disconnected) {
-        try { this.peer?.destroy(); } catch { /* ignore */ }
-        this.peer = newPeer(this.pairGuard?.guestPeer || null, this.relay, this.iceServers);
-        this.peer.on('error', () => again());
-        this.peer.on('open', () => this.#redial());
-        return;
-      }
-      const c = this.peer.connect(this.roomId, { reliable: true });
-      this.conn = c;
-      let upTimer = setTimeout(() => { try { c.close(); } catch { /* ignore */ } again(); }, 7000);
-      this.#adopt(c, () => c.send({ t: 'resume', token: this.token }), () => clearTimeout(upTimer));
-      this.rejoining = true;
-      c.on('close', () => { clearTimeout(upTimer); if (this.grace) again(); });
-    } catch { again(); }
+    if(this.closed||!this.grace||this.redialPending)return;
+    this.#stopRedial();
+    this.lastRedial=Date.now();
+    const attempt={};
+    this.redialPending=attempt;
+    const failed=()=>{
+      if(this.redialPending!==attempt)return;
+      this.#stopRedial();
+      try{attempt.conn?.close();}catch{ /* already closed */ }
+      if(this.grace&&!this.closed)this.redialRetry=setTimeout(()=>this.#redial(),3000);
+    };
+    const dial=()=>{
+      if(this.redialPending!==attempt)return;
+      try{
+        const conn=this.peer.connect(this.roomId,{reliable:true});
+        attempt.conn=conn;
+        this.rejoining=true;
+        this.#adopt(conn,()=>conn.send({t:'resume',token:this.token}),()=>this.#stopRedial());
+        conn.on('close',failed);
+      }catch{failed();}
+    };
+    attempt.timer=setTimeout(failed,7000);
+    try{
+      if(!this.peer||this.peer.destroyed||this.peer.disconnected){
+        try{this.peer?.destroy();}catch{ /* already closed */ }
+        this.peer=newPeer(this.pairGuard?.guestPeer||null,this.relay,this.iceServers);
+        this.peer.on('error',failed);
+        this.peer.on('open',dial);
+      }else dial();
+    }catch{failed();}
   }
 
   #lost(reason) {
@@ -366,10 +416,7 @@ export class Link {
       this.h.onSeatFreed?.(reason);
       return;
     }
-    this.closed = true;
-    this.renewal.close();
-    this.timers.forEach(clearTimeout);
-    clearInterval(this.hb);
+    this.close();
     this.h.onClose?.(reason);
   }
 
@@ -384,6 +431,7 @@ export class Link {
 
   /** Host only: the guest left or vanished. Forget them completely (connection, token, grace period) so anyone can take the seat. */
   freeSeat() {
+    this.#stopRedial();
     this.timers.forEach(clearTimeout); this.timers = [];
     this.grace = false; this.rejoining = false;
     for (const c of this.candidates) { try { c.close(); } catch { /* ignore */ } }
@@ -405,7 +453,8 @@ export class Link {
   }
 
   close() {
-    this.renewal.close();
+    clearTimeout(this.signallingRetry);
+    this.#stopRedial();
     this.closed = true;
     this.renewal.close();
     this.timers.forEach(clearTimeout);

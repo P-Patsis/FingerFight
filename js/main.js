@@ -41,7 +41,7 @@ import { unlockItem, unlockLabel, unlockProviderName } from './unlock.js';
 import { ParticleSystem } from './particles.js';
 import {
   NAME_MAX, DEFAULTS, normalizeSettings, newGame, pointerFor, other, resolveRound, applyResult,
-  sanitizeName, validGuessMsg, validReveal, viewOf, safeViewOf, isSafeView, cameraWarning, RANDOM_SLOTS, RUDE_GESTURES, effectiveMax, effectiveMin, liveRoundSeconds, withoutLivePacing, autoCameraWanted, HIT_MS, newIdle, trackIdle, IDLE_ROUNDS, LEGACY_IDLE_ROUNDS,
+  sanitizeName, validGuessMsg, validReveal, validPhoto, viewOf, safeViewOf, isSafeView, cameraWarning, RANDOM_SLOTS, RUDE_GESTURES, effectiveMax, effectiveMin, liveRoundSeconds, withoutLivePacing, autoCameraWanted, HIT_MS, newIdle, trackIdle, IDLE_ROUNDS, LEGACY_IDLE_ROUNDS,
 } from './logic.js';
 import { cleanName, uniqueName, flagEmoji, countryCode, countryFromText, isObscene } from './names.js';
 import { FIGHTER_CHOICES, FIGHTER_SHAPES, FIGHTER_HEAD_SIZES, FIGHTER_BODY_SIZES, FIGHTER_PRESETS, cleanFighterLook, fighterColors, fighterSVG, backgroundHTML, BACKGROUNDS, GESTURE_NAMES } from './fighters.js';
@@ -1049,6 +1049,24 @@ $('joinBtn').onclick=()=>{
   if(turn){showJoinPanel({turn});return;}
   return joinPrivate(raw);
 };
+async function measurePrivateJoin(room,code,timeout,mode){
+  const started=performance.now();
+  try{
+    await room.join(privateId(code),timeout);
+    matchTrace('join-connected',null,{mode,elapsedMs:Math.round(performance.now()-started)});
+    const pc=room.conn?.peerConnection;
+    if(pc?.getStats)void pc.getStats().then(report=>{
+      if(link!==room)return;
+      const transport=[...report.values()].find(entry=>entry.selectedCandidatePairId);
+      const pair=transport&&report.get(transport.selectedCandidatePairId);
+      if(pair)matchTrace('join-transport',null,{mode,local:report.get(pair.localCandidateId)?.candidateType,remote:report.get(pair.remoteCandidateId)?.candidateType});
+    }).catch(error=>matchTrace('join-transport-stats-failure',error));
+  }catch(error){
+    matchTrace('join-failed',null,{mode,elapsedMs:Math.round(performance.now()-started),code:error.message});
+    throw error;
+  }
+}
+
 async function joinPrivate(rawCode,status=menuMsg) {
   cancelNativeSignIn();
   sfx.unlock();
@@ -1065,14 +1083,14 @@ async function joinPrivate(rawCode,status=menuMsg) {
   link = makeLink(false,servers);
   try {
     link.setToken(newToken());
-    try{await link.join(privateId(code));}
+    try{await measurePrivateJoin(link,code,servers?.length?6500:15000,'automatic');}
     catch(e){
       if(attempt!==token||!servers?.length||!['timeout','webrtc'].includes(e.message))throw e;
       link.close();
       status('Connection timed out. Trying the relay…');
       link=makeLink(true,servers,true);
       link.setToken(newToken());
-      await link.join(privateId(code),12000);
+      await measurePrivateJoin(link,code,12000,'relay-only');
     }
   } catch (e) {
     if(attempt!==token)return;
@@ -1283,12 +1301,12 @@ globalThis.addEventListener?.('online',()=>void recoverContinuation());
 
 /** Random match: the other player is gone mid-fight. I win; the connection is finished, nothing more is accepted. */
 function forfeitWin() {
+  game.over = true; game.winner = me; game.termination = 'disconnect';
   endOfMatch(true);
   token++;
   releaseCamera();
   round = null;
   inGame = false;
-  game.over = true; game.winner = me;
   try { link?.close(); } catch { /* ignore */ }
   link = null;
   renderCollage();
@@ -1312,6 +1330,7 @@ function resumableFight(){
   if(!inGame||!peerInputAck||!round||!game||game.over||!['guess','waiting','result'].includes(round.phase))return null;
   const {n,pointer,phase,seconds,endsAt,ticket,resolved,nextAt,inputAcknowledged,inputWaitUntil,usedTransportGrace}=round;
   return {at:Date.now(),health:{...game.health},idle:{...idle},scoreRounds,idleFive:peerIdleFive,
+    history:fightLog.slice(-60).map(({reveal,guessMsg,...entry})=>({...entry,reveal:withoutRoundPhoto(reveal),guessMsg:withoutRoundPhoto(guessMsg)})),
     round:{n,pointer,phase,seconds,endsAt,ticket,resolved,nextAt,inputAcknowledged,inputWaitUntil,usedTransportGrace,synced:true,
       lockedInput:withoutRoundPhoto(round.lockedInput),reveal:withoutRoundPhoto(round.reveal),guessMsg:withoutRoundPhoto(round.guessMsg)}};
 }
@@ -1592,11 +1611,15 @@ function onMessage(m) {
       void sharePrivateContact();refreshMatchFriends();
       renderLobby();
       break;
-    case 'settings':
+    case 'settings': {
       if (me !== 'guest' || !names.host || inGame) break;
-      invalidateReady();settings = normalizeSettings(m.settings);
+      const next=normalizeSettings(m.settings);
+      if(JSON.stringify(next)===JSON.stringify(settings))break;
+      invalidateReady();
+      settings=next;
       renderLobby();
       break;
+    }
     case 'ready':
       if (!names.host || !names.guest) break;
       ready[other(me)] = m.ready === true;
@@ -3330,7 +3353,7 @@ function startGame(restored=null) {
   if(matchKind==='computer')computer?.start();
   round = null;
   lastMatchMax=null;
-  fightLog = [];scoreRounds=restored?.scoreRounds||[];liveCheckpoint=null;saveLiveCheckpoint(); streak = { side: null, n: 0 };
+  fightLog = Array.isArray(restored?.history)?restored.history.filter(entry=>entry&&Number.isInteger(entry.n)&&entry.n>0&&entry.n<=restored.round.n&&entry.pointer===pointerFor(entry.n)&&validReveal(entry.reveal)&&validGuessMsg(entry.guessMsg)):[];scoreRounds=restored?.scoreRounds||[];liveCheckpoint=null;saveLiveCheckpoint(); streak = { side: null, n: 0 };
   setScene();
   for (const side of ['host', 'guest']) {
     const f = fighterEl(side);
@@ -3353,6 +3376,7 @@ function startGame(restored=null) {
   composeMatchArena(settings.background);
   setMatchPhase('ready');
   show('game');
+  matchTrace(restored?'match-restoring':'match-started',null,{fighter:fighterLook.outfit,opponentFighter:opponentFighter.outfit,skin:style.skin});
   if(restored){
     round={...restored.round,pointer:pointerFor(game.round)};
     cam||=SIM?new SimCam():new HandCam($('video'),$('overlayCanvas'));
@@ -3368,6 +3392,7 @@ function startGame(restored=null) {
       $('roleLabel').replaceChildren(el('b','','INPUT LOCKED'),el('small','','Restoring the reveal…'));
       watchLockedInput(round);
       watchRoundCompletion(round);
+      showRevealWait(round);
       tryResolve();
     }else{
       round.phase='guess';
@@ -3565,7 +3590,9 @@ async function prepareUsableCamera(target,activeRound){
   const ready=()=>{
     if(!active()||activeRound.localReady)return;
     activeRound.localReady=true;
-    console.info('[FingerFight] camera usable', {round:activeRound.n,ms:Math.round(performance.now()-cameraStart)});
+    const elapsedMs=Math.round(performance.now()-cameraStart);
+    matchTrace('camera-detector-ready',null,{elapsedMs});
+    console.info('[FingerFight] camera usable', {round:activeRound.n,ms:elapsedMs});
     if(me==='guest')send({t:'camera-ready',n:activeRound.n,ticket:activeRound.ticket,received:activeRound.received,ready:Date.now()});
     else armCameraRound();
   };
@@ -3844,9 +3871,9 @@ function releaseCamera() {
 const MATCH_DIAGNOSTICS_LIMIT=180;
 const matchDiagnostics=[];
 const diagnosticSession=crypto.randomUUID();
-function matchTrace(event,error){
+function matchTrace(event,error,details){
   const entry={at:Date.now(),session:diagnosticSession,match:serverMatchId,side:me,
-    round:round?.n,phase:round?.phase,ticket:round?.ticket,event,...(error?{error:error.name||'Error'}:{})};
+    round:round?.n,phase:round?.phase,ticket:round?.ticket,event,...(details||{}),...(error?{error:error.name||'Error'}:{})};
   matchDiagnostics.push(entry);
   if(matchDiagnostics.length>MATCH_DIAGNOSTICS_LIMIT)matchDiagnostics.shift();
   if(error)console.warn('[FingerFight]',entry);
@@ -3861,6 +3888,7 @@ $('copyMatchDiagnostics').onclick=async()=>{
 function receiveRoundInput(m){
   if(!round||m.n!==round.n||peerInputAck&&m.ticket!==round.ticket)return;
   const reveal=m.t==='reveal';
+  if(!validPhoto(m.photo)){matchTrace('invalid-presentation-photo');m={...m,photo:''};}
   if(reveal?(round.pointer!==other(me)||!validReveal(m,allowPhotos())):(round.pointer!==me||!validGuessMsg(m,allowPhotos())))return;
   const field=reveal?'reveal':'guessMsg';
   round[field]??=reveal?{count:m.count,gesture:m.gesture,noHand:m.noHand,...pictureOf(m)}:{guess:m.guess,gesture:m.gesture,...pictureOf(m)};
@@ -3914,6 +3942,17 @@ function watchRoundCompletion(active){
   });
 }
 
+function showRevealWait(active){
+  const update=()=>{
+    if(round!==active||active.phase!=='waiting')return;
+    const seconds=Math.max(0,Math.ceil((active.inputWaitUntil-Date.now())/1000));
+    const status=$('roleLabel').querySelector('small');
+    if(status)status.textContent='Waiting for opponent · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+    if(seconds)later(1000,update);
+  };
+  later(9000,update);
+}
+
 // ---- the timer ran out
 function endGuessPhase(forceNoHand=false) {
   if (!round || round.phase !== 'guess') return;
@@ -3938,16 +3977,23 @@ function endGuessPhase(forceNoHand=false) {
   $('roleLabel').replaceChildren(el('b','',locked),el('small','',snap.noHand?'Waiting for the reveal.':Math.min(snap.count,curMax())+' fingers · Waiting for the reveal.'));
   if (round.pointer === me) {
     round.reveal = { count: snap.count, gesture: snap.gesture, noHand: snap.noHand, ...pictureOf(snap) };
-    contentEl(me).replaceChildren(el('div','thinking',snap.noHand?'No hand captured':'Hand locked'));
     transmitLockedInput('reveal',round.reveal);
   } else {
     // the guess is the number of fingers you held up (a closed fist is 0); no hand at all = no guess
     round.guessMsg = { guess: snap.noHand ? null : snap.count, gesture: snap.gesture, ...pictureOf(snap) };
-    contentEl(me).replaceChildren(el('div','thinking',snap.noHand?'No hand captured':'Hand locked'));
     transmitLockedInput('guess',round.guessMsg);
   }
+  if(round===active&&!active.resolved){
+    try{
+      const lockedPicture=el('div','reveal');
+      lockedPicture.append(snap.noHand?el('span','thinking','No hand detected'):
+        hideGesturePicture(snap)?el('span','thinking','Gesture hidden'):buildPicture(snap,true));
+      contentEl(me).replaceChildren(lockedPicture);
+    }catch(error){matchTrace('locked-picture-failure',error);}
+  }
+  matchTrace(snap.photo?'input-photo-captured':snap.noHand?'input-no-hand':'input-puppet-available',null,{skin:snap.skin,view:snap.view});
   if(matchKind==='computer'){const reply=computer?.message();if(reply)onMessage(reply);}
-  later(9000,()=>{if(round&&!round.resolved)showBanner('Waiting for opponent','',2500);});
+  if(round===active)showRevealWait(active);
   tryResolve();
 }
 
@@ -3955,14 +4001,17 @@ function endGuessPhase(forceNoHand=false) {
 function endOfMatch(won) {
   if (!game || game.statsDone) return;
   game.statsDone = true;
-  matchStats().recordMatch(won);
-  if(matchKind!=='computer'&&serverMatchId&&game.over&&game.winner){
+  matchStats().recordMatch(won,game.termination||'knockout');
+  matchTrace('match-ended-'+(game.termination||'knockout'));
+  if(game.termination!=='disconnect'&&matchKind!=='computer'&&serverMatchId&&game.over&&game.winner){
     const id=serverMatchId,currentGame=game,st=$('matchRecordStatus');st.hidden=false;st.textContent='Saving match result…';
+    matchTrace('result-submit');
     void submitMatchResult(service,id,settings,scoreRounds,{skipIdle:keepIdleGrace(),idleFive:peerIdleFive}).then(async result=>{
       if(game!==currentGame||serverMatchId!==id)return;
+      matchTrace(result?.confirmed?'result-confirmed':'result-awaiting-confirmation');
       st.textContent=result?.confirmed?'Result saved':'Waiting for opponent confirmation';
       if(!result?.confirmed){await sleep(1800);const saved=await service.request('/matches/'+id);if(game===currentGame&&serverMatchId===id&&saved.match?.state==='done')st.textContent='Result saved';}
-    }).catch(()=>{if(game===currentGame&&serverMatchId===id)st.textContent='This result could not be saved online';});
+    }).catch(error=>{if(game===currentGame&&serverMatchId===id){matchTrace('result-save-failed',error);st.textContent='This result could not be saved online';}});
   }
 
 }
@@ -4000,7 +4049,7 @@ function tryResolve() {
   away[other(pointer)] = guessMsg.guess === null;
   const verdict = trackIdle(idle, away, liveIdleLimit());
   idle = verdict.idle;
-  if (verdict.forfeit && !game.over && !keepIdleGrace()) game = { ...game, over: true, winner: other(verdict.forfeit), forfeit: verdict.forfeit };
+  if (verdict.forfeit && !game.over && !keepIdleGrace()) game = { ...game, over: true, winner: other(verdict.forfeit), forfeit: verdict.forfeit, termination: 'inactivity' };
   if(verdict.warn.includes(me))round.idleWarning=true;
   matchTrace('round-resolved');
   if(peerInputAck)saveSession();
@@ -4012,18 +4061,31 @@ function tryResolve() {
  * The picture of a hand for the reveal. Real photos are shown in private matches or local computer practice (and only if I allow it);
  * everything else, and every fallback, is DRAWN here from the finger data, so a stranger can't push an image at me.
  */
-function buildPicture(msg) {
-  const photoView = !isSafeView(msg.view);
-  if (photoView && msg.photo && allowPhotos() && (matchKind === 'computer' || showPhotos)) {
-    const img = el('img');
-    img.alt = 'Hand';
-    img.src = msg.photo;
-    return img;
-  }
+function buildPicture(msg, own = false) {
   const c = document.createElement('canvas');
-  c.width = 240; c.height = 180;
-  drawFromMessage(c.getContext('2d'), 240, 180, msg);
-  return c;
+  c.width = 240;
+  c.height = 180;
+  const count=msg.guess??msg.count;
+  const pose=!msg.lm?.length&&!msg.hands?.length&&Number.isInteger(count)?{...msg,hands:statesFromCount(count)}:msg;
+  try { drawFromMessage(c.getContext('2d'),240,180,pose); }
+  catch(error){matchTrace('puppet-fallback-render-failure',error);return el('span','thinking','Hand preview unavailable');}
+  if(isSafeView(msg.view)||!msg.photo||!validPhoto(msg.photo)||!allowPhotos()||!own&&matchKind!=='computer'&&!showPhotos)return c;
+
+  const picture=el('div','round-picture');
+  const img=el('img');
+  img.alt='Captured hand';
+  img.hidden=true;
+  img.onload=()=>{
+    img.hidden=false;
+    picture.replaceChildren(img);
+  };
+  img.onerror=()=>{
+    matchTrace('history-photo-decode-failure');
+    picture.replaceChildren(c);
+  };
+  picture.append(c,img);
+  img.src=msg.photo;
+  return picture;
 }
 
 // The same filter applies to both players in the reveal and the results history.
@@ -4038,7 +4100,7 @@ function showReveal(pointer, reveal, guessMsg) {
     const showing=side===pointer,msg=showing?reveal:guessMsg;
     const missing=showing?reveal.noHand:guessMsg.guess===null;
     const card=el('div','reveal');
-    if(!missing&&!hideGesturePicture(msg))card.append(buildPicture(msg));
+    if(!missing&&!hideGesturePicture(msg))card.append(buildPicture(msg,side===me));
     else card.append(el('span','thinking',missing?'No hand':'Gesture hidden'));
     contentEl(side).replaceChildren(card);
     const context=matchContext(side);
@@ -4195,7 +4257,7 @@ function renderCollage() {
     const t = el('div', 'cg-tile' + (correct ? ' ok' : ''));
     if (none) t.append(el('div', 'cg-none', 'No hand'));
     else if (hideGesturePicture(msg)) t.append(el('div', 'cg-none', 'Gesture hidden'));
-    else t.append(buildPicture(msg));
+    else t.append(buildPicture(msg, (isPointer?h.pointer:other(h.pointer))===me));
     const value = isPointer ? (msg.noHand ? '?' : msg.count) : (msg.guess === null ? '–' : msg.guess);
     t.append(el('div', 'cg-cap', (isPointer ? 'showed ' : 'guessed ') + value));
     if (correct) t.append(el('div', 'cg-ok', 'GUESSED IT!'));
@@ -4237,28 +4299,17 @@ function knockout() {
   defeated.classList.remove('idle');defeated.classList.add('ko');
   groundMatchKnockdown(defeated);
   fighterEl(winner).classList.remove('idle'); fighterEl(winner).classList.add('win');
-  sfx.ko();
-  burstAt(loser,{color:'#f43f5e',power:1.15});fx.shake(1.4);fx.flash(.8);
-  showBanner('K.O.', '', 2600, 'crit knockout');
+  showBanner(game.forfeit?'FORFEIT':'K.O.', '', 2600, 'crit knockout');
+  if(!game.forfeit){sfx.ko();burstAt(loser,{color:'#f43f5e',power:1.15});fx.shake(1.4);fx.flash(.8);}
   later(round?.synced?2800:3600, () => {
     inGame = false;
     const won = winner === me;
     $('overTitle').textContent = won ? 'YOU WIN!' : 'YOU LOSE';
-    $('overText').textContent = game.forfeit ? names[game.forfeit] + ' showed no hand for ' + liveIdleLimit() + ' rounds in a row, so ' + names[winner] + ' wins by forfeit.' : names[winner] + ' wins ' + (game.health[winner]) + ' hit' + (game.health[winner] === 1 ? '' : 's') + ' to ' + game.health[loser] + '.';
-    clearSession();                                    // the match is over: nothing to rejoin
-    if (game.forfeit) {                                // anti-grief forfeit: no result screen, the match is simply over
-      const why = names[game.forfeit] + ' showed no hand for ' + liveIdleLimit() + ' rounds in a row, so ' + names[winner] + ' wins by forfeit.';
-      if (matchKind === 'random') {                    // strangers: nothing is held, back to the menu to find someone else
-        resetAll();
-        show('menu');
-        menuMsg(why + ' Find another opponent when you are ready.', won ? false : true);
-        return;
-      }
-      if (['private','computer'].includes(matchKind) && link && !(me === 'guest' && opponentGone)) {   // friends: both go back to the lobby, the room is kept
-        backToLobby(why + ' The host can start another fight.', !opponentGone, !opponentGone);
-        return;
-      }
-    }
+    const hits=(side)=>settings.hits-game.health[other(side)];
+    $('overText').textContent = game.forfeit
+      ? names[game.forfeit]+' showed no hand for '+liveIdleLimit()+' rounds in a row, so '+names[winner]+' wins by forfeit.'
+      : names[winner]+' wins '+hits(winner)+' '+(hits(winner)===1?'hit':'hits')+' to '+hits(loser)+'.';
+    clearSession();
     if (matchKind === 'random') {                      // strangers: the connection ends with the match, no rematch
       try { link?.close(); } catch { /* ignore */ }
       link = null;
