@@ -143,8 +143,10 @@ async function campaign(){
   const networkFaults=[],reloads=[];
   let expiration, signallingOnly;
   const reloadSide=process.env.FF_RELOAD_SIDE;
+  const lightning=process.env.FF_LIGHTNING==='1';
+  let lightningResults=[];
   const reloadPhase=process.env.FF_RELOAD_PHASE||'result';
-  async function reload(){
+  async function reload(n=1){
     const start=performance.now();
     const reloadHost=reloadSide==='host'||reloadSide==='both';
     const reloadGuest=reloadSide==='guest'||reloadSide==='both';
@@ -158,7 +160,7 @@ async function campaign(){
       guest=create('guest');
       await guest('restore',{snapshot:snapshots[1],time});
     }
-    await wait(s=>s.every(x=>x.open&&x.n===1&&x.screen==='game'),'reload reconciliation',20000);
+    await wait(s=>s.every(x=>x.open&&x.n===n&&x.screen==='game'),'reload reconciliation',20000);
     reloads.push({side:reloadSide,phase:reloadPhase,elapsed:Math.round(performance.now()-start)});
   }
   const dropPhase=process.env.FF_DROP_PHASE||'countdown';
@@ -206,13 +208,74 @@ async function campaign(){
           rematches++;
         }
         if(inject&&dropPhase==='lobby')await interrupt(index,0,dropPhase);
-        await host('rules');
+        await host('rules',{lightning,disabled:process.env.FF_RPS_DISABLED==='1'});
         await wait(s=>s.every(x=>x.hits===1),'rules synchronised');
         await guest('ready');
         await host('ready');
         await wait(s=>s.every(x=>x.screen==='game'),'match start');
         let wins=0;
-        for(let n=1;n<=(missedFirst?2:1);n++){
+        if(lightning){
+          const advanceToOpen=async(n,delay)=>{
+            await tick(delay);
+            const ready=await wait(s=>s[0].armed&&s.every(x=>x.n===n&&x.start),'lightning camera handshake');
+            await tick(Math.max(0,Math.max(...ready.map(x=>x.start))-time+5));
+            await wait(s=>s.every(x=>x.phase==='guess'),'lightning timer');
+          };
+          for(let n=1;n<=2;n++){
+            await advanceToOpen(n,n===1?300:2200);
+            await host('input',{count:2,missing:false});
+            await guest('input',{count:3,missing:false});
+            await tick(3001);
+            await wait(s=>s.every(x=>x.phase==='result'&&x.ack),'non-scoring regular rounds');
+          }
+          if(process.env.FF_RPS_CAMERA_FAILURE==='1'||process.env.FF_RPS_DISABLED==='1'){
+            if(process.env.FF_RPS_CAMERA_FAILURE==='1'){
+              await tick(2200);
+              await wait(s=>s.every(x=>x.lightning&&x.regularRound===2),'event preparation');
+              await guest('rps-abort');
+              await wait(s=>s.every(x=>x.phase==='result'),'camera failure skip');
+              await advanceToOpen(3,705);
+            }else await advanceToOpen(3,2200);
+            const regular=await all('state');
+            assert.ok(regular.every(x=>!x.lightning&&x.regularRound===3&&x.history===2));
+            await all('input',{count:2,missing:false});
+            await tick(3001);
+            await wait(s=>s.every(x=>x.phase==='result'&&x.ack),'regular round after bypass');
+          }else{
+            await advanceToOpen(3,2200);
+            const hidden=await all('state');
+            assert.ok(hidden.every(x=>x.lightning&&!x.lightning.revealed&&x.regularRound===2&&x.history===2));
+            await tick(2400);
+            const picks=[process.env.FF_RPS_HOST||'rock',process.env.FF_RPS_GUEST||'scissors'];
+            for(const [i,call] of [host,guest].entries())if(picks[i]!=='none')await call('rps',{value:picks[i]});
+            if(fault)await interrupt(index,3,'lightning-after-lock');
+            if(reloadSide&&reloadPhase==='locked')await reload(3);
+            const preReveal=await all('state');
+            assert.ok(preReveal.every(x=>x.lightning&&!x.lightning.revealed));
+            if(process.env.FF_RPS_MESSAGE_FAULT==='1')await guest('rps-fault');
+            await tick(2600);
+            if(process.env.FF_RPS_MESSAGE_FAULT==='1'){
+              await wait(s=>s.every(x=>x.phase==='waiting'),'before commitment retry');
+              await tick(1100);
+            }
+            const scored=await wait(s=>s.every(x=>x.phase==='result'&&x.ack),'lightning reveal');
+            assert.deepEqual(scored[0].lightningResult,scored[1].lightningResult);
+            assert.deepEqual(scored[0].health,scored[1].health);
+            assert.ok(scored.every(x=>x.regularRound===2&&x.history===3));
+            lightningResults.push(scored[0].lightningResult);
+            if(process.env.FF_RPS_RESULT_DROP==='1')await interrupt(index,3,'lightning-resolved');
+            if(reloadSide&&reloadPhase==='result')await reload(3);
+            if(!scored[0].winner){
+              await advanceToOpen(3,2200);
+              assert.ok((await all('state')).every(x=>!x.lightning&&x.regularRound===3&&x.limit===4));
+              await all('input',{count:2,missing:false});
+              await tick(3001);
+              await wait(s=>s.every(x=>x.phase==='result'&&x.ack),'regular fight finishes after draw');
+            }
+          }
+          wins=1;
+        }
+        for(let n=1;!lightning&&n<=(missedFirst?2:1);n++){
           await tick(n===1?300:2600);
           let prepared=await wait(s=>s[0].armed&&s.every(x=>x.n===n&&x.start),'camera start acknowledged');
           if(inject&&n===1&&dropPhase==='armed'){
@@ -300,7 +363,7 @@ async function campaign(){
     }
     const states=await all('state');
     const transport=await all('transport');
-    console.log(JSON.stringify({scope:live?'deployed signalling and TURN configuration':'local signalling broker and native WebRTC',seed:73921,completed,faulted,rematches,reconnects,networkFaults,reloads,expiration,signallingOnly,timings,transport,failures,states},null,2));
+    console.log(JSON.stringify({scope:live?'deployed signalling and TURN configuration':'local signalling broker and native WebRTC',seed:73921,completed,faulted,rematches,reconnects,networkFaults,reloads,lightningResults,expiration,signallingOnly,timings,transport,failures,states},null,2));
     if(expiration)return;
     assert.equal(completed,normalN);
     assert.equal(faulted,faultN);

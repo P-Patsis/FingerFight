@@ -353,14 +353,14 @@ export class HandCam {
    * one of VIEWS. Always returns the structured finger data (`hands`, and `lm` landmarks) so the receiver can draw a
    * cartoon or skeleton itself; `photo` is a JPEG only for the photo-based modes, otherwise ''.
    */
-  snap(style = {}, {freshnessMs, min=0, now=performance.now()}={}) {
+  snap(style = {}, {freshnessMs, min=0, now=performance.now(), sample=null}={}) {
     const mode = viewOf(style.mode);
     const recent = this.samples.slice(-Math.round(TUNING.frames));
-    const candidates=freshnessMs===undefined?recent:this.samples;
+    const candidates=sample?[sample]:freshnessMs===undefined?recent:this.samples;
     const seen = candidates.filter(s=>s.has&&s.count>=min&&
       (freshnessMs===undefined||now-s.at<=freshnessMs&&now>=s.at)).slice(-Math.round(TUNING.frames));
     const winningCount=mode_(seen.map(s=>s.count)).value;
-    const noHand = freshnessMs===undefined
+    const noHand = sample?!sample.has:freshnessMs===undefined
       ? recent.length===0||seen.length*2<recent.length
       : seen.length<2||seen.filter(s=>s.count===winningCount).length<2;
     const count = noHand ? 0 : winningCount;

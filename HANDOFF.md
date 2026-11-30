@@ -73,3 +73,31 @@ Diagnostics are available in the development match menu. Entries include session
 | Process reload | Host after result 18.47 s, host after lock 18.42 s, guest after result 2.38 s, guest before its own lock 2.71 s, both after result 5.06 s. Each listed run finished. An unlocked input on reload can become a miss. Earlier host-after-lock and guest-after-result trials failed to reconcile; both passed targeted reruns after tightening connection-error ownership and giving resume candidates a bounded post-open authentication window. |
 
 The campaign verified reconnection on selected phases and durations. It did not execute every phase × role × outage combination. A passing rerun does not establish the failure rate on phones. The narrowed scope is a playtest milestone, and server-authoritative recovery remains open.
+
+# 0.2.58 — Rock Paper Scissors Lightning Round
+
+## Match and presentation
+
+- The default-on lobby setting inserts one live/CPU lightning round before the first actual progressive limit decrease. Games without a decrease insert it after regular round two. The event has its own ticket and does not increment the regular counter or alter choosing/guessing order.
+- The shared camera-ready and armed handshake gates a 2.4-second "rock, paper, scissors" chant and a 2.6-second capture window. The 1.2-second intro runs while preparing the camera. A camera preparation failure skips the event without damage. A genuinely missing gesture after the window loses to a valid gesture, and two misses draw.
+- Recognition uses the existing per-finger geometry on one 21-landmark hand. It rejects low-confidence handedness when a score is provided and requires at least three consecutive matching frames spanning 150 ms. Scissors require index and middle up, with thumb, ring and pinky folded. The camera captures the matching sample and retains its puppet representation if photo capture fails.
+- Rock uses a heavy strike and overhead landing, paper uses repeated strikes and a spinning finish, scissors uses a jumping cross strike, and a draw uses a central clash. Animation offsets derive from the existing fighter positions. Health is updated in match state at resolution and the HUD flashes at the finishing impact. The next scheduled transition is independent of animation and audio success.
+- The normal results carousel includes a Lightning Round column in chronological order. Local resume history keeps pose and cosmetic metadata and omits photos. Match-ending events use the normal knockout/results flow.
+
+## Wire protocol and availability
+
+Both peers advertise support through the existing capability messages. Legacy clients play regular rounds. The live host schedules the event and the two clients exchange `rps-commit` and `rps-reveal` for the current round ticket. A salted SHA-256 digest commits the gesture or a deliberate null. The reveal, pose and optional photo only travel after both commitments exist. A verified peer reveal is acknowledged using the existing ticket-scoped input acknowledgement. Replayed messages can receive an acknowledgement but cannot apply damage twice. The regular configurable reconnection grace and confirmation watchdog still apply.
+
+The Worker still has no authoritative live snapshot. Private checkpoints retain the active event, locked values, damage and completion flags for matching-ticket restore. Random-match reload and divergent private snapshots remain outside reliable recovery. Turn-based mode does not schedule the event. A lightning hit is counted locally. The deployed transcript API cannot verify a lightning hit, so those matches are not submitted for leaderboard confirmation or continued asynchronously. Draws preserve the existing regular transcript format. No Worker changes are required for the playtest APK.
+
+## Verification
+
+- The unit suite covers all nine gesture pairs, one/both missing, single-hit and match-ending rules, gesture geometry including mirror images, stability and scheduling.
+- The CPU controller fixture verifies a complete event, lock window, retained regular role and progression despite an injected audio failure.
+- Two independent native WebRTC clients tested the three winning moves, draw, both players missing, one missing, a dropped commitment, stale and duplicate reveals, a guest link break after local capture, and a host link break after damage. The completed runs converged on the same history and health. Measured reconnects were about 12.0 and 10.5 seconds under the local signalling fault.
+- A separate two-client test completed on deployed signalling using Worker-issued TURN configuration. The inputs were synthetic, with no tracked public leaderboard match.
+- No physical-device camera or Android animation validation was performed. Camera orientation variation beyond the synthetic fixtures and the full cross-product of reloads, backgrounding and network failures remain open.
+
+Run the native test with `FF_RTC_MODULES=/tmp/ff-rtc FF_LIGHTNING=1 FF_NORMAL_MATCHES=1 FF_FAULT_MATCHES=0 node tools/two-client-playtest.mjs`. Set `FF_RPS_HOST` and `FF_RPS_GUEST` to rock, paper, scissors or none. `FF_RPS_MESSAGE_FAULT=1` drops the first commitment and sends a stale and duplicated reveal. The existing reload and drop options can also select lightning phases.
+
+The guest process reloaded after capturing a gesture in 1.60 seconds. The host process reloaded after a match-ending lightning hit in 17.95 seconds. Both matches completed with the same score on both clients. Separate native runs passed with the feature disabled and with an injected camera preparation abort. The first exploratory network run timed out reconnecting; the later targeted guest drop recovered in 11.99 seconds. The successful reruns establish behavior for those cases without establishing a device failure rate.

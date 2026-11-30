@@ -1818,3 +1818,77 @@ body:has(#game:not([hidden])) #netBadge {top:calc(env(safe-area-inset-top) + 42p
 }
 
 .round-picture {display:grid;place-items:center;min-width:0;min-height:0;width:100%;height:100%;}
+
+/* Lightning is layered over the existing arena and keeps camera and HUD geometry. */
+.lightning-stage::after {
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:6;
+  border-inline:2px solid #f5ca68aa;
+  box-shadow:inset 22px 0 40px -30px #ffd15c,inset -22px 0 40px -30px #ffdda7;
+}
+#game:has(.lightning-stage) #banner:is(.lightning-title,.lightning-cue) {display:flex;}
+#game .lightning-title b {font-size:clamp(25px,8.5vw,46px);text-shadow:0 3px #7c2d12,0 0 16px #ffd36a;}
+#game .lightning-title {animation:rps-intro 1.2s ease-out both;}
+@keyframes rps-intro {0%{opacity:0;scale:.8;}30%,70%{opacity:1;scale:1;}100%{opacity:.7;}}
+.rps-reference {color:#ffe5a2;font:750 clamp(9px,2.7vw,13px)/1.3 system-ui;}
+.rps-history {border:1px solid #f5c760;border-radius:7px;background:#3e251b;}
+.rps-history .cg-n,.rps-result {color:#ffe5a2;text-align:center;font-weight:800;}
+.rps-result {padding:3px;font-size:10px;}
+.match-stage .fighter.rps-attack {z-index:5;animation:rps-rock 2.1s ease-out both;}
+.match-stage[data-rps="paper"] .fighter.rps-attack {animation-name:rps-paper;}
+.match-stage[data-rps="scissors"] .fighter.rps-attack {animation-name:rps-scissors;}
+.match-stage .fighter.rps-defend {animation:rps-defend 2.1s ease-out both;}
+.match-stage .fighter.rps-clash {animation:rps-clash 2.1s ease-out both;}
+.match-stage .rps-attack .arm-r {transform-origin:98px 62px;animation:rps-heavy-arm 2.1s both;}
+.match-stage[data-rps="paper"] .rps-attack .arm-r {animation-name:rps-rapid-arm;}
+.match-stage[data-rps="scissors"] .rps-attack :is(.leg-l,.leg-r) {transform-origin:center top;animation:rps-cross-leg 2.1s both;}
+.match-stage[data-rps="scissors"] .rps-attack .leg-l {animation-direction:alternate-reverse;}
+.match-stage.rps-impact::after {
+  border:0;box-shadow:none;inset:12% 12% 9%;
+  background:radial-gradient(ellipse at var(--rps-impact-x,50%) 70%,transparent 10%,#ffe597bb 16%,transparent 25%);
+  animation:rps-shock .53s ease-out both;
+}
+.match-stage[data-rps="scissors"].rps-impact::after {
+  background:
+    linear-gradient(42deg,transparent 45%,#ffdc93 49%,transparent 52%) var(--rps-impact-x,50%) center/32% 65% no-repeat,
+    linear-gradient(-46deg,transparent 45%,#fff0ce 49%,transparent 52%) var(--rps-impact-x,50%) center/32% 65% no-repeat;
+}
+.match-stage[data-rps="paper"].rps-impact::after {
+  background:repeating-linear-gradient(155deg,transparent 0 12px,#ffe6a380 13px 15px,transparent 17px 25px)
+    var(--rps-impact-x,50%) center/38% 36% no-repeat;
+}
+@keyframes rps-rock {
+  0%,100%{translate:0 0;}20%,42%{translate:calc(var(--rps-toward)*var(--rps-travel)) 0;}
+  51%{translate:calc(var(--rps-toward)*var(--rps-travel)) -27px;}63%,67%{translate:calc(var(--rps-toward)*var(--rps-travel)) 0;}
+}
+@keyframes rps-paper {
+  0%,100%{translate:0 0;rotate:0deg;}19%,30%,45%{translate:calc(var(--rps-toward)*var(--rps-travel)) 0;}
+  56%{translate:calc(var(--rps-toward)*var(--rps-travel)) -8px;rotate:calc(var(--rps-toward)*-15deg);}
+  63%,67%{translate:calc(var(--rps-toward)*var(--rps-travel)) 0;rotate:calc(var(--rps-toward)*13deg);}
+}
+@keyframes rps-scissors {
+  0%,100%{translate:0 0;}22%,37%{translate:calc(var(--rps-toward)*var(--rps-travel)) 0;}
+  54%,63%{translate:calc(var(--rps-toward)*var(--rps-travel)) -32px;}72%{translate:calc(var(--rps-toward)*var(--rps-travel)*.7) 0;}
+}
+@keyframes rps-defend {
+  0%,61%,100%{translate:0 0;rotate:0deg;}68%,81%{translate:calc(var(--rps-toward)*-17px) 0;rotate:calc(var(--rps-toward)*-13deg);}
+}
+@keyframes rps-clash {
+  0%,100%{translate:0 0;}39%,63%,67%{translate:calc(var(--rps-toward)*var(--rps-travel)) 0;}77%{translate:0 -20px;}
+}
+@keyframes rps-heavy-arm {0%,100%{rotate:0deg;}25%,65%{rotate:-78deg;}42%{rotate:-116deg;}52%{rotate:-150deg;}}
+@keyframes rps-rapid-arm {0%,100%{rotate:0deg;}20%,31%,43%,64%{rotate:-87deg;}25%,38%,54%{rotate:-30deg;}}
+@keyframes rps-cross-leg {0%,44%,84%,100%{rotate:0deg;}58%,65%{rotate:-52deg;}}
+@keyframes rps-shock {from{opacity:1;scale:.8;}to{opacity:0;scale:1.09;}}
+@media(prefers-reduced-motion:reduce){
+  #game .lightning-title,.match-stage .fighter:is(.rps-attack,.rps-defend,.rps-clash),
+  .match-stage .rps-attack :is(.arm-r,.leg-l,.leg-r),.match-stage.rps-impact::after{animation:none;}
+  .match-stage.rps-impact::after{opacity:.25;}
+}
+
+#game #matchStage[data-rps-cue="chant"] #timerWrap {visibility:hidden;}
+@media(prefers-reduced-motion:no-preference){
+  #game:has(#mid[data-phase="intro"]) .lightning-stage .fighter.idle {animation:rps-backstep .78s ease-out;}
+  .lightning-stage #topFighter {--rps-toward:-1;}
+  .lightning-stage #bottomFighter {--rps-toward:1;}
+}
+@keyframes rps-backstep {0%,100%{translate:0 0;}46%{translate:calc(var(--rps-toward)*-16px) -14px;}}

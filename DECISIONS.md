@@ -474,3 +474,9 @@ Random queue: the old scan tried the 8 slots one Peer at a time (4-8 s) and then
 - Preserve a bounded puppet-only history in private reload checkpoints. Keep captured photos in match memory.
 - End inactivity via the result screen and retain actual damage totals. Identical settings packets must not invalidate Ready on rematch.
 - Test two independent controllers over native WebRTC alongside the scripted timer and camera suites. Report any synthetic clock, camera, display, signalling or transport limits with the results.
+
+## 0.2.58 — Keep the lightning event separate from regular turns
+
+- Negotiate Lightning Round support through the existing live capability exchange. Derive its insertion from the active finger-range rules. Keep the normal round counter and idle streak independent.
+- Commit a salted gesture before exposing its reveal and require matching tickets and acknowledgements. Keep rendering, media and audio outside the scoring transition.
+- Preserve a photo-free checkpoint for recovery. Keep regular score submissions compatible with the deployed Worker. A lightning-damage match needs server transcript support before it can be confirmed online.

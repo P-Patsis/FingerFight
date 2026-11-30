@@ -876,3 +876,7 @@ Fixed PeerJS BinaryPack null handling for optional pose data after reproducing a
 ### 0.2.57 multiplayer reliability campaign
 
 Retained the local locked picture and added pose-first history with photo decode fallback. Corrected result score wording and kept inactivity forfeits in results. Fixed identical settings clearing Ready, shortened the automatic join before relay fallback, and tightened signalling and guest redial ownership. The two-client native WebRTC campaign completed 100 normal and 100 fault-injected matches with 199 consecutive rematches. See HANDOFF.md for exact measurements, earlier failed trials and untested physical-device conditions.
+
+### 0.2.58 Lightning Round
+
+Added a default-on Rock Paper Scissors interlude, stable per-finger gesture locking, ticket-scoped commit/reveal, three special moves, clash and carousel support. CPU uses the same resolver and independently chooses its gesture before the player can lock. See HANDOFF.md for test evidence and the existing backend's live authority and score-verification limits.

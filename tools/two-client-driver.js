@@ -1,8 +1,17 @@
 // Loaded inside the controller module by two-client-playtest.mjs.
 const harnessSide=globalThis.__playtestSide;
-let duplicateNext=false;
+let duplicateNext=false,lightningFault=false;
 const originalHarnessSend=Link.prototype.send;
 Link.prototype.send=function(message){
+  if(lightningFault===true&&message.t==='rps-commit'){
+    lightningFault='duplicate';
+    return;
+  }
+  if(lightningFault==='duplicate'&&message.t==='rps-reveal'){
+    lightningFault=false;
+    originalHarnessSend.call(this,{...message,ticket:message.ticket+'-stale'});
+    originalHarnessSend.call(this,message);
+  }
   originalHarnessSend.call(this,message);
   if(duplicateNext&&['guess','reveal'].includes(message.t)){
     duplicateNext=false;
@@ -16,7 +25,7 @@ process.on('message',async({id,action,data})=>{
       case 'create':await $('createBtn').onclick();break;
       case 'join':$('codeInput').value=data.code;await $('joinBtn').onclick();break;
       case 'accept':$('acceptBtn').onclick();break;
-      case 'rules':settings=normalizeSettings({...settings,hits:1,seconds:3,adaptiveTimer:false});send({t:'settings',settings});break;
+      case 'rules':settings=normalizeSettings({...settings,hits:1,seconds:3,adaptiveTimer:false,...(data.lightning?{quickRounds:true,lightning:!data.disabled}:{})});send({t:'settings',settings});break;
       case 'ready':await $('startBtn').onclick();break;
       case 'again':$('againBtn').onclick();break;
       case 'checkpoint':
@@ -31,6 +40,9 @@ process.on('message',async({id,action,data})=>{
       case 'drop':link?.conn?.close();break;
       case 'grace':link.reconnectMs=data.ms;break;
       case 'duplicate':duplicateNext=true;break;
+      case 'rps':selectSyntheticLightning(data.value);break;
+      case 'rps-fault':lightningFault=true;break;
+      case 'rps-abort':abortCameraRound('Synthetic camera failure');break;
       case 'input':cam?.set({count:data.count,noHand:data.missing});break;
       case 'set-time':globalThis.__setPlaytestTime(data.time);break;
       case 'flush':deadlines.flush();roundTick?.();break;
@@ -46,7 +58,9 @@ process.on('message',async({id,action,data})=>{
         side:harnessSide,screen:currentScreen,open:!!link?.open,signal:!!link?.peer?.open,grace:!!link?.grace,
         code:roomCodeRaw,pendingGuest:!!pendingGuest,opponents:!!names.host&&!!names.guest,hits:settings.hits,
         n:round?.n,phase:round?.phase,start:round?.startsAt,armed:round?.peerArmed,ack:round?.inputAcknowledged,winner:game?.winner,
-        health:game?.health,rounds:scoreRounds,history:fightLog.length,skins:fightLog.map(h=>[h.reveal.skin,h.guessMsg.skin]),
+        health:game?.health,rounds:scoreRounds,history:fightLog.length,skins:fightLog.map(h=>h.lightning?[h.players.host.picture?.skin,h.players.guest.picture?.skin]:[h.reveal.skin,h.guessMsg.skin]),
+        lightning:round?.rps?{local:round.rps.capture?.value,revealed:!!round.rps.remote}:null,
+        lightningResult:fightLog.find(h=>h.lightning)?.result,regularRound:game?.round,limit:curMax(),
         joinAttempts:matchDiagnostics.filter(x=>x.event.startsWith('join-')).map(({event,mode,elapsedMs,code})=>({event,mode,elapsedMs,code})),
         fighter:opponentFighter.outfit,matches:matchStats().matches,lobby:$('lobbyMsg').textContent,
       };break;

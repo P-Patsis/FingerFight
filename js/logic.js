@@ -37,6 +37,7 @@ export function normalizeSettings(s = {}) {
     ...(s.continueByTurn===true?{continueByTurn:true}:{}),
     ...(s.quickRounds===true?{quickRounds:true}:{}),
     ...(s.adaptiveTimer===true?{adaptiveTimer:true}:{}),
+    ...(s.lightning===false?{lightning:false}:{}),
     shrink: s.shrink === undefined ? DEFAULTS.shrink : s.shrink === true,                                // explicit false disables the default reduction
   };
 }
@@ -47,7 +48,7 @@ export const SHRINK_AFTER = 4;
 export const SHRINK_EVERY = 2;
 export const QUICK_SHRINK_AFTER = 2;
 export function withoutLivePacing(settings){
-  const {quickRounds,adaptiveTimer,...unchanged}=settings;
+  const {quickRounds,adaptiveTimer,lightning,...unchanged}=settings;
   return unchanged;
 }
 export const LIVE_TIMERS = Object.freeze([6,5,5,4,4,3]);
