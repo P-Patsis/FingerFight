@@ -48,7 +48,7 @@ test('default live pacing respects the range floor and leaves explicitly set tim
 
 test('one host schedule maps to both clocks and rejects excessive network latency',()=>{
   const plan=synchronizedStart(5000,2050,3450,6500,6800);
-  assert.deepEqual(plan,{start:7120,guestStart:4120});
+  assert.deepEqual(plan,{start:7700,guestStart:4700});
   assert.equal(synchronizedStart(5000,2050,3450,11000),null);
 });
 
@@ -142,6 +142,8 @@ test('a live host waits for remote readiness and acknowledgement before running 
   const plan=guest.sent.find(m=>m.t==='camera-start');
   assert.ok(plan);
   assert.equal(phase(),'intro','the countdown is hidden while armed');
+  advance(Math.floor((plan.start-offset-clock)/3)+2);
+  assert.deepEqual(guest.sent.filter(m=>m.t==='camera-start'),[plan,plan],'a missing acknowledgement retries the same start');
   guest.emit('data',{t:'camera-armed',n:1,ticket:startOfRound.ticket});
   advance(plan.start-offset-clock-1);
   assert.equal(phase(),'intro');
@@ -194,6 +196,8 @@ test('a live guest acknowledges only a ready camera and starts on the host deadl
   const start=clock+700;
   connection.send({t:'camera-start',n:1,ticket,start});
   await until(()=>connection.received.some(m=>m.t==='camera-armed'),'guest acknowledged the deadline');
+  connection.send({t:'camera-start',n:1,ticket,start});
+  await until(()=>connection.received.filter(m=>m.t==='camera-armed').length===2,'guest acknowledges the retry');
   advance(699);
   assert.equal(phase(),'intro');
   advance(1);

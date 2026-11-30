@@ -16,6 +16,6 @@ export function synchronizedStart(sent,received,ready,arrived,now=arrived){
   const rtt=arrived-sent-(ready-received);
   if(rtt< -100||rtt>4000)return null;
   const offset=((received-sent)+(ready-arrived))/2;
-  const start=now+Math.max(320,Math.ceil(rtt)+180);
+  const start=now+Math.max(900,Math.ceil(rtt)+450);
   return {start,guestStart:Math.round(start+offset)};
 }

@@ -1629,7 +1629,12 @@ function onMessage(m) {
       }
       break;
     case 'camera-start':
-      if(me==='guest'&&round?.synced&&round.phase==='intro'&&round.localReady&&m.n===round.n&&m.ticket===round.ticket){
+      if(me==='guest'&&round?.synced&&round.localReady&&m.n===round.n&&m.ticket===round.ticket){
+        if(round.phase==='armed'&&m.start===round.startsAt){
+          send({t:'camera-armed',n:round.n,ticket:round.ticket});
+          break;
+        }
+        if(round.phase!=='intro')break;
         const lead=m.start-Date.now();
         if(!Number.isFinite(m.start)||lead<0||lead>5000){abortCameraRound('Round synchronisation timed out. Press Ready to retry.');break;}
         send({t:'camera-armed',n:round.n,ticket:round.ticket});
@@ -3616,8 +3621,13 @@ function armCameraRound(){
   const {received,ready,arrived}=round.peerReady;
   const plan=synchronizedStart(round.sent,received,ready,arrived,Math.max(Date.now(),round.presentationUntil));
   if(!plan)return;
-  send({t:'camera-start',n:round.n,ticket:round.ticket,start:plan.guestStart});
+  const active=round;
+  const message={t:'camera-start',n:active.n,ticket:active.ticket,start:plan.guestStart};
   scheduleCameraRound(plan.start);
+  send(message);
+  later(Math.floor((plan.start-Date.now())/3),()=>{
+    if(round===active&&active.phase==='armed'&&!active.peerArmed)send(message);
+  });
 }
 
 function scheduleCameraRound(start){
