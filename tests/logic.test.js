@@ -168,3 +168,10 @@ test('arena background and music are independent settings, each clamped to a rea
   assert.equal(normalizeSettings({ background: 'x', music: 3 }).background, 0);
   assert.equal(DEFAULTS.music, 0);
 });
+
+test('BinaryPack nulls in optional depth fields are accepted without allowing invalid depth arrays', () => {
+  const reveal = { count: 0, noHand: true, view: 'puppet', skin: 'cartoon', hands: [], lm: null, ar: 1.333, photo: '', dz: null, nv: null, pd: null, nf: null };
+  assert.ok(validReveal(reveal));
+  assert.ok(validGuessMsg({ ...reveal, guess: null }));
+  assert.equal(validReveal({ ...reveal, dz: [[0]] }), false);
+});

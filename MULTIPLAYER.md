@@ -85,3 +85,11 @@ The controller harness completed 100 randomized matches and 30 fault-injected ma
 - Compatible peers warn after four consecutive misses and forfeit a single idle player on the fifth. Seeing a hand resets the streak. Two idle players still do not forfeit each other. Mixed-version matches retain the three-miss rule so both peers score identically. The explicit private continue-by-turn exemption still applies.
 - Most completed results continue to use the deployed transcript format. A result that continued past a legacy three-miss forfeit needs the five-miss transcript capability in this commit's Worker. That Worker change requires deployment, with no schema migration. Until deployed, those results can finish locally but online confirmation can fail.
 - Asynchronous turns are stored by the service and use a separate seven-day deadline and revision check. Reopening the match fetches the committed turn and rejects stale submissions. An unsubmitted choice is local. Real Android crash/reopen testing and authority for live matches remain open.
+
+## 0.2.56 live playtest wire fix
+
+PeerJS BinaryPack decodes properties with undefined values as null. In the live match, the Android guest rejected the Playtest host's locked input because its optional pose fields arrived as null. The host retried the original lock but did not get an acknowledgement. The receiver now accepts null for absent pose fields while still validating arrays, and the sender leaves those fields out when no pose data is available.
+
+A separate test-host interoperability problem sent ICE candidates before the SDP answer. A browser rejected them with `InvalidStateError: No remoteDescription`. The test host switched to native WebRTC bindings and ordered outgoing signalling. The existing Android client then joined the room. This was a change to the test host, independent of the app's wire fix.
+
+In the observed Android match, resending the same locked input with absent fields omitted advanced the existing fight without a reset. The host trace recorded actual transport interruptions and restorations in rounds 1 and 5. Round 6 resolved and the five-miss rule awarded the Android player the win. The simulated hand belonged to the test host. Radio handoff and device sleep were outside this run.

@@ -233,7 +233,8 @@ export const validLay = l => l === undefined || l === null
 /** Which way each sent hand faced: `bk`, at most 2 entries, true = the back of the hand toward the camera, false = the palm, null = unknown. */
 export const validBk = b => b === undefined || b === null || (Array.isArray(b) && b.length <= 2 && b.every(x => x === true || x === false || x === null));
 // Depth and nail visibility are optional so earlier app versions still interoperate.
-const validPoseData = (value,hands,size,test) => value===undefined||
+// PeerJS BinaryPack can decode an omitted optional field as null.
+const validPoseData = (value,hands,size,test) => value==null||
   (Array.isArray(hands)&&Array.isArray(value)&&value.length===hands.length&&
    value.every(values=>values===null||(Array.isArray(values)&&values.length===size&&values.every(test))));
 /** The skeleton style `ss`: an id like any cosmetic id; one this version does not know is drawn as the classic skeleton (so a newer phone's style never gets a picture refused). */

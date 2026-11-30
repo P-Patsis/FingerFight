@@ -868,3 +868,7 @@ Extended the live connection grace to five minutes and the negotiated idle limit
 - Backgrounding a computer match during camera preparation or active input pauses the same round and releases the camera. Returning waits for a new processed frame before restoring the remaining countdown. A not-yet-started practice round waits for the foreground. Confirmed live multiplayer timing keeps its existing policy.
 - The progressive difficulty announcement stays visible for 2.2 seconds. Hand warnings use the HUD above the health bars, alongside the timer during tracking.
 - The camera lifecycle regression backgrounds practice during cold startup and during tracking, advances the test clock by 45 seconds, and checks the camera is off and the same round resumes after a fresh frame. Physical-device audio and app switching still need a playtest.
+
+### 0.2.56 live playtest wire fix
+
+Fixed PeerJS BinaryPack null handling for optional pose data after reproducing an input-acknowledgement stall with an Android player. See the multiplayer handoff for the separate test-host signalling issue.

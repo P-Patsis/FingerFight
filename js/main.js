@@ -1208,7 +1208,11 @@ $('randomBtn').onclick = async () => {
 // Network
 // ---------------------------------------------------------------------------------------------
 const allowPhotos = () => matchKind === 'private' || matchKind === 'computer';          // random opponents never send, and are never shown, photos
-const pictureOf = m => ({ ...genWire(m.skin,m),cb:m.cb, photo: m.photo, view: m.view, skin: matchKind==='random'&&!usableRandomHand(m.skin)?'cartoon':m.skin, lay: m.lay, bc: m.bc, sk: m.sk, ss: m.ss, bk: m.bk, cos: m.cos, hands: m.hands, lm: m.lm, ar: m.ar, dz:m.dz, nv:m.nv, pd:m.pd, nf:m.nf });
+const pictureOf = m => {
+  const picture = { ...genWire(m.skin,m),cb:m.cb, photo:m.photo, view:m.view, skin:matchKind==='random'&&!usableRandomHand(m.skin)?'cartoon':m.skin, lay:m.lay, bc:m.bc, sk:m.sk, ss:m.ss, bk:m.bk, cos:m.cos, hands:m.hands, lm:m.lm, ar:m.ar };
+  for(const key of ['dz','nv','pd','nf'])if(m[key]!=null)picture[key]=m[key];
+  return picture;
+};
 
 function onLinkOpen() {
   if (me === 'guest') send({ t: 'hello', v: PROTOCOL, kind: matchKind, cameraClock:1,inputAck:1,idleFive:true, skipIdle:true, name: names.guest, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), token: link?.token || undefined, pair: link?.pairProof?.() });
