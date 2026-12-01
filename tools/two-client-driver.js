@@ -79,7 +79,8 @@ process.on('message',async({id,action,data})=>{
         lightning:round?.rps?{local:round.rps.capture?.value,revealed:!!round.rps.remote}:null,
         lightningResult:fightLog.find(h=>h.lightning)?.result,regularRound:game?.round,limit:curMax(),
         joinAttempts:matchDiagnostics.filter(x=>x.event.startsWith('join-')).map(({event,mode,elapsedMs,code})=>({event,mode,elapsedMs,code})),
-        emotes:emoteEvents,bubbles:[...quickEmotes.bubbles.keys()],fighter:opponentFighter.outfit,matches:matchStats().matches,lobby:$('lobbyMsg').textContent,
+        emotes:emoteEvents,bubbles:[...quickEmotes.bubbles.keys()],fighter:opponentFighter.outfit,remoteVictory:opponentFighter.victory,
+        resultMoods:[$('localResultArt').dataset.fighterMood,$('remoteResultArt').dataset.fighterMood],matches:matchStats().matches,lobby:$('lobbyMsg').textContent,
       };break;
       default:throw Error('Unknown campaign action');
     }

@@ -13,7 +13,7 @@ test('camera preparation does not start P2P; hiding locks fingers; peer requests
   const count=$('bottomContent').querySelectorAll('[data-count]').find(b=>b.dataset.count==='3');assert.ok(count);count.onclick();
   $('gameMenuBtn').onclick();assert.equal($('gameMenu').hidden,false);$('gameResume').onclick();assert.equal($('gameMenu').hidden,true);
   visible(true);const sent=c.sent.find(m=>m.t==='reveal');assert.equal(sent.count,3,'tab switch locks the current count');
-  assert.equal($('mid').dataset.phase,'locked');assert.equal($('roleLabel').children[0].textContent,'NUMBER LOCKED');
+  assert.equal($('mid').dataset.phase,'locked');assert.equal($('roleLabel').children[0].textContent,'3');assert.equal($('roleLabel').children[1].textContent,'LOCKED');
   c.emit('data',{t:'guess',n:1,guess:2,view:'puppet',skin:'cartoon',photo:'',hands:[{thumb:false,index:true,middle:true,ring:false,pinky:false}],lm:null,ar:1.333});
   assert.equal($('mid').dataset.phase,'result');assert.equal($('matchStage').classList.contains('sparring'),false);
   c.emit('data',{t:'advance',n:2});assert.equal(c.sent.filter(m=>m.t==='round').at(-1).n,2,'background-host progress uses the peer data event rather than waiting for the throttled timer');

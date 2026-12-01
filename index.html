@@ -228,6 +228,8 @@
         <h3 class="lobby-group-title">App Settings</h3>
     <div id="appSlot"><div class="card" id="appCard">
       <div class="sound-row"><span>Sound</span><button id="muteBtn" class="toggle on">On</button><label class="vol">Volume <input id="volSlider" type="range" min="0" max="100" step="5" value="45" aria-label="Volume"></label></div>
+      <div class="set"><span>Sound effects</span><button id="effectsMuteBtn" class="toggle" type="button" role="switch">On</button></div>
+      <div class="set"><span>Arena music</span><button id="musicMuteBtn" class="toggle" type="button" role="switch">On</button></div>
       <div class="set"><span>Hide rude gestures</span><button id="rudeBtn" class="toggle on">On</button></div>
       <div class="set" id="photoRow"><span>Show my opponent's photos</span><button id="photoBtn" class="toggle on">On</button></div>
     </div></div>
@@ -312,15 +314,18 @@
       <div id="timerWrap"><div id="timerNum">5</div><div id="timerBar" role="presentation"><i></i></div></div>
       <div id="handWarning" role="status" hidden></div>
       <div class="match-hud">
-        <div class="hud local-hud"><div class="emote-name"><span class="pname" id="botName"></span><button id="gameEmote" class="emote-trigger" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden><i></i></button></div><div class="hp" id="botHp"></div></div>
+        <div class="hud local-hud"><div class="emote-name"><span class="pname" id="botName"></span></div><div class="hp" id="botHp"></div></div>
         <div class="hud opponent-hud"><span class="pname" id="topName"></span><div class="hp" id="topHp"></div></div>
       </div>
       <div id="rangeChange" role="status" aria-live="polite" hidden><b>FINGER LIMIT REDUCED</b><span id="rangeChangeNumbers"></span></div>
-      <div class="rps-weather" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="rps-weather" aria-hidden="true">
+        <svg viewBox="0 0 400 400" preserveAspectRatio="none"><path d="M38 0 21 75 45 63 10 165 M33 92 57 115 58 143 M363 0 380 56 354 49 390 135 M369 80 332 115 329 147 M24 314 48 339 15 350 92 382 M384 302 352 340 389 348 311 382"/></svg>
+        <i></i><i></i><i></i>
+      </div>
       <div id="matchGround" aria-hidden="true"></div>
       <div id="banner" role="status" aria-live="polite"></div>
       <div id="fx"></div>
-      <div class="match-actor" id="localMatchEmote"><div class="fighter" id="bottomFighter"></div><button id="fighterEmote" class="fighter-emote-trigger" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden></button></div>
+      <div class="match-actor" id="localMatchEmote"><div class="fighter" id="bottomFighter"></div><button id="gameEmote" class="emote-trigger fighter-chat" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden><i></i></button><button id="fighterEmote" class="fighter-emote-trigger" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden></button></div>
       <div class="match-actor" id="remoteMatchEmote"><div class="fighter" id="topFighter"></div></div>
     </div>
     <div id="bottom" class="panel me">
@@ -337,14 +342,14 @@
 
   <!-- ===== Game over ===== -->
   <section id="over" class="screen" hidden>
-    <div class="topbar results-topbar"><button id="overLeave" class="btn small danger">← Leave room</button>
-      <div id="resultEmotes" class="result-emotes" hidden>
-        <div class="result-emote-player" id="localResultEmote"><span id="localResultArt" class="result-emote-art"></span><button id="resultEmote" class="emote-trigger" type="button" aria-label="Quick emotes" aria-haspopup="dialog"><i></i></button></div>
-        <div class="result-emote-player" id="remoteResultEmote"><span id="remoteResultArt" class="result-emote-art"></span></div>
-      </div>
+    <div class="topbar"><button id="overLeave" class="btn small danger">← Leave room</button></div>
+    <div id="resultEmotes" hidden>
+      <button id="localResultEmote" class="result-emote-player" type="button" aria-label="Quick emotes" aria-haspopup="dialog"><span id="localResultArt" class="result-emote-art"></span><span class="result-chat-dot" aria-hidden="true"></span></button>
+      <div class="result-emote-player" id="remoteResultEmote"><span id="remoteResultArt" class="result-emote-art"></span></div>
     </div>
     <h2 id="overTitle" class="logo small">K.O.</h2>
     <p id="matchRecordStatus" class="msg" role="status" hidden></p><p id="overText" class="tag"></p>
+    <output id="replayProgress" class="replay-progress" hidden></output>
     <div id="collage" class="collage" tabindex="0" aria-label="Round photos. Scroll for more rounds." hidden></div>
     <div id="adSlot" class="ad-slot" hidden data-slot="end-banner" aria-label="Advertisement space">Advertisement</div>
     <div id="overStyleSlot" hidden></div>
@@ -384,6 +389,7 @@
   <div id="camBox" hidden>
     <video id="video" playsinline muted autoplay></video>
     <canvas id="overlayCanvas"></canvas>
+    <span id="cameraStarting" aria-hidden="true">CAMERA STARTING</span>
     <div id="camCaption"></div>
     <div id="liveGesture"></div>
     <button id="flipBtn" class="btn small ghost" type="button">Flip</button>

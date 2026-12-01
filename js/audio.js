@@ -11,6 +11,9 @@ import { ARENA_AUDIO, BACKGROUNDS } from './arena-catalog.js';
 
 let ctx = null, master = null, sfxBus = null, musicBus = null;
 let muted = load('ff-muted') === '1';
+let musicMuted = load('ff-music-muted') === '1';
+let effectsMuted = load('ff-effects-muted') === '1';
+let lightningMix=false;
 let volume = clamp01(load('ff-vol') === null ? 0.45 : Number(load('ff-vol')));
 let noiseBuf = null;
 let background = false;        // the page is hidden or not focused: all audio (music, loops, effects) is paused
@@ -29,6 +32,12 @@ function applyVolume() {
 
 export const sfx = {
   get muted() { return muted; },
+  get effectsMuted() { return effectsMuted; },
+  setEffectsMuted(value) {
+    effectsMuted=!!value;
+    save('ff-effects-muted',effectsMuted?'1':'0');
+    if(sfxBus)sfxBus.gain.value=effectsMuted?0:1;
+  },
   get volume() { return volume; },
   setMuted(m) { muted = !!m; save('ff-muted', muted ? '1' : '0'); applyVolume(); if (muted) music.pauseSoon(); else music.resume(); },
   setVolume(v) { volume = clamp01(v); save('ff-vol', String(volume)); applyVolume(); },
@@ -37,7 +46,7 @@ export const sfx = {
       if (!ctx) {
         ctx = new (window.AudioContext || window.webkitAudioContext)();
         master = ctx.createGain(); sfxBus = ctx.createGain(); musicBus = ctx.createGain();
-        sfxBus.gain.value = 1; musicBus.gain.value = 0.35;          // music sits under the effects
+        sfxBus.gain.value = effectsMuted ? 0 : 1; musicBus.gain.value = musicMuted ? 0 : lightningMix ? 0.10 : 0.35;          // music sits under the effects
         sfxBus.connect(master); musicBus.connect(master); master.connect(ctx.destination);
         applyVolume();
         music.onUnlocked();
@@ -60,19 +69,19 @@ export const sfx = {
   get ready() { return !!ctx && !muted; },
 
   /** One oscillator blip. Each note disconnects itself when it ends, so nothing piles up. */
-  tone(freq, dur = 0.12, type = 'square', vol = 0.12, slideTo = null, delay = 0) {
-    if (muted || !ctx) return;
+  tone(freq, dur = 0.12, type = 'square', vol = 0.12, slideTo = null, delay = 0, musical = false) {
+    if (muted || !ctx || (musical?musicMuted:effectsMuted)) return;
     const t = ctx.currentTime + delay;
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(sfxBus); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g).connect(musical?musicBus:sfxBus); o.start(t); o.stop(t + dur + 0.02);
     o.onended = () => { try { o.disconnect(); g.disconnect(); } catch { /* already gone */ } };
   },
   /** A burst of filtered noise (impacts, whooshes). */
   noise(dur = 0.12, vol = 0.15, freq = 1200, q = 0.8, type = 'bandpass', sweepTo = null, delay = 0) {
-    if (muted || !ctx) return;
+    if (muted || effectsMuted || !ctx) return;
     if (!noiseBuf) {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0);
@@ -176,18 +185,25 @@ export const music = {
     stopTrack(current, FADE_S);
     current = { index: wantIndex, src, gain };
   },
+  get muted(){return musicMuted;},
+  setMuted(value){
+    musicMuted=!!value;
+    save('ff-music-muted',musicMuted?'1':'0');
+    this.setLightning(lightningMix);
+  },
   setLightning(active) {
+    lightningMix=!!active;
     if(!ctx||!musicBus)return;
     const now=ctx.currentTime;
     const gain=musicBus.gain;
     gain.cancelScheduledValues(now);
     gain.setValueAtTime(gain.value,now);
-    gain.linearRampToValueAtTime(active ? 0.12 : 0.35,now+.3);
-    if(active&&!muted){
-      for(const [index,note] of [98,147,131,196,185,294].entries()){
-        sfx.tone(note,.23,'triangle',.07,null,.22+index*.19);
-      }
-    }
+    gain.linearRampToValueAtTime(musicMuted ? 0 : active ? 0.10 : 0.35,now+.3);
+  },
+  lightningSting(gesture){
+    const notes=gesture==='rock'?[98,130,196]:gesture==='paper'?[196,247,294,392]:
+      gesture==='scissors'?[147,220,330]:[131,139,196];
+    for(const [i,note] of notes.entries())sfx.tone(note,.30,'triangle',.24,null,.12*i,true);
   },
   stop() { wantIndex = null; loading++; if (ctx) { stopTrack(current, 0.5); current = null; } },
   onUnlocked() { this.resume(); },

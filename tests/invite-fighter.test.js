@@ -233,7 +233,7 @@ test('selecting a late fighter item keeps the same rail and scroll position',()=
   assert.equal(openFighterSection(['accessories','hatStyle']).children.at(-1),rail);
   assert.equal(rail.scrollLeft,460);
   const tabs=$('fighterTabs');
-  assert.deepEqual(tabs.children.map(tab=>tab.textContent),['Outfits','Body & skin','Head','Tops','Bottoms','Accessories','Costumes']);
+  assert.deepEqual(tabs.children.map(tab=>tab.textContent),['Outfits','Body & skin','Head','Tops','Bottoms','Accessories','Victory Animations','Costumes']);
 });
 
 test('hat attachments vary with the silhouette and follow the head-size transform',()=>{

@@ -19,6 +19,11 @@ const reactions = {
   rematch: ['Rematch?', 'clash'],
 };
 export const EMOTES = Object.freeze(Object.entries(reactions).map(([id,[label,motion]])=>Object.freeze({id,label,motion})));
+const groups=[
+  ['Friendly','friendly',['hey','luck','thanks','respect']],
+  ['Reactions','reactions',['nice','ohNo','goodGame','rematch']],
+  ['Taunts','taunts',['laugh','palm','bringIt','easy']],
+];
 const byId = new Map(EMOTES.map(emote=>[emote.id,emote]));
 const fighterMotions = new Set(['bow','laugh','facepalm','shrug']);
 const displaySpaces = new Set(['lobby','game','over']);
@@ -148,14 +153,22 @@ export class QuickEmotes {
     const context=this.context();
     let hand;
     try{hand=this.hand();}catch(error){this.trace('emote-picker-loadout',error);}
-    for(const emote of EMOTES){
-      const choice=element(this.doc,'button','emote-choice');
+    for(const [label,tone,ids] of groups){
+      const group=element(this.doc,'section','emote-group '+tone);
+      group.append(element(this.doc,'h3','',label));
+      const row=element(this.doc,'div','emote-group-row');
+      for(const id of ids){
+        const emote=byId.get(id);
+        const choice=element(this.doc,'button','emote-choice');
       choice.type='button';
       try{choice.append(renderEmoteArt(this.doc,emote,hand,()=>this.fighter(context.side)));}
       catch(error){this.trace('emote-picker-art',error);}
       choice.append(element(this.doc,'span','emote-label',emote.label));
       choice.onclick=event=>{this.close(event.detail===0);this.select(emote.id);};
-      grid.append(choice);
+        row.append(choice);
+      }
+      group.append(row);
+      grid.append(group);
     }
     panel.append(heading,grid);
     this.menu=panel;
@@ -167,7 +180,7 @@ export class QuickEmotes {
     this.doc.body.append(panel);
     this.doc.addEventListener('pointerdown',this.outside,true);
     this.doc.addEventListener('keydown',this.keydown,true);
-    grid.firstElementChild?.focus?.({preventScroll:true});
+    grid.querySelector('.emote-choice')?.focus?.({preventScroll:true});
   }
 
   close(restore=false) {
@@ -209,7 +222,7 @@ export class QuickEmotes {
     const target=context.anchor(event.from),emote=byId.get(event.id);
     if(!target||!emote)return;
     this.remove(event.from);
-    const bubble=element(this.doc,'div','quick-emote-bubble');
+    const bubble=element(this.doc,'span','quick-emote-bubble');
     bubble.setAttribute('role','status');
     try{bubble.append(renderEmoteArt(this.doc,emote,event.hand,()=>this.fighter(event.from)));}
     catch(error){this.trace('emote-art',error);}

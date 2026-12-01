@@ -91,7 +91,7 @@ test('game 1: the guesser shows 4 fingers and is right; the friend\'s photo is d
   hostConn.send({ t: 'round', n: 1 });
   await until(() => simButton('[data-count]', '4'), 'the guesser also gets camera controls (no number pad)');
   assert.match($('roleLabel').children[0].textContent,/YOUR TURN TO GUESS/);
-  assert.match($('opponentContext').children[0].textContent,/choosing/);
+  assert.match($('opponentContext').children[0].textContent,/CHOOSING/);
   assert.equal($('bottomContent').querySelectorAll('[data-g]').length, 0, 'the guesser has no gesture controls');
   simButton('[data-count]', '4').onclick();
   await until(() => sentByGuest('guess').length === 1, 'the guesser snaps and sends at 0', 9000);
@@ -135,7 +135,7 @@ test('game 2 preserves the hand picture when the gesture filter is off and the s
   await until(() => $('topContent').children[0]?.className === 'reveal', 'result shown', 5000);
   const reveal=$('topContent').children[0];
   assert.equal(reveal.children[0].children[0].tagName,'CANVAS','the pose is still rendered while the photo loads');
-  assert.equal($('opponentContext').children[1].textContent,'5','the score still caps at the round limit');
+  assert.equal($('opponentContext').children[0].textContent,'5','the score still caps at the round limit');
   await until(() => b.visible()[0] === 'over', 'game over', 20000);
   assert.equal($('overTitle').textContent, 'YOU WIN!');
   const historyPicture=$('collage').children[0].children[1].children[1].children[0];

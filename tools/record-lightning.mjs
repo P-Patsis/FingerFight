@@ -138,20 +138,20 @@ try{
         const box=get('camBox'),stage=get('matchStage'),banner=get('banner'),v=get('video');
         const sample=canvas.width&&canvas.height?canvas.getContext('2d').getImageData(Math.floor(canvas.width/2),Math.floor(canvas.height/2),1,1).data[3]:0;
         return {round:get('roundLabel').textContent,phase:get('mid').dataset.phase,role:get('roleLabel').firstElementChild?.textContent,
+          lock:get('roleLabel').lastElementChild?.textContent,frame:get('bottomContent').dataset.frameState,replay:get('replayProgress').textContent,
           title:banner.firstElementChild?.textContent,titleVisible:!!banner.firstElementChild&&Number(getComputedStyle(banner.firstElementChild).opacity)>.65&&getComputedStyle(banner).display!=='none',move:stage.dataset.rps,impact:stage.classList.contains('rps-impact'),
           camera:!box.hidden&&!box.classList.contains('camera-starting')&&r.width>0&&r.height>0&&getComputedStyle(canvas).visibility==='visible'&&!!sample,
           mediaTime:v.currentTime,over:!get('over').hidden,history:!!document.querySelector('.rps-history')};
       })()`);
-      if(state.over&&state.history)await evaluate("document.querySelector('.rps-history').scrollIntoView({block:'nearest',inline:'end'})");
       const png=await send('WebDriver:TakeScreenshot',{full:false,hash:false,scroll:false});
       frames.push(Buffer.from(png.value,'base64'));
       states.push({ms:Math.round(tick-started),...state});
-      const key=state.over?'results':state.impact?'impact':state.title==='LIGHTNING ROUND'&&state.titleVisible?'title':state.title==='ROCK PAPER SCISSORS'&&state.titleVisible?'instructions':state.role==='GESTURE LOCKED'?'locked':state.camera&&state.round==='ROUND 1'?'live':null;
+      const key=state.over?(state.replay.startsWith('1 /')?'results-start':state.replay.includes('Lightning Round')?'results-lightning':'results'):state.impact?'impact':state.title==='LIGHTNING ROUND'&&state.titleVisible?'title':state.title==='ROCK PAPER SCISSORS'&&state.titleVisible?'instructions':state.lock==='LOCKED'&&state.round==='LIGHTNING ROUND'?'locked':state.camera&&state.round==='ROUND 1'?'live':null;
       if(key&&!posters.has(key)){
         posters.add(key);
         await writeFile(resolve(output,label+'-'+key+'.png'),frames.at(-1));
       }
-      if(state.over&&finishAt===Infinity)finishAt=performance.now()+1700;
+      if(state.over&&finishAt===Infinity)finishAt=performance.now()+6800;
       if(state.round+state.phase+state.title!==previous){previous=state.round+state.phase+state.title;console.log(label,state.round,state.phase,state.title||'');}
       await sleep(Math.max(0,1000/fps-(performance.now()-tick)));
     }

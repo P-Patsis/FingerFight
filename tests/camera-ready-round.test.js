@@ -75,7 +75,7 @@ test('the first displayed inference gates six usable seconds and the next round 
   frame(true,9);
   assert.equal($('liveCount').textContent,'5');
   assert.equal($('liveReadout').dataset.state,'over-limit');
-  assert.match($('liveCountLabel').textContent,/9 fingers detected/);
+  assert.match($('liveCountLabel').textContent,/DETECTED · CAPPED/);
   let flipped=false;
   camera.flip=async()=>{flipped=true;return null;};
   await $('flipBtn').onclick();
@@ -108,7 +108,7 @@ test('the first displayed inference gates six usable seconds and the next round 
   frame(false);
   await until(()=>phase()==='tracking','practice round restored');
   assert.equal($('timerNum').textContent,'3','same time remains after returning');
-  assert.equal($('handWarning').hidden,false);
+  assert.equal($('liveCountLabel').textContent,'SHOW YOUR HAND');
   frame(true,0);
   assert.equal($('handWarning').hidden,true);
   advance(3000);
@@ -240,7 +240,9 @@ test('a scissors lock survives image capture crossing the acquisition deadline',
       camera.onFrame({has:true,hands:[scissors],at:10});
       camera.onFrame({has:true,hands:[scissors],at:90});
       camera.onFrame({has:true,hands:[scissors],at:180});
-      assert.match($('roleLabel').children[0].textContent,/GESTURE LOCKED/);
+      assert.equal($('roleLabel').children[0].textContent,'SCISSORS');
+      assert.equal($('roleLabel').children[1].textContent,'LOCKED');
+      assert.equal($('bottomContent').dataset.frameState,'locked');
       assert.equal(camera.cameraOn,true,'camera stays active while the window is actionable');
       advance(0);
       assert.equal(phase(),'result');

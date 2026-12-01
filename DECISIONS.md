@@ -492,3 +492,10 @@ Random queue: the old scan tried the 8 slots one Peer at a time (4-8 s) and then
 - Send fixed catalogue IDs with the room ID, screen, sender seat, event ID and sent time. Validate against the active peer room, enforce a local and inbound cooldown, and expire transient events after two seconds.
 - Reuse equipped puppet appearance and the existing fighter rig. Gesture poses originate from authored client-side data. The link carries a bounded appearance description, without camera material or arbitrary speech.
 - Keep reactions outside saved match state, scoring, retries and reconnection. Clear visible reactions on disconnect, background and screen changes. Use short text during major normal combat announcements, and let Lightning take priority.
+
+## 0.2.61 match presentation and results replay
+
+- Camera frame styling consumes the existing readiness, input and reveal events. CSS applies the fade and effects around the mounted feed. The player remains in charge of camera permissions and the existing round clock remains in charge of readiness deadlines.
+- Replay starts at Round 1 on results entry, advances once in chronological order and ends at the last card. Lightning cards have a longer hold. Scroll input cancels playback for that results visit. The pinned player labels use the existing fighter rig and cosmetics.
+- The victory catalogue uses whitelisted fighter-look IDs, with Champion as the default for older profiles. Defeat poses are contextual. Result animations, replay and emotes stay outside scoring. Scored random results retain the connection for emotes until a player leaves. Forfeits free the seat, and the results picker can still show local reactions.
+- Laddered audio cues use the match presentation timestamps. Arena music and effects have separate persistent toggles under the existing master sound control.

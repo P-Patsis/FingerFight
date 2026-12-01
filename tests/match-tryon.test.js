@@ -17,7 +17,7 @@ test('between-match try-on releases its camera and the next round restores match
  assert.equal($('liveReadout').dataset.state,'found');
  camera.onFrame({has:false,count:0,gesture:null});
  assert.equal($('liveCount').textContent,'–');
- assert.match($('liveCountLabel').textContent,/No hand detected/);
+ assert.match($('liveCountLabel').textContent,/SHOW YOUR HAND/);
  camera.onLost();
  assert.deepEqual(b.visible(),['lobby'],'a failed camera returns to the same lobby');
  assert.match($('lobbyMsg').textContent,/Camera stopped/);

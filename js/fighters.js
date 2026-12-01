@@ -361,7 +361,13 @@ const OUTFITS = {
 };
 
 const labels=catalog=>Object.fromEntries(Object.entries(catalog).map(([id,value])=>[id,value.label]));
+export const VICTORY_ANIMATIONS=Object.freeze({
+  champion:{label:'Champion'},respect:{label:'Respect'},flex:{label:'Flex'},
+  showoff:{label:'Show-off'},disco:{label:'Disco'},easy:{label:'Too easy'},
+  celebration:{label:'Celebration'},
+});
 export const FIGHTER_CHOICES={
+ victory:labels(VICTORY_ANIMATIONS),
  headStyle:labels(HEADS),outfit:labels(OUTFITS),hatStyle:labels(HATS),glasses:labels(GLASSES),
  expression:EYES,graphic:labels(GRAPHICS),socks:SOCKS,shape:FIGHTER_SHAPES,
  mouth:MOUTHS,mobility:MOBILITY,prop:labels(PROPS),topStyle:labels(TOP_ITEMS),bottomStyle:labels(BOTTOM_ITEMS),shoeStyle:labels(SHOE_ITEMS),
@@ -496,10 +502,10 @@ function helmetCover(hat,style,outfit){
   return hat==='helm'||hat==='auto'&&style==='human'&&!!HELMETS[outfit];
 }
 
-export function fighterSVG(side,value,{effects=true,part=null,grounded=false}={}) {
+export function fighterSVG(side,value,{effects=true,part=null,grounded=false,mood=null}={}) {
   const look=cleanFighterLook(value),c=fighterColors(side,look);
   const style=look.headStyle||'human',head=HEADS[style],outfitId=look.outfit||'classic',outfit=OUTFITS[outfitId];
-  const hat=look.hatStyle||'auto',expression=look.expression||'auto',mouth=look.mouth||'auto',shape=look.shape||'circle';
+  const hat=look.hatStyle||'auto',expression=mood==='victory'?'happy':mood==='defeat'?'sad':look.expression||'auto',mouth=mood==='victory'?'grin':mood==='defeat'?'frown':look.mouth||'auto',shape=look.shape||'circle';
   const top=TOP_ITEMS[look.topStyle||'auto'],bottom=BOTTOM_ITEMS[look.bottomStyle||'auto'];
   const mobility=look.mobility||'standard',propId=look.prop||'none',prop=PROPS[propId];
   const propArt=propId==='none'?'':`<g class="fighter-prop fighter-prop-${propId}">${prop.draw(c)}</g>`;

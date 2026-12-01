@@ -14,3 +14,5 @@ Run the application suite with `npm test`. See the handoff for the separately ru
 The 0.2.59 match preview composites the local video and puppet into the same canvas used by live tracking. Lightning uses a timed warning, illustrated challenge, chant, acquisition, reveal and combo presentation. The match still settles the result independently of images, audio and animations.
 
 Quick Emotes are best-effort reactions in the lobby, fight and results. They use the authenticated peer channel with no effect on round timing or scoring. Practice can display local reactions.
+
+The 0.2.61 presentation layer adds arena-themed viewfinder states, an electrical Lightning override, a one-pass chronological results replay, and selectable victory choreography. The fighter outcome and frame effects consume existing state transitions. Victory preferences use the fighter look payload and local cosmetic storage.

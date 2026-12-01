@@ -141,8 +141,8 @@ test('game 2 (rematch): wrong guess + middle finger is only a miss (and the filt
   assert.ok($('topContent').children[0].children.every(node=>!['IMG','CANVAS'].includes(node.tagName)), 'the filter hides the guesser’s picture');
   await until(()=>$('bottomFighter').classList.contains('block'),'the pointer blocks the wrong guess');
   assert.ok($('topFighter').classList.contains('punch'));
-  assert.equal($('roleLabel').children.at(-1).textContent,'Attack blocked!');
-  assert.equal($('opponentContext').children.at(-1).textContent,'Wrong guess');
+  assert.equal($('roleLabel').children.at(-1).textContent,'BLOCKED');
+  assert.equal($('opponentContext').children.at(-1).textContent,'GUESS MISSED');
   assert.equal($('topHp').children[0].classList.contains('lost'), false, 'no damage for a wrong guess');
   await until(() => sentOf(conn, 'round').length === 3, 'round 2: the guest points', 12000);
   await until(() => simButton('[data-count]', '2'), 'guess controls');
@@ -158,28 +158,14 @@ test('game 2 (rematch): wrong guess + middle finger is only a miss (and the filt
   assert.deepEqual([st.w, st.l], [1, 1], 'the win is counted'); assert.equal(st.shown[4], 2); assert.equal(st.guessed[2], 1, 'my guess of 2 as the guesser');
 });
 
-test('round photos drift only while visible and pause after manual input', () => {
-  const scroller=$('collage'), originalRaf=globalThis.requestAnimationFrame;
-  let frame, scheduled=0;
-  globalThis.requestAnimationFrame=callback=>{frame=callback;return ++scheduled;};
-  try{
-    Object.assign(scroller,{scrollWidth:650,clientWidth:320,scrollLeft:0});
-    $('rudeBtn').onclick();
-    const time=performance.now()+1650;
-    frame(time);
-    frame(time+50);
-    assert.ok(scroller.scrollLeft>0&&scroller.scrollLeft<2);
-    scroller.fire('wheel');
-    const before=scroller.scrollLeft;
-    frame(time+100);
-    assert.equal(scroller.scrollLeft,before,'wheel input pauses autoplay');
-    frame(time+4600);
-    assert.ok(scroller.scrollLeft>before,'autoplay resumes gently after the pause');
-    scroller.scrollWidth=scroller.clientWidth;
-    const pending=scheduled;
-    frame(time+4650);
-    assert.equal(scheduled,pending,'autoplay stops when the photos fit');
-  }finally{globalThis.requestAnimationFrame=originalRaf;}
+test('results open at Round 1 and rerenders retain the manually chosen position', () => {
+  const scroller=$('collage');
+  assert.match($('replayProgress').textContent,/^1 \/ 2 · Round 1$/);
+  scroller.fire('wheel');
+  scroller.scrollLeft=80;
+  $('rudeBtn').onclick();
+  assert.equal(scroller.scrollLeft,80);
+  $('rudeBtn').onclick();
 });
 
 test('the opponent leaving after the fight keeps the result screen; the room stays open and can be reopened', () => {

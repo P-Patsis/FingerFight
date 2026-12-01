@@ -51,7 +51,7 @@ async function client(){
   localStorage.setItem('ff-name',side==='host'?'Test Host':'Test Guest');
   localStorage.setItem('ff-mode','puppet');
   localStorage.setItem('ff-puppet',side==='host'?'robot':'cartoon');
-  localStorage.setItem('ff-fighter-look',JSON.stringify({outfit:side==='host'?'karate':'santa'}));
+  localStorage.setItem('ff-fighter-look',JSON.stringify({outfit:side==='host'?'karate':'santa',victory:side==='host'?'disco':'celebration'}));
   const peerjs=await readFile(new URL('../vendor/peerjs.min.js',import.meta.url),'utf8');
   vm.runInThisContext(peerjs);
   const NativePeer=globalThis.Peer;
@@ -386,6 +386,8 @@ async function campaign(){
         if(inject&&dropPhase==='over')await interrupt(index,result[0].n,dropPhase);
         assert.equal(result[0].winner,result[1].winner);
         assert.deepEqual(result[0].health,result[1].health);
+        assert.deepEqual(result.map(state=>state.remoteVictory),['celebration','disco']);
+        for(const state of result)assert.deepEqual(state.resultMoods,state.winner===state.side?['victory','defeat']:['defeat','victory']);
         assert.equal(result[0].matches,index+1);
         assert.equal(result[1].matches,index+1);
         if(fault)faulted++;else completed++;

@@ -13,3 +13,7 @@ const RETIRED_ARENA=11;
 export const PLAYABLE_ARENAS=Object.freeze(BACKGROUNDS.map((_,index)=>index).filter(index=>index!==RETIRED_ARENA));
 export const playableArena=index=>index===RETIRED_ARENA?4:Number.isInteger(index)&&BACKGROUNDS[index]!==undefined?index:0;
 export const arenaTrack=playableArena;
+
+// Index-aligned with the backward-compatible arena IDs, including the retired slot.
+const FRAME_THEMES=['stone','neon','sunset','ember','orbital','steel','frost','sand','forest','toy','water','orbital','stone','steel'];
+export const arenaFrameTheme=index=>FRAME_THEMES[playableArena(index)];
