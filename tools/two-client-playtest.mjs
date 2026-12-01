@@ -31,6 +31,18 @@ async function client(){
     const fetchFiles=fetch;
     globalThis.fetch=(url,options)=>fetchFiles(url,String(url).startsWith(API_URL)?
       {...options,headers:{...options?.headers,Origin:'https://localhost'}}:options);
+  }else if(process.env.FF_BACKEND_OFFLINE==='1'){
+    Object.defineProperty(Service.prototype,'enabled',{get(){return Boolean(this.base);},configurable:true});
+    const fetchFiles=fetch;
+    globalThis.__backendFailures=0;
+    globalThis.fetch=(url,options)=>{
+      if(String(url).startsWith(API_URL)){
+        globalThis.__backendFailures++;
+        if(/\/matches\/[^/]+\/live$/.test(String(url)))throw Error('Peer gameplay called the dormant authority');
+        return Promise.reject(Error('Synthetic backend outage'));
+      }
+      return fetchFiles(url,options);
+    };
   }
   const Socket=deps('ws');
   let suppressedConnection;
@@ -174,12 +186,13 @@ async function campaign(){
     signallingBlocked=!live;
     await Promise.all([side!=='guest'?host('drop'):null,side!=='host'?guest('drop'):null]);
     await wait(states=>states.some(state=>state.grace),'drop detected',4000);
+    const detectedMs=Math.round(performance.now()-started);
     await sleep(duration);
     signallingBlocked=false;
     await wait(states=>states.every(state=>state.open),'reconnected',25000);
     const elapsed=Math.round(performance.now()-started);
     (timings.reconnectMs??=[]).push(elapsed);
-    networkFaults.push({index,n,phase,side,duration,elapsed});
+    networkFaults.push({index,n,phase,side,duration,elapsed,detectedMs,stages:(await all('state')).map(x=>x.recoveryStages)});
     reconnects++;
   }
   const normalN=Number(process.env.FF_NORMAL_MATCHES??(live?1:100));
@@ -377,6 +390,12 @@ async function campaign(){
         await tick(lightning?3500:2550);
         await tick(2900);
         const result=await wait(s=>s.every(x=>x.screen==='over'),'results');
+        if(process.env.FF_CHECKPOINT_CHECK==='1'&&index===0){
+          await guest('checkpoint-conflict');
+          const disagreement=await wait(([h])=>h.recordStatus.includes('unconfirmed'),'checkpoint disagreement');
+          assert.equal(disagreement[0].matches,result[0].matches);
+          assert.deepEqual(disagreement[0].health,result[0].health);
+        }
         if(emoteChecks&&index===0){
           await guest('emote',{id:'rematch'});
           const results=await wait(([h,g])=>h.emotes.length===4&&g.emotes.length===3,'results emote');
@@ -397,7 +416,8 @@ async function campaign(){
     }
     const states=await all('state');
     const transport=await all('transport');
-    console.log(JSON.stringify({scope:live?'deployed signalling and TURN configuration':'local signalling broker and native WebRTC',seed:73921,completed,faulted,rematches,reconnects,networkFaults,reloads,lightningResults,expiration,signallingOnly,timings,transport,failures,states},null,2));
+    const applicationTraffic=await all('traffic');
+    console.log(JSON.stringify({scope:live?'deployed signalling and TURN configuration':'local signalling broker and native WebRTC',seed:73921,completed,faulted,rematches,reconnects,networkFaults,reloads,lightningResults,expiration,signallingOnly,timings,transport,applicationTraffic,failures,states},null,2));
     if(expiration)return;
     assert.equal(completed,normalN);
     assert.equal(faulted,faultN);

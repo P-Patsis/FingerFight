@@ -1,3 +1,4 @@
+import {assertOnlineAccount,reportMatch,operatorModeration} from './moderation.mjs';
 import {liveAuthority,expireLiveMatches} from './live-authority.mjs';
 import {asyncMatchRoute} from './async-matches.mjs';
 import {JOIN_PAGE,JOIN_SCRIPT,JOIN_APP_LINKS} from './join-page.mjs';
@@ -24,17 +25,17 @@ const nameOf=v=>typeof v==='string'?v.normalize('NFKC').replace(/[<>\x00-\x1f]/g
 const strict=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k));
 async function body(req){const reader=req.body?.getReader();if(!reader)return {};const parts=[];let n=0;while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>20000){await reader.cancel();throw new ApiError(413,'Request too large');}parts.push(value);}if(!n)return {};const data=new Uint8Array(n);let offset=0;for(const p of parts){data.set(p,offset);offset+=p.length;}try{return JSON.parse(new TextDecoder().decode(data));}catch{throw new ApiError(400,'Invalid JSON');}}
 const q=(db,sql,...params)=>db.prepare(sql).bind(...params);
-async function rate(db,key,max=60,seconds=60){const t=now();await q(db,'INSERT INTO limits(key,n,until) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET n=CASE WHEN limits.until<=? THEN 1 ELSE limits.n+1 END,until=CASE WHEN limits.until<=? THEN excluded.until ELSE limits.until END',key,t+seconds,t,t).run();const row=await q(db,'SELECT n FROM limits WHERE key=?',key).first();need(row.n<=max,429,'Too many requests; try again later');}
-async function session(db,req){const bearer=req.headers.get('Authorization')||'';need(/^Bearer [A-Za-z0-9_-]{43}$/.test(bearer),401,'Sign in required');const hash=await digest(bearer.slice(7));const u=await q(db,'SELECT users.*,sessions.auth_at,sessions.expires AS sessionExpires,EXISTS(SELECT 1 FROM google_identities WHERE user_id=users.id) AS google FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.hash=? AND sessions.expires>?',hash,now()).first();need(u,401,'Session expired');if(u.sessionExpires<now()+15*86400)await q(db,'UPDATE sessions SET expires=? WHERE hash=?',now()+30*86400,hash).run();return {...u,sessionHash:hash};}
-async function issue(db,user,verified=false){const value=token();await q(db,'INSERT INTO sessions(hash,user_id,expires,auth_at) VALUES(?,?,?,?)',await digest(value),user.id,now()+30*86400,verified?now():0).run();return {token:value,user:publicUser(user)};}
-async function allowedPair(db,a,b){need(a!==b,400,'Choose another player');need(!await q(db,'SELECT 1 FROM blocks WHERE (actor=? AND target=?) OR (actor=? AND target=?)',a,b,b,a).first(),403,'This connection is unavailable');}
+async function rate(db,key,max=60,seconds=60){const t=now();const row=await q(db,'INSERT INTO limits(key,n,until) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET n=CASE WHEN limits.until<=? THEN 1 ELSE limits.n+1 END,until=CASE WHEN limits.until<=? THEN excluded.until ELSE limits.until END RETURNING n',key,t+seconds,t,t).first();need(row.n<=max,429,'Too many requests; try again later');}
+async function session(db,req){const bearer=req.headers.get('Authorization')||'';need(/^Bearer [A-Za-z0-9_-]{43}$/.test(bearer),401,'Sign in required');const hash=await digest(bearer.slice(7));const u=await q(db,'SELECT users.*,sessions.auth_at,sessions.expires AS sessionExpires,EXISTS(SELECT 1 FROM google_identities WHERE user_id=users.id) AS google FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.hash=? AND sessions.expires>?',hash,now()).first();need(u,401,'Session expired');await assertOnlineAccount(db,u.id);if(u.sessionExpires<now()+15*86400)await q(db,'UPDATE sessions SET expires=? WHERE hash=?',now()+30*86400,hash).run();return {...u,sessionHash:hash};}
+async function issue(db,user,verified=false){await assertOnlineAccount(db,user.id);const value=token();await q(db,'INSERT INTO sessions(hash,user_id,expires,auth_at) VALUES(?,?,?,?)',await digest(value),user.id,now()+30*86400,verified?now():0).run();return {token:value,user:publicUser(user)};}
+async function allowedPair(db,a,b){need(a!==b,400,'Choose another player');await assertOnlineAccount(db,b);need(!await q(db,'SELECT 1 FROM blocks WHERE (actor=? AND target=?) OR (actor=? AND target=?)',a,b,b,a).first(),403,'This connection is unavailable');}
 async function friendPair(db,a,b){await allowedPair(db,a,b);need(await q(db,"SELECT 1 FROM friends WHERE status='accepted' AND ((sender=? AND recipient=?) OR (sender=? AND recipient=?))",a,b,b,a).first(),403,'Accepted friends only');}
 export const roundCommitment=(match,round,value,nonce)=>digest(`${match}:${round}:${value===null?'null':value}:${nonce}`);
 export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrationOptions,verifyRegistrationResponse,generateAuthenticationOptions,verifyAuthenticationResponse}}={}){
  return {async fetch(req,env,ctx){
   const requestUrl=new URL(req.url),origin=req.headers.get('Origin'),allowed=(env.ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean);
   const headers={'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin'};
-  if(origin&&allowed.includes(origin)){headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Headers']='Authorization,Content-Type';headers['Access-Control-Allow-Methods']='GET,POST,PATCH,DELETE,OPTIONS';}
+  if(origin&&allowed.includes(origin)){headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Headers']='Authorization,Content-Type';headers['Access-Control-Expose-Headers']='Retry-After';headers['Access-Control-Allow-Methods']='GET,POST,PATCH,DELETE,OPTIONS';}
   const out=(value,status=200)=>new Response(JSON.stringify(value),{status,headers});
   try{
    need(!origin||allowed.includes(origin)||requestUrl.pathname.startsWith('/auth/google')&&origin===requestUrl.origin,403,'Origin not allowed');
@@ -59,6 +60,16 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
    need(Number(req.headers.get('Content-Length')||0)<=20000,413,'Request too large');
    const ip=req.headers.get('CF-Connecting-IP')||'local';await rate(db,'ip:'+await digest(ip)+(path.startsWith('/queue/')||path==='/players/session'||path==='/rtc/config'?':play':':account'),path.startsWith('/queue/')||path==='/players/session'||path==='/rtc/config'?1800:180);
    const data=method==='GET'?{}:await body(req);
+   if(path==='/operator/moderation'){
+    const key=req.headers.get('Authorization')||'';
+    need(typeof env.MODERATION_TOKEN_HASH==='string'&&/^[a-f0-9]{64}$/.test(env.MODERATION_TOKEN_HASH)&&
+      /^Bearer [A-Za-z0-9_-]{43}$/.test(key),404,'Not found');
+    const supplied=await digest(key.slice(7));
+    let mismatch=0;
+    for(let i=0;i<64;i++)mismatch|=supplied.charCodeAt(i)^env.MODERATION_TOKEN_HASH.charCodeAt(i);
+    need(mismatch===0,404,'Not found');
+    return out(await operatorModeration(db,method,data));
+   }
    if((path==='/auth/guest'||path==='/players/session')&&method==='POST'){
     need(strict(data,['name']));await rate(db,(path==='/players/session'?'players:':'create:')+await digest(ip),path==='/players/session'?120:5,3600);
     const u={id:id(),code:token().slice(0,12).toUpperCase(),name:nameOf(data.name)||'Fighter',registered:0};
@@ -79,8 +90,24 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
    if(['/auth/google/options','/auth/google/verify','/auth/google/exchange'].includes(path)&&method==='POST'){await rate(db,'google:'+await digest(ip),40,300);return out(await googleAuthRoute(path,db,data,env,issue));}
    const u=await session(db,req);await rate(db,'user:'+u.id,100);
    if(path==='/auth/native/start'&&method==='POST'){need(data.action!=='register'||env.DISABLE_ACCOUNT_CREATION!=='true',503,'Account creation unavailable');await rate(db,'native-start:'+u.id,5,300);return out(await startNativeAuth(db,u,data));}
+   if(path.startsWith('/queue/')&&path!=='/queue/cancel'&&relay===budgetedRelayConfig){
+    const budget=env.TURN_BUDGET_START&&await q(db,'SELECT blocked,stopped FROM turn_budget_windows WHERE period_start=?',env.TURN_BUDGET_START).first();
+    need(env.TURN_RELAY_ENABLED==='true'&&!budget?.blocked&&!budget?.stopped,503,'Online matchmaking is temporarily at capacity. You can still play against the CPU.');
+   }
    if(path.startsWith('/queue/'))return out(await handleQueue(path,method,data,u,db));
-   if(path==='/rtc/config'&&method==='POST'){need(strict(data,[]));await rate(db,'relay:'+u.id,12,3600);return out(await relay(env));}
+   if(path==='/rtc/config'&&method==='POST'){
+    need(strict(data,['match'])&&(data.match===undefined||uuid(data.match)));
+    if(relay===budgetedRelayConfig&&env.TURN_RELAY_ENABLED==='true'){
+     need(uuid(data.match),403,'A paired match is required for relay access');
+     const match=await q(db,`SELECT host,guest FROM matches WHERE id=? AND (host=? OR guest=?)
+      AND (state='active' OR (state='pending' AND EXISTS(SELECT 1 FROM queue_pairs p WHERE p.id=matches.id AND p.expires>?)))
+      AND created>?`,data.match,u.id,u.id,now(),now()-1800).first();
+     need(match,404,'Match not available for relay');
+     await allowedPair(db,u.id,u.id===match.host?match.guest:match.host);
+    }
+    await rate(db,'relay:'+u.id,12,3600);
+    return out(await relay(env,{player:u.id,match:data.match}));
+   }
    if(path==='/auth/methods'&&method==='GET')return out(await googleMethods(db,u,env));
    if(path==='/auth/google/start'&&method==='POST')return out(await startGoogleAuth(db,u,data,env));
    if(path==='/me'&&method==='GET')return out({user:publicUser(u)});
@@ -144,7 +171,7 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
     const sent=await q(db,'SELECT status FROM invites WHERE id=? AND sender=?',invite[1],u.id).first();need(sent,404,'Invitation not found');need(sent.status!=='accepted',409,'Your friend has already accepted');
     await db.batch([q(db,"UPDATE invites SET status='declined' WHERE id=? AND sender=? AND status='pending'",invite[1],u.id),q(db,"UPDATE matches SET state='abandoned' WHERE id IN (SELECT match_id FROM invite_matches WHERE invite_id=?) AND state='pending' AND EXISTS(SELECT 1 FROM invites WHERE id=? AND status='declined')",invite[1],invite[1])]);need((await q(db,'SELECT status FROM invites WHERE id=?',invite[1]).first())?.status!=='accepted',409,'Your friend has already accepted');return out({ok:true});
    }
-   if(path==='/reports'&&method==='POST'){need(strict(data,['target','reason','detail','match'])&&uuid(data.target)&&(data.match===undefined||data.match===null||uuid(data.match))&&['abuse','cheating','name','other'].includes(data.reason)&&typeof data.detail==='string'&&data.detail.length<=500);need(u.id!==data.target&&await q(db,'SELECT 1 FROM users WHERE id=?',data.target).first(),404,'Player not found');await rate(db,'reports:'+u.id,10,86400);const rid=id();await q(db,'INSERT INTO reports(id,actor,target,reason,detail,match_id,created) VALUES(?,?,?,?,?,?,?)',rid,u.id,data.target,data.reason,data.detail,data.match||null,now()).run();return out({id:rid,status:'received'},201);}
+   if(path==='/reports'&&method==='POST')return out(await reportMatch(db,u.id,data,rate),201);
    if(path==='/async-matches'||path.startsWith('/async-matches/'))return out(await asyncMatchRoute(db,u,path,method,data,{
     friendPair,allowedPair,rate,notify:()=>ctx?.waitUntil?.(dispatchPush(env).catch(()=>{})),
    }));
@@ -160,7 +187,7 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
     need(env.PHOTO_SHARING_ENABLED==='true'&&u.registered,403,'Snapshots unavailable');
     const {version,key,peer,revision,share,receive}=data;
     const keyOk=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{87}$/.test(value);
-    need(strict(data,['version','key','peer','revision','share','receive'])&&version===1&&keyOk(key)&&keyOk(peer)&&key!==peer&&uuid(revision)&&typeof share==='boolean'&&typeof receive==='boolean');
+    need(strict(data,['version','key','peer','revision','share','receive'])&&version===2&&keyOk(key)&&keyOk(peer)&&key!==peer&&uuid(revision)&&typeof share==='boolean'&&typeof receive==='boolean');
     const row=await q(db,"SELECT host,guest,state FROM matches WHERE id=? AND (host=? OR guest=?) AND state IN ('active','done')",photoMatch[1],u.id,u.id).first();
     need(row,404,'Match not available');
     const matchId=photoMatch[1],opponent=row.host===u.id?row.guest:row.host;
@@ -209,9 +236,10 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
      console.info(JSON.stringify({event:'security_rejection',status:error.status,
       family:['auth','matches','queue','friends','rtc','invites','notifications'].includes(family)?family:'other'}));
     }
+    if(error.status===429||error.status===503)headers['Retry-After']='60';
     return out({error:error.message},error.status);
-   }if(/UNIQUE constraint failed/.test(error?.message||''))return out({error:'Already exists'},409);console.error(JSON.stringify({event:'api_error',message:'Request failed',kind:error?.name,frames:typeof error?.stack==='string'?error.stack.split('\n').slice(1,4):[]}));return out({error:'Request failed'},500);}
- },async scheduled(event,env){await Promise.allSettled([monitorRelayBudget(env),dispatchPush(env)]);if(env.LIVE_AUTHORITY_ENABLED==='true')await expireLiveMatches(env.DB);if(event?.cron==='* * * * *')return;await cleanQueue(env.DB);await env.DB.batch([env.DB.prepare('DELETE FROM live_authority WHERE match_id IN (SELECT match_id FROM live_authority WHERE terminal=1 AND deadline<unixepoch()*1000-2592000000 ORDER BY deadline LIMIT 1000)'),env.DB.prepare('DELETE FROM sessions WHERE hash IN (SELECT hash FROM sessions WHERE expires<=unixepoch() ORDER BY expires LIMIT 1000)'),env.DB.prepare('DELETE FROM challenges WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM native_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM photo_permissions WHERE expires<=unixepoch()'),env.DB.prepare('DELETE FROM contact_cards WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM google_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM limits WHERE until<unixepoch()'),env.DB.prepare('DELETE FROM invites WHERE expires<unixepoch()-86400'),env.DB.prepare('DELETE FROM async_room_codes WHERE expires<=unixepoch()'),env.DB.prepare('DELETE FROM users WHERE registered=0 AND created<unixepoch()-2592000 AND NOT EXISTS(SELECT 1 FROM sessions WHERE user_id=users.id)')]);}};
+   }if(/D1_ERROR:.*(?:quota|limit|exceeded)/i.test(error?.message||'')){headers['Retry-After']='60';return out({error:'Online storage is temporarily at capacity. You can still play against the CPU.'},503);}if(/UNIQUE constraint failed/.test(error?.message||''))return out({error:'Already exists'},409);console.error(JSON.stringify({event:'api_error',message:'Request failed',kind:error?.name,frames:typeof error?.stack==='string'?error.stack.split('\n').slice(1,4):[]}));return out({error:'Request failed'},500);}
+ },async scheduled(event,env){await Promise.allSettled([monitorRelayBudget(env),dispatchPush(env)]);if(env.LIVE_AUTHORITY_ENABLED==='true')await expireLiveMatches(env.DB);if(event?.cron==='* * * * *')return;await cleanQueue(env.DB);await env.DB.batch([env.DB.prepare('DELETE FROM match_reports WHERE id IN (SELECT id FROM match_reports WHERE created<unixepoch()-7776000 ORDER BY created LIMIT 500)'),env.DB.prepare('DELETE FROM live_authority WHERE match_id IN (SELECT match_id FROM live_authority WHERE terminal=1 AND deadline<unixepoch()*1000-2592000000 ORDER BY deadline LIMIT 1000)'),env.DB.prepare('DELETE FROM sessions WHERE hash IN (SELECT hash FROM sessions WHERE expires<=unixepoch() ORDER BY expires LIMIT 1000)'),env.DB.prepare('DELETE FROM challenges WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM native_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM photo_permissions WHERE expires<=unixepoch()'),env.DB.prepare('DELETE FROM contact_cards WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM google_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM limits WHERE until<unixepoch()'),env.DB.prepare('DELETE FROM invites WHERE expires<unixepoch()-86400'),env.DB.prepare('DELETE FROM async_room_codes WHERE expires<=unixepoch()'),env.DB.prepare('DELETE FROM users WHERE registered=0 AND created<unixepoch()-2592000 AND NOT EXISTS(SELECT 1 FROM sessions WHERE user_id=users.id)')]);}};
 }
 function publicMatch(m){return {id:m.id,host:m.host,guest:m.guest,settings:JSON.parse(m.settings),round:m.round,health:{host:m.hp_host,guest:m.hp_guest},state:m.state,winner:m.winner,forfeit:m.state==='done'&&m.hp_host>0&&m.hp_guest>0?(m.winner===m.host?m.guest:m.host):null};}
 export default createApp();

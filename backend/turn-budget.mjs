@@ -7,9 +7,12 @@ const PAUSED='Online play paused: relay allowance reached.';
 const UNAVAILABLE='Online play paused: relay usage could not be verified.';
 function policy(env){
  const start=Date.parse(env.TURN_BUDGET_START),end=Date.parse(env.TURN_BUDGET_END),t=Date.now();
- const cap=Number(env.TURN_BUDGET_BYTES??800_000_000_000),issues=Number(env.TURN_MAX_CREDENTIALS??1000),active=Number(env.TURN_MAX_ACTIVE_CREDENTIALS??20);
- if(!/^\d{4}-\d{2}-\d{2}$/.test(env.TURN_BUDGET_START||'')||!/^\d{4}-\d{2}-\d{2}$/.test(env.TURN_BUDGET_END||'')||!(start<=t&&t<end&&end-start<=32*86400000)||!Number.isSafeInteger(cap)||cap<=0||cap>800_000_000_000||!Number.isSafeInteger(issues)||issues<1||issues>10000||!Number.isSafeInteger(active)||active<1||active>100||!env.DB||!env.TURN_ACCOUNT_ID||!env.TURN_USAGE_API_TOKEN||!env.TURN_KEY_ID||!env.TURN_API_TOKEN||env.TURN_SERVERS_JSON)fail(UNAVAILABLE);
- return{start:env.TURN_BUDGET_START,end:env.TURN_BUDGET_END,cap,issues,active};
+ const cap=Number(env.TURN_BUDGET_BYTES??700_000_000_000),issues=Number(env.TURN_MAX_CREDENTIALS??1000),active=Number(env.TURN_MAX_ACTIVE_CREDENTIALS??20);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(env.TURN_BUDGET_START||'')||!/^\d{4}-\d{2}-\d{2}$/.test(env.TURN_BUDGET_END||'')||!(start<=t&&t<end&&end-start<=32*86400000)||!Number.isSafeInteger(cap)||cap<=0||cap>700_000_000_000||!Number.isSafeInteger(issues)||issues<1||issues>10000||!Number.isSafeInteger(active)||active<1||active>100||!env.DB||!env.TURN_ACCOUNT_ID||!env.TURN_USAGE_API_TOKEN||!env.TURN_KEY_ID||!env.TURN_API_TOKEN||env.TURN_SERVERS_JSON)fail(UNAVAILABLE);
+ const warning=Number(env.TURN_WARN_BYTES??500_000_000_000),elevated=Number(env.TURN_ELEVATED_BYTES??600_000_000_000),
+   reserve=Number(env.TURN_RESERVE_PER_SLOT_BYTES??1_000_000_000);
+ if(![warning,elevated,reserve].every(Number.isSafeInteger)||warning<0||elevated<warning||reserve<0)fail(UNAVAILABLE);
+ return{start:env.TURN_BUDGET_START,end:env.TURN_BUDGET_END,cap,issues,active,warning,elevated,reserve};
 }
 // Await every revocation. Failed attempts remain in D1 for the next request/scheduled retry.
 export async function revokeIssued(env){
@@ -51,21 +54,32 @@ export async function checkRelayBudget(env){
  const row=await q(env.DB,'SELECT * FROM turn_budget_windows WHERE period_start=?',p.start).first();
  if(row.period_end!==p.end||row.stopped||row.issued>=p.issues){await block(env,p,true);fail(PAUSED);}
  let bytes;
- try{bytes=await reportedBytes(env,p);}catch{await block(env,p);fail(UNAVAILABLE);}
+ try{bytes=await reportedBytes(env,p);if(bytes<row.reported_bytes)fail(UNAVAILABLE);}catch{await block(env,p);fail(UNAVAILABLE);}
+ for(const [name,threshold] of [['warning',p.warning],['elevated',p.elevated]]){
+  if(row.reported_bytes<threshold&&bytes>=threshold)console.info(JSON.stringify({event:'turn-budget-'+name,bytes}));
+ }
  await q(env.DB,'UPDATE turn_budget_windows SET reported_bytes=max(reported_bytes,?),checked=? WHERE period_start=?',bytes,now(),p.start).run();
  const current=await q(env.DB,'SELECT reported_bytes,stopped FROM turn_budget_windows WHERE period_start=?',p.start).first();
  if(current.stopped||current.reported_bytes>=p.cap){await block(env,p,true);fail(PAUSED);}
  await q(env.DB,'UPDATE turn_budget_windows SET blocked=0 WHERE period_start=? AND stopped=0',p.start).run();
  return p;
 }
-export async function budgetedRelayConfig(env){
+export async function budgetedRelayConfig(env,{player,match}={}){
  const p=await checkRelayBudget(env);
  // One D1 transaction reserves both burst capacity and the period quota. Keep reservations
  // through expiry even after a revocation acknowledgement; provider enforcement is not assumed.
  const slot=crypto.randomUUID();
  const reserved=await env.DB.batch([
-  q(env.DB,'INSERT INTO turn_credential_slots(id,expires) SELECT ?,? WHERE (SELECT count(*) FROM turn_credential_slots WHERE expires>?)<? AND EXISTS(SELECT 1 FROM turn_budget_windows WHERE period_start=? AND stopped=0 AND blocked=0 AND issued<?)',slot,now()+RELAY_TTL_SECONDS+15,now(),p.active,p.start,p.issues),
-  q(env.DB,'UPDATE turn_budget_windows SET issued=issued+1 WHERE period_start=? AND EXISTS(SELECT 1 FROM turn_credential_slots WHERE id=?)',p.start,slot)
+  q(env.DB,`INSERT INTO turn_credential_slots(id,expires) SELECT ?,?
+   WHERE (SELECT count(*) FROM turn_credential_slots WHERE expires>?)<?
+   AND EXISTS(SELECT 1 FROM turn_budget_windows WHERE period_start=? AND stopped=0 AND blocked=0 AND issued<?
+    AND reported_bytes+(1+(SELECT count(*) FROM turn_credential_slots WHERE expires>?))*?<=?)
+   AND (? IS NULL OR (SELECT count(*) FROM turn_admissions a JOIN turn_credential_slots s ON s.id=a.slot
+    WHERE a.player=? AND s.expires>?)<2)`,
+    slot,now()+RELAY_TTL_SECONDS+15,now(),p.active,p.start,p.issues,now(),p.reserve,p.cap,player??null,player??null,now()),
+  q(env.DB,'UPDATE turn_budget_windows SET issued=issued+1 WHERE period_start=? AND EXISTS(SELECT 1 FROM turn_credential_slots WHERE id=?)',p.start,slot),
+  ...(player&&match?[q(env.DB,'INSERT INTO turn_admissions(slot,player,match_id) SELECT id,?,? FROM turn_credential_slots WHERE id=?',player,match,slot)]:[])
+
  ]);
  if(reserved[0].meta.changes!==1)fail('Online relay capacity reached. Try again shortly.');
  let result;

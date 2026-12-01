@@ -58,15 +58,13 @@ test('photo reveal styles are not offered against a random opponent and cannot b
   assert.match($('styleNote').textContent, /no camera photo is stored or sent/i);
 });
 
-test('a stranger who disconnects mid-fight loses: I win by forfeit, the link is finished, no rematch', async () => {
+test('an ambiguous stranger disconnect ends without a winner', async () => {
   conn.send({ t: 'ready', ready: true });
   await until(()=>!$('startBtn').disabled,'Ready available');$('startBtn').onclick();
   await until(() => got.some(m => m.t === 'round'), 'a fight is on', 8000);
   conn.close();                                             // the stranger vanishes
-  await until(() => b.visible()[0] === 'over', 'result screen');
-  assert.equal($('overTitle').textContent, 'YOU WIN!');
-  assert.match($('overText').textContent, /forfeit/);
-  assert.equal($('againBtn').hidden, true, 'no rematch with strangers');
+  await until(() => b.visible()[0] === 'menu', 'interrupted match');
+  assert.match($('menuMsg').textContent, /No winner has been recorded/);
   assert.equal($('rejoinBtn').hidden, true, 'random matches are never rejoinable');
   assert.equal($('camLive').hidden, true);
   setTimeout(() => process.exit(0), 50).unref();

@@ -49,3 +49,10 @@ JSON mutation requests are capped at 20,000 bytes. Authenticated endpoints also 
 | GET /leaderboard | Own bearer | Results aggregated for current account and accepted friends, bounded rows. |
 
 Production WAF and operator secrets were outside this local audit. Session cookies and Keystore storage were evaluated as design options. Browser cookies would need a first-party hosting topology and CSRF/origin validation. Keystore backing protects at-rest keys and still leaves a compromised active WebView in scope.
+
+## P03B update
+
+- FF-P03-01: Peer timing and scoring are accepted casual-game trade-offs. Compatible peers now commit to the value before opening it, and ambiguous disconnections produce no automatic win. Legacy peers use the prior wire behaviour. Conflicting terminal peer state is marked unconfirmed. The authority remains available for isolated historical experimentation with its flag off.
+- FF-P03-05: Relay admission is match-bound and budget-reserved with a 700 GB default cutoff. The provider bills above the shared allowance. Analytics, TTL, revocation, request quotas and reservations do not provide an enforceable account-wide bandwidth cap. Keep TURN off for an uncompromised zero-overage policy.
+- FF-P03-10: Snapshot protocol 2 uses separate HKDF-derived AES-GCM keys for each sending direction. Production remains disabled. Native camera and mixed-version verification remain open.
+- Match reports now derive the subject from a tracked match. Operator actions use a separate secret and leave an audit record. Blocking and sanctions protect future authenticated actions. Existing peer connections and replacement guest accounts require further P05 review.

@@ -17,9 +17,9 @@ globalThis.fetch=async(url,options)=>{
   if(!String(url).startsWith(API_URL))return localFetch(url,options);
   const path=new URL(url).pathname;
   if(path==='/invites')lookups++;
-  if(path.startsWith('/invites/')&&path!=='/invites/one')return {ok:true,status:200,json:async()=>({code:'ABCDEFGHJKLMNPQR'})};
+  if(path.startsWith('/invites/')&&path!=='/invites/one')return {ok:true,status:200,json:async()=>({code:'ABCDEFGHJKLMNPQR',match:'1274caed-4d18-49cc-be36-aa5092fcce27'})};
   const payload={
-    '/me':{user}, '/auth/methods':{}, '/invites':{invites},
+    '/me':{user}, '/matches/1274caed-4d18-49cc-be36-aa5092fcce27':{match:{host:'host',guest:'recipient',state:'active'}}, '/auth/methods':{}, '/invites':{invites},
     '/friends':{friends:[]}, '/leaderboard':{leaderboard:[]}, '/blocks':{blocks:[]},
     '/notifications/config':{}, '/invites/one':{error:'Invitation expired'},
   }[path];

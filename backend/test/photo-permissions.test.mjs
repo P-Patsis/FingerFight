@@ -39,7 +39,7 @@ async function fixture(t){
 test('photo grants require registered participants, accepted friendship and an enabled live private match',async t=>{
   const {DB,env,accounts:[a,b,c],match,friend}=await fixture(t);
   const path='/matches/'+match+'/photo-permissions';
-  const data={version:1,key:'A'.repeat(87),peer:'B'.repeat(87),revision:uuid(),share:true,receive:true};
+  const data={version:2,key:'A'.repeat(87),peer:'B'.repeat(87),revision:uuid(),share:true,receive:true};
   await assert.rejects(a.request(path,'POST',data),{status:403});
   await friend();
   await assert.rejects(c.request(path,'POST',data),{status:404});

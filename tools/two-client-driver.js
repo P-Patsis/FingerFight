@@ -1,5 +1,6 @@
 // Loaded inside the controller module by two-client-playtest.mjs.
 const harnessSide=globalThis.__playtestSide;
+let wireBytes=0,wirePackets=0;
 let duplicateNext=false,lightningFault=false,emoteFault=false,lastEmote=null;
 const emoteEvents=[];
 const presentReaction=quickEmotes.present.bind(quickEmotes);
@@ -9,6 +10,13 @@ quickEmotes.present=(event,context)=>{
 };
 const originalHarnessSend=Link.prototype.send;
 Link.prototype.send=function(message){
+  if(this.open){wirePackets++;wireBytes+=new TextEncoder().encode(JSON.stringify(message)).byteLength;}
+  if(duplicateNext&&message.t==='normal-open'){
+    duplicateNext=false;
+    originalHarnessSend.call(this,{...message,nonce:'0'.repeat(64)});
+    originalHarnessSend.call(this,{...message,ticket:'previous-ticket'});
+    originalHarnessSend.call(this,message);
+  }
   if(message.t==='quick-emote'){
     lastEmote=message;
     if(emoteFault)originalHarnessSend.call(this,{...message,room:'another-room'});
@@ -56,6 +64,10 @@ process.on('message',async({id,action,data})=>{
       case 'emote':emoteFault=!!data.fault;quickEmotes.select(data.id);break;
       case 'emote-replay':if(lastEmote)originalHarnessSend.call(link,lastEmote);break;
       case 'emote-mute':$('muteEmotes').checked=data.value;$('muteEmotes').onchange();break;
+      case 'checkpoint-conflict':
+        originalHarnessSend.call(link,{t:'peer-checkpoint',n:round.n,ticket:round.ticket,
+          host:game.health.host===0?1:0,guest:game.health.guest});
+        break;
       case 'duplicate':duplicateNext=true;break;
       case 'rps':selectSyntheticLightning(data.value);break;
       case 'rps-fault':lightningFault=true;break;
@@ -63,6 +75,7 @@ process.on('message',async({id,action,data})=>{
       case 'input':cam?.set({count:data.count,noHand:data.missing});break;
       case 'set-time':globalThis.__setPlaytestTime(data.time);break;
       case 'flush':deadlines.flush();roundTick?.();break;
+      case 'traffic':value={packets:wirePackets,bytes:wireBytes,backendFailures:globalThis.__backendFailures??0};break;
       case 'transport':{
         const pc=link?.conn?.peerConnection;
         const report=pc&&await pc.getStats();
@@ -78,9 +91,10 @@ process.on('message',async({id,action,data})=>{
         health:game?.health,rounds:scoreRounds,history:fightLog.length,skins:fightLog.map(h=>h.lightning?[h.players.host.picture?.skin,h.players.guest.picture?.skin]:[h.reveal.skin,h.guessMsg.skin]),
         lightning:round?.rps?{local:round.rps.capture?.value,revealed:!!round.rps.remote}:null,
         lightningResult:fightLog.find(h=>h.lightning)?.result,regularRound:game?.round,limit:curMax(),
+        recoveryStages:matchDiagnostics.filter(x=>x.event.startsWith('reconnect-')).slice(-14).map(({event,wallMs,reason,state})=>({event,wallMs,reason,state})),
         joinAttempts:matchDiagnostics.filter(x=>x.event.startsWith('join-')).map(({event,mode,elapsedMs,code})=>({event,mode,elapsedMs,code})),
         emotes:emoteEvents,bubbles:[...quickEmotes.bubbles.keys()],fighter:opponentFighter.outfit,remoteVictory:opponentFighter.victory,
-        resultMoods:[$('localResultArt').dataset.fighterMood,$('remoteResultArt').dataset.fighterMood],matches:matchStats().matches,lobby:$('lobbyMsg').textContent,
+        resultMoods:[$('localResultArt').dataset.fighterMood,$('remoteResultArt').dataset.fighterMood],matches:matchStats().matches,recordStatus:$('matchRecordStatus').textContent,lobby:$('lobbyMsg').textContent,
       };break;
       default:throw Error('Unknown campaign action');
     }

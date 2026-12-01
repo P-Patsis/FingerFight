@@ -1,4 +1,4 @@
-export const SNAPSHOT_VERSION = 1;
+export const SNAPSHOT_VERSION = 2;
 const keyPattern = /^[A-Za-z0-9_-]{87}$/;
 const revisionPattern = /^[a-f0-9-]{36}$/;
 const ticketPattern = /^[A-Za-z0-9_-]{8,80}$/;
@@ -48,7 +48,7 @@ export class MatchPrivacy {
     if(context?.kind!=='private'||!revisionPattern.test(context.match)||!context.account)return;
     const s=this.session={...context,prefs,revision:crypto.randomUUID(),revealed:new Set(),accepted:new Set(),queued:new Map()};
     try{
-      s.keys=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+      s.keys=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
       s.key=encode(await crypto.subtle.exportKey('raw',s.keys.publicKey));
       if(this.session!==s)return;
       this.hello(s);
@@ -58,7 +58,7 @@ export class MatchPrivacy {
   }
   hello(s){this.send({t:'snapshot-hello',v:SNAPSHOT_VERSION,match:s.match,key:s.key});}
   async check(s, fresh=false){
-    if(this.session!==s || !s.peer || !s.key || !s.aes)return null;
+    if(this.session!==s || !s.peer || !s.key || !s.keysBySide)return null;
     if(s.pending){
       if(!fresh)return s.pending;
       await s.pending;
@@ -120,10 +120,15 @@ export class MatchPrivacy {
         if(!exact(m,['t','v','match','key'])||typeof m.key!=='string'||!keyPattern.test(m.key)||m.key===s.key||m.key===s.peer)return;
         const peer=await crypto.subtle.importKey('raw',decode(m.key),{name:'ECDH',namedCurve:'P-256'},false,[]);
         if(this.session!==s||m.key===s.peer)return;
-        s.peer=m.key;s.aes=null;s.grant=null;s.epoch=(s.epoch||0)+1;this.photos.clear();s.queued.clear();this.changed();
-        const aes=await crypto.subtle.deriveKey({name:'ECDH',public:peer},s.keys.privateKey,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+        s.peer=m.key;s.keysBySide=null;s.grant=null;s.epoch=(s.epoch||0)+1;this.photos.clear();s.queued.clear();this.changed();
+        const shared=await crypto.subtle.deriveBits({name:'ECDH',public:peer},s.keys.privateKey,256);
+        const material=await crypto.subtle.importKey('raw',shared,'HKDF',false,['deriveKey']);
+        const salt=encoder.encode(JSON.stringify([SNAPSHOT_VERSION,s.match,...[s.key,m.key].sort()]));
+        const keysBySide=Object.fromEntries(await Promise.all(['host','guest'].map(async side=>[side,
+          await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt,info:encoder.encode('fingerfight-snapshot:'+side)},
+            material,{name:'AES-GCM',length:256},false,[side===s.side?'encrypt':'decrypt'])])));
         if(this.session!==s||s.peer!==m.key)return;
-        s.aes=aes;this.hello(s);void this.check(s,true);
+        s.keysBySide=keysBySide;this.hello(s);void this.check(s,true);
       }else if(m.t==='snapshot-refresh'&&exact(m,['t','v','match'])){
         s.revokedPeerRevision=s.grant?.peerRevision??s.revokedPeerRevision;
         s.grant=null;s.epoch=(s.epoch||0)+1;this.photos.clear();s.queued.clear();this.changed();void this.check(s,true);
@@ -139,8 +144,8 @@ export class MatchPrivacy {
           return;
         }
         const grant=await this.check(s,true);
-        if(this.session!==s||!s.aes||!grant?.allowReceive||grant.peerRevision!==m.fromRev||m.toRev!==s.revision)return;
-        const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(m.iv),additionalData:header(m)},s.aes,decode(m.body));
+        if(this.session!==s||!s.keysBySide||!grant?.allowReceive||grant.peerRevision!==m.fromRev||m.toRev!==s.revision)return;
+        const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(m.iv),additionalData:header(m)},s.keysBySide[m.from],decode(m.body));
         const restored=encode(bytes).replaceAll('-','+').replaceAll('_','/');
         const photo=jpegPrefix+restored.padEnd(Math.ceil(restored.length/4)*4,'=');
         if(this.session===s&&this.allowed('allowReceive')&&s.grant?.peerRevision===m.fromRev&&m.toRev===s.revision&&snapshotBytes(photo)){
@@ -179,7 +184,7 @@ export class MatchPrivacy {
       if(this.session!==s||!grant?.allowShare||this.photos.get('own:'+ticket)!==photo)return;
       const iv=crypto.getRandomValues(new Uint8Array(12));
       const m={t:'snapshot-photo',v:SNAPSHOT_VERSION,match:s.match,ticket,from:s.side,fromRev:s.revision,toRev:grant.peerRevision,iv:encode(iv)};
-      m.body=encode(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:header(m)},s.aes,snapshotBytes(photo)));
+      m.body=encode(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:header(m)},s.keysBySide[m.from],snapshotBytes(photo)));
       if(this.session===s&&this.allowed('allowShare')&&s.grant?.peerRevision===m.toRev&&s.revision===m.fromRev&&m.body.length<=150000)this.send(m);
     }catch(error){this.error(error);}
   }

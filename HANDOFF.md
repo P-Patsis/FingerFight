@@ -147,3 +147,7 @@ See [PHASE_2_REPORT.md](PHASE_2_REPORT.md) for the 40-scenario evidence matrix a
 ## P03 local candidate
 
 Version 0.2.64-prototype. See [PHASE_3_REPORT.md](PHASE_3_REPORT.md), [SECURITY_FINDINGS.md](SECURITY_FINDINGS.md) and [BACKEND_COST_MODEL.md](BACKEND_COST_MODEL.md). Apply `backend/p03-live-authority.sql` to isolated D1 before testing the Worker. Keep `LIVE_AUTHORITY_ENABLED` and `DISABLE_LEGACY_RESULTS` off wherever existing clients are still used. Next migrate the controller's readiness, commit/reveal, synchronized presentation and private/random recovery to the revisioned endpoint. Keep production photos off. P01, P02 and P03 are still in progress.
+
+## P03B — Peer multiplayer and zero-cost operations
+
+The P03 recommendation to migrate live clients to server authority is superseded. Keep the authority and production photo switches off. Use [FREE_TIER_OPERATIONS.md](FREE_TIER_OPERATIONS.md), [MODERATION_OPERATIONS.md](MODERATION_OPERATIONS.md) and [PHASE_3B_REPORT.md](PHASE_3B_REPORT.md). The signed debug candidate is 0.2.65-prototype. Match-bound relay requests and snapshot v2 need coordinated client/Worker deployment, with the additive `backend/p03b.sql` migration applied first. Code-only private rooms now connect directly. Validate tracked private relay, random relay, recovery and photography on isolated staging before enabling anything in production.

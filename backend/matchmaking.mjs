@@ -20,12 +20,13 @@ async function ticket(db,user,client){
  need(row&&row.client===client,409,'Search expired or is open in another tab; start again');return row;
 }
 async function state(db,user,client){
- const own=await ticket(db,user,client);await q(db,'UPDATE queue_tickets SET expires=? WHERE player=? AND client=?',now()+90,user,client).run();
+ const own=await ticket(db,user,client);
+ if(!own.pair_id&&own.expires<=now()+45)await q(db,'UPDATE queue_tickets SET expires=? WHERE player=? AND client=?',now()+90,user,client).run();
  if(!own.pair_id)return{state:own.ready?'waiting':'preparing',peer:own.peer};
  const pair=await q(db,'SELECT p.*,m.host,m.guest,m.settings,m.state match_state FROM queue_pairs p JOIN matches m ON m.id=p.id WHERE p.id=?',own.pair_id).first();
  if(pair&&pair.state!=='cancelled'&&pair.match_state==='done')return{state:'finished',peer:own.peer};
  need(pair&&pair.state!=='cancelled'&&pair.match_state!=='abandoned'&&pair.match_state!=='done'&&pair.expires>now(),409,'The other player left; start another search');
- if(pair.state==='connected')await q(db,"UPDATE queue_pairs SET expires=? WHERE id=? AND state='connected' AND expires>?",now()+120,pair.id,now()).run();
+ if(pair.state==='connected')await q(db,"UPDATE queue_pairs SET expires=? WHERE id=? AND state='connected' AND expires>?",now()+1800,pair.id,now()).run();
  const role=pair.host===user?'host':'guest';
  return{state:pair.state==='connected'?'connected':'paired',peer:own.peer,pair:{id:pair.id,key:pair.secret,role,host:pair.host,guest:pair.guest,hostPeer:pair.host_peer,guestPeer:pair.guest_peer,settings:JSON.parse(pair.settings),acknowledged:!!pair.ack_host&&!!pair.ack_guest}};
 }
@@ -55,6 +56,7 @@ export async function handleQueue(path,method,data,user,db){
    q(db,'UPDATE queue_tickets SET ready=1,expires=? WHERE player=? AND client=?',t+90,user.id,data.client),
    q(db,`WITH candidate AS MATERIALIZED (
       SELECT t.player FROM queue_tickets t WHERE t.player<>? AND t.ready=1 AND t.pair_id IS NULL AND t.expires>?
+      AND NOT EXISTS(SELECT 1 FROM account_restrictions r WHERE r.user_id=t.player AND (r.expires IS NULL OR r.expires>unixepoch()))
       AND NOT EXISTS(SELECT 1 FROM blocks WHERE (actor=? AND target=t.player) OR (actor=t.player AND target=?))
       ORDER BY t.joined,t.player LIMIT 1
     ), own AS MATERIALIZED (SELECT player FROM queue_tickets WHERE player=? AND client=? AND pair_id IS NULL),
@@ -77,7 +79,7 @@ export async function handleQueue(path,method,data,user,db){
   need(!await q(db,'SELECT 1 FROM blocks WHERE (actor=? AND target=?) OR (actor=? AND target=?)',pair.host,pair.guest,pair.guest,pair.host).first(),403,'This connection is unavailable');
   const col=pair.host===user.id?'ack_host':'ack_guest';
   await db.batch([
-   q(db,`UPDATE queue_pairs SET ${col}=1,expires=? WHERE id=? AND state<>'cancelled'`,now()+120,data.pair),
+   q(db,`UPDATE queue_pairs SET ${col}=1,expires=? WHERE id=? AND state<>'cancelled'`,now()+1800,data.pair),
    q(db,"UPDATE queue_pairs SET state='connected' WHERE id=? AND state='pending' AND ack_host=1 AND ack_guest=1",data.pair),
    q(db,"UPDATE matches SET state='active' WHERE id=? AND state='pending' AND EXISTS(SELECT 1 FROM queue_pairs WHERE id=? AND state='connected')",data.pair,data.pair)
   ]);

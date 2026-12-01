@@ -29,8 +29,8 @@ export const formatCode = c => String(c).replace(/(.{4})(?=.)/g, '$1-');
 export const privateId = code => PRIVATE + code;
 export const randomId = slot => RANDOM + slot;
 
-const PING_MS = 3000;           // heartbeat: a silent link is declared dead after DEAD_MS and re-dialled
-const DEAD_MS = 10000;
+const PING_MS = 1500;           // heartbeat: a silent link is declared dead after DEAD_MS and re-dialled
+const DEAD_MS = 4800;
 const isSignallingError=type=>['network','server-error','socket-error','socket-closed','disconnected'].includes(type);
 export const RECONNECT_GRACE_MS = 5 * 60_000;         // how long a dropped link keeps trying before the match is given up
 /** [relay]: only ever talk through a TURN relay, so the other phone never learns this phone's IP address. */
@@ -258,13 +258,13 @@ export class Link {
       // An authenticated data connection is still not a media connection.
       conn.close();
     },{once:true});
-    this.lastSeen = Date.now();
+    this.lastSeen = performance.now();
     this.resumedCb = onResumed || null;
-    conn.on('open', () => { this.lastSeen = Date.now(); this.#heartbeat(); onOpen?.(); if (!onResumed) this.h.onOpen?.(); });
+    conn.on('open', () => { this.lastSeen = performance.now(); this.#heartbeat(); onOpen?.(); if (!onResumed) this.h.onOpen?.(); });
     if (conn.open && !onOpen && !onResumed) this.#heartbeat();      // adopted after it was already open
     conn.on('data', d => {
       if (conn !== this.conn||d===adoptedResume) return;
-      this.lastSeen = Date.now();
+      this.lastSeen = performance.now();
       if (!d || typeof d !== 'object' || typeof d.t !== 'string') return;
       if (Object.keys(d).length>40||Object.values(d).some(value=>typeof value==='string'&&value.length>MAX_MESSAGE_CHARS)) return;
       if (JSON.stringify(d).length > MAX_MESSAGE_CHARS) return;
@@ -298,7 +298,7 @@ export class Link {
       if (this.closed) return;
       if (this.grace) return;
       if (this.conn?.open) { try { this.conn.send({ t: 'ping' }); } catch { /* ignore */ } }
-      if (this.conn && this.peerPings && Date.now() - this.lastSeen > DEAD_MS) this.#drop('silent');
+      if (this.conn && this.peerPings && performance.now() - this.lastSeen > DEAD_MS) this.#drop('silent');
     }, PING_MS);
     this.hb.unref?.();
   }
@@ -356,21 +356,25 @@ export class Link {
   }
 
   /** A live player pings every PING_MS; two missed pings mean the phone is gone even though the browser has not noticed yet. */
-  #seatLooksDead() { return !!this.conn && Date.now() - this.lastSeen > PING_MS * 2 + 500; }
+  #seatLooksDead() { return !!this.conn && performance.now() - this.lastSeen > PING_MS * 2 + 500; }
 
   #resumedOk(asHost = false) {
     if (!this.grace && !this.rejoining && !asHost) { this.resumedCb?.(); this.resumedCb = null; return; }
     this.#stopRedial();
     this.grace = false; this.rejoining = false;
     this.timers.forEach(clearTimeout); this.timers = [];
-    this.lastSeen = Date.now();
+    this.lastSeen = performance.now();
     this.resumedCb?.(); this.resumedCb = null;
+    this.redialFailures=0;
+    this.h.onTrace?.('reconnect-state-restored');
     this.h.onReconnected?.();
   }
 
   #drop(reason) {
     if (this.closed || this.grace) return;
     if (this.token && this.h.canResume?.()) {
+      this.redialFailures=0;
+      this.h.onTrace?.('reconnect-detected',{reason});
       this.grace = true;
       this.reconnectUntil = Date.now() + this.reconnectMs;
       this.h.onReconnecting?.(this.reconnectUntil);
@@ -389,8 +393,8 @@ export class Link {
   nudge() {
     if (this.closed) return;
     if (this.peer?.disconnected) this.#softReconnectPeer();
-    if (!this.grace && this.peerPings && Date.now() - this.lastSeen > DEAD_MS) this.#drop('silent');
-    if (this.grace) { if (this.role === 'guest' && Date.now() - (this.lastRedial || 0) > 7000) this.#redial(); }
+    if (!this.grace && this.peerPings && performance.now() - this.lastSeen > DEAD_MS) this.#drop('silent');
+    if (this.grace) { if (this.role === 'guest' && performance.now() - (this.lastRedial || 0) > 7000) this.#redial(); }
     else if (this.conn?.open) { try { this.conn.send({ t: 'ping' }); } catch { /* ignore */ } }
   }
 
@@ -404,14 +408,19 @@ export class Link {
   #redial() {
     if(this.closed||!this.grace||this.redialPending)return;
     this.#stopRedial();
-    this.lastRedial=Date.now();
+    this.lastRedial=performance.now();
+    this.h.onTrace?.('reconnect-dial');
     const attempt={};
     this.redialPending=attempt;
     const failed=()=>{
       if(this.redialPending!==attempt)return;
       this.#stopRedial();
       try{attempt.conn?.close();}catch{ /* already closed */ }
-      if(this.grace&&!this.closed)this.redialRetry=setTimeout(()=>this.#redial(),3000);
+      if(this.grace&&!this.closed){
+        const failures=this.redialFailures??0;
+        this.redialFailures=failures+1;
+        this.redialRetry=setTimeout(()=>this.#redial(),Math.min(8000,300*2**Math.min(failures,5)));
+      }
     };
     const dial=()=>{
       if(this.redialPending!==attempt)return;
@@ -419,17 +428,20 @@ export class Link {
         const conn=this.peer.connect(this.roomId,{reliable:true});
         attempt.conn=conn;
         this.rejoining=true;
-        this.#adopt(conn,()=>this.#requestResume(conn),()=>this.#stopRedial());
+        conn.peerConnection?.addEventListener?.('iceconnectionstatechange',()=>{
+          this.h.onTrace?.('reconnect-ice',{state:conn.peerConnection?.iceConnectionState});
+        });
+        this.#adopt(conn,()=>{this.h.onTrace?.('reconnect-channel-open');this.#requestResume(conn);},()=>this.#stopRedial());
         conn.on('close',failed);
       }catch{failed();}
     };
-    attempt.timer=setTimeout(failed,7000);
+    attempt.timer=setTimeout(failed,this.relay||this.redialFailures?5000:2100);
     try{
       if(!this.peer||this.peer.destroyed||this.peer.disconnected){
         try{this.peer?.destroy();}catch{ /* already closed */ }
         this.peer=newPeer(this.pairGuard?.guestPeer||null,this.relay,this.iceServers);
         this.peer.on('error',failed);
-        this.peer.on('open',dial);
+        this.peer.on('open',()=>{this.h.onTrace?.('reconnect-signalling-open');dial();});
       }else dial();
     }catch{failed();}
   }

@@ -29,7 +29,9 @@ test('friend approval, expiring invites, blocks and reports are authenticated an
  }),s.env);
  assert.equal(empty.status,200,'an empty DELETE body is accepted');
 
- assert.equal((await s.call('/reports','POST',{target:b.user.id,reason:'abuse',detail:'Repeated insults'},a.token)).body.status,'received');assert.equal((await s.call('/reports','GET',undefined,b.token)).status,404,'reports are not publicly readable');
+ const tracked=await s.call('/matches','POST',{opponent:b.user.id},a.token);
+ await s.call('/matches/'+tracked.body.id+'/accept','POST',{accept:true},b.token);
+ assert.equal((await s.call('/reports','POST',{match:tracked.body.id,reason:'abuse'},a.token)).body.status,'received');assert.equal((await s.call('/reports','GET',undefined,b.token)).status,404,'reports are not publicly readable');
  assert.equal((await s.call('/blocks','POST',{target:b.user.id},a.token)).status,200);assert.equal((await s.call('/friends','GET',undefined,a.token)).body.friends.length,0);assert.equal((await s.call('/friends','POST',{code:a.user.code},b.token)).status,403);assert.equal((await s.call('/invites','POST',{target:a.user.id,code:'ABCDEFGHJKLMNPQR'},b.token)).status,403);
  }finally{s.DB.close();}});
 test('server scores committed/revealed rounds exactly once; third parties and fake win uploads cannot alter standings',async()=>{

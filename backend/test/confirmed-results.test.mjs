@@ -5,7 +5,7 @@ import {openDB} from '../sqlite.mjs';
 import {createApp} from '../worker.mjs';
 import {normalizeSettings} from '../../js/logic.js';
 async function setup(){
- const DB=openDB();DB.exec(readFileSync(new URL('../schema.sql',import.meta.url),'utf8'));const app=createApp(),env={DB,ALLOWED_ORIGINS:'https://localhost'};
+ const DB=openDB();DB.exec(readFileSync(new URL('../schema.sql',import.meta.url),'utf8'));const app=createApp(),env={DB,TURN_RELAY_ENABLED:'true',ALLOWED_ORIGINS:'https://localhost'};
  const call=async(path,token,data,method='POST')=>{const res=await app.fetch(new Request('https://api.test'+path,{method,headers:{Origin:'https://localhost','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(method!=='GET'?{body:JSON.stringify(data||{})}:{})}),env);return{status:res.status,body:await res.json()};};
  const users=[];for(const name of ['Alice','Bob','Charlie']){const r=await call('/players/session',null,{name});assert.equal(r.status,201);await DB.prepare('UPDATE users SET registered=1 WHERE id=?').bind(r.body.user.id).run();users.push(r.body);}
  const [a,b]=users,f=await call('/friends',a.token,{code:b.user.code});await call('/friends/'+f.body.id,b.token,{accept:true},'PATCH');

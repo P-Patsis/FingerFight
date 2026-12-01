@@ -306,7 +306,7 @@
       <span id="roundLabel">ROUND 1</span>
       <div id="matchCameraSlot"></div>
     </header>
-    <div id="gameMenu" class="game-menu card" hidden><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="copyMatchDiagnostics" class="btn small ghost" type="button" hidden>Copy diagnostics</button><label class="emote-mute"><input id="muteEmotes" type="checkbox"> Mute opponent emotes</label><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><button id="gameReconnect" class="btn ghost" type="button" hidden>Check connection / Reconnect</button><div class="set" id="gamePhotoSettings" hidden><button id="gameStopSharing">Stop sharing snapshots</button><button id="gameStopReceiving">Stop receiving snapshots</button></div><p class="fine">The round timer keeps running.</p></div>
+    <div id="gameMenu" class="game-menu card" hidden><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="copyMatchDiagnostics" class="btn small ghost" type="button" hidden>Copy diagnostics</button><label class="emote-mute"><input id="muteEmotes" type="checkbox"> Mute opponent emotes</label><button id="gameReport" class="btn ghost" type="button" hidden>Report or block player</button><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><button id="gameReconnect" class="btn ghost" type="button" hidden>Check connection / Reconnect</button><div class="set" id="gamePhotoSettings" hidden><button id="gameStopSharing">Stop sharing snapshots</button><button id="gameStopReceiving">Stop receiving snapshots</button></div><p class="fine">The round timer keeps running.</p></div>
     <div id="top" class="panel opp">
       <div class="match-context" id="opponentContext"></div>
       <div class="content" id="topContent"></div>
@@ -344,7 +344,7 @@
 
   <!-- ===== Game over ===== -->
   <section id="over" class="screen" hidden>
-    <div class="topbar"><button id="overLeave" class="btn small danger">← Leave room</button><div id="resultSnapshotSettings" hidden><button id="resultsStopSharing" class="btn small">Stop sharing</button><button id="resultsStopReceiving" class="btn small">Stop receiving</button></div></div>
+    <div class="topbar"><button id="overLeave" class="btn small danger">← Leave room</button><button id="overReport" class="btn small ghost" type="button" hidden>Report player</button><div id="resultSnapshotSettings" hidden><button id="resultsStopSharing" class="btn small">Stop sharing</button><button id="resultsStopReceiving" class="btn small">Stop receiving</button></div></div>
     <div id="resultEmotes" hidden>
       <button id="localResultEmote" class="result-emote-player" type="button" aria-label="Quick emotes" aria-haspopup="dialog"><span id="localResultArt" class="result-emote-art"></span><span class="result-chat-dot" aria-hidden="true"></span></button>
       <div class="result-emote-player" id="remoteResultEmote"><span id="remoteResultArt" class="result-emote-art"></span></div>
@@ -400,5 +400,18 @@
 
   <script src="vendor/peerjs.min.js"></script>
   <script type="module" src="js/main.js"></script>
+  <dialog id="playerReport" class="card">
+    <h2>Report or block player</h2>
+    <label>Reason <select id="reportReason">
+      <option value="cheating">Suspected cheating</option><option value="abuse">Offensive behaviour</option>
+      <option value="image">Inappropriate image</option><option value="harassment">Harassment</option>
+      <option value="disruption">Match disruption</option><option value="other">Other</option>
+    </select></label>
+    <p>No camera images are included in reports.</p>
+    <p id="reportStatus" role="status"></p>
+    <button id="reportSend" class="btn" type="button">Send report</button>
+    <button id="reportBlock" class="btn ghost" type="button">Block player</button>
+    <button id="reportClose" class="btn ghost" type="button">Close</button>
+  </dialog>
 </body>
 </html>

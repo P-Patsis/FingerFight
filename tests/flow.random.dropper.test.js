@@ -58,13 +58,13 @@ test('photo reveal styles are not offered against a random opponent and cannot b
   assert.match($('styleNote').textContent, /no camera photo is stored or sent/i);
 });
 
-test('if MY connection died I lose, and say so', async () => {
+test('a local network loss records no winner', async () => {
   conn.send({ t: 'ready', ready: true });
   await until(()=>!$('startBtn').disabled,'Ready available');$('startBtn').onclick();
   await until(() => got.some(m => m.t === 'round'), 'a fight is on', 8000);
   Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
   conn.close();
   await until(() => b.visible()[0] === 'menu', 'back at the menu');
-  assert.match($('menuMsg').textContent, /You lost the match/);
+  assert.match($('menuMsg').textContent, /No winner has been recorded/);
   setTimeout(() => process.exit(0), 50).unref();
 });

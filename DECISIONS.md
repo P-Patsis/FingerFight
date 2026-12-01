@@ -522,3 +522,11 @@ Random queue: the old scan tried the 8 slots one Peer at a time (4-8 s) and then
 - The app and protocol migration remain pending. Registered and guest login pathways keep their existing user experience. New private checkpoints bind to the account. Deployed account storage and legacy ownerless checkpoints need separate migration.
 - Preserve random relay-only ICE and the private direct/relay policy. The patched vendor receive path caps frames and BinaryPack containers. A later upstream replacement should retain these checks and rerun the native and malformed-frame fixtures.
 - Release artifact exports disable simulator and debug entry points. Use the debug APK for local tooling and `node tools/public-web.mjs` for the local web release export. Neither action grants production deployment approval.
+
+## P03B — Peer-driven play and £0 recurring infrastructure target
+
+This supersedes the P03 live client authority migration. WebRTC owns live input, deadlines, scoring and recovery. Keep the P03 Worker implementation dormant and leave its feature switch off. Cloudflare retains account, friendship, invitation, matchmaking and relay admission, peer-confirmed results, moderation and asynchronous features. Normal peer commitments and reveals require no Worker calls, and live asynchronous checkpoints are sent only at an attempted handoff. Peer confirmation does not prove fair competitive play or a physical gesture.
+
+Random play requires relay and stays synthetic-only. A room-code private match can start directly without account or relay services. Tracked invitations and resumes may request match-bound relay credentials. Keep production photos off. Snapshot v2 separates sender-direction keys using HKDF and falls back to synthetic hand rendering with older snapshot peers.
+
+Zero recurring cost takes precedence over admission volume. Keep billable TURN disabled until the owner accepts the residual financial risk. The protective Worker budget is not a provider spending cap. Use free quotas and graceful rejection rather than paid provisioning. Existing switches, report moderation and the operator CLI require a separately approved staging configuration.

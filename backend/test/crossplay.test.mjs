@@ -20,6 +20,7 @@ test('native and website guests use the same API queue and exchange authenticate
  try{
  await Promise.all(players.map((p,i)=>p.maker.start('Player '+i,{
   openPeer:async (id,iceServers)=>{p.link=new Link({onOpen:()=>{if(p.pair?.role==='guest')p.link.send({t:'hello',pair:p.link.pairProof(),token:p.link.token});},onMessage:m=>{p.got.push(m);if(m.t==='hello'){p.link.setToken(m.token);p.link.send({t:'welcome',pair:p.link.pairProof()});}}},{relay:true,iceServers});await p.link.host(id);},
+  onRelay:servers=>p.link.setRelayServers(servers),
   onPair:pair=>{p.pair=pair;p.link.expectPair(pair);if(pair.role==='guest')p.link.setToken(newToken());},
   connect:async pair=>{if(pair.role==='guest')await p.link.dialRegistered(pair.hostPeer);const end=Date.now()+2000;while(!p.got.some(m=>['hello','welcome'].includes(m.t))){if(Date.now()>end)throw new Error('handshake failed');await sleep(5);}},
  })));
@@ -34,7 +35,7 @@ test('native and website guests use the same API queue and exchange authenticate
  }finally{await Promise.all(players.map(p=>p.maker.cancel()));players.forEach(p=>p.link?.close());network.clear();s.DB.close();}
 });
 test('configured relay failure fails visibly before creating a ticket and never falls back to public slots',async()=>{
- const s=setup();const service=s.service('https://localhost'),maker=new Matchmaker(service,{storage:store()});service.prepareRelay=async()=>{throw new Error('Multiplayer relay is not configured');};let opened=false;
+ const s=setup();const service=s.service('https://localhost'),maker=new Matchmaker(service,{storage:store()});const request=service.request.bind(service);service.request=(path,...args)=>{if(path==='/queue/join')throw new Error('Multiplayer relay is not configured');return request(path,...args);};let opened=false;
  try{await assert.rejects(()=>maker.start('Player',{openPeer:()=>{opened=true;}}),/not configured/);assert.equal(opened,false);assert.equal((await s.DB.prepare('SELECT count(*) n FROM queue_tickets').first()).n,0);}finally{await maker.cancel();s.DB.close();}
 });
 test('cancel during registration cleans a late-created ticket',async()=>{
