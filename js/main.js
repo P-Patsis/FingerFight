@@ -44,7 +44,7 @@ import { unlockItem, unlockLabel, unlockProviderName } from './unlock.js';
 import { ParticleSystem } from './particles.js';
 import {
   NAME_MAX, DEFAULTS, normalizeSettings, newGame, pointerFor, other, resolveRound, applyResult,
-  sanitizeName, validGuessMsg, validReveal, validPhoto, viewOf, safeViewOf, isSafeView, cameraWarning, RANDOM_SLOTS, RUDE_GESTURES, effectiveMax, effectiveMin, liveRoundSeconds, withoutLivePacing, autoCameraWanted, HIT_MS, newIdle, trackIdle, IDLE_ROUNDS, LEGACY_IDLE_ROUNDS,
+  sanitizeName, validGuessMsg, validReveal, validPhoto, normalizeView, viewOf, safeViewOf, isSafeView, RANDOM_SLOTS, RUDE_GESTURES, effectiveMax, effectiveMin, liveRoundSeconds, withoutLivePacing, autoCameraWanted, HIT_MS, newIdle, trackIdle, IDLE_ROUNDS, LEGACY_IDLE_ROUNDS,
 } from './logic.js';
 import { cleanName, uniqueName, flagEmoji, countryCode, countryFromText, isObscene } from './names.js';
 import { FIGHTER_CHOICES, FIGHTER_SHAPES, FIGHTER_HEAD_SIZES, FIGHTER_BODY_SIZES, FIGHTER_PRESETS, cleanFighterLook, fighterColors, fighterSVG, backgroundHTML, BACKGROUNDS, GESTURE_NAMES } from './fighters.js';
@@ -1314,9 +1314,12 @@ $('randomBtn').onclick = async () => {
 // ---------------------------------------------------------------------------------------------
 // Network
 // ---------------------------------------------------------------------------------------------
-const allowPhotos = () => matchKind === 'private' || matchKind === 'computer';          // random opponents never send, and are never shown, photos
+// Network photography stays off until verified friend identity and mutual consent are available.
+const allowPhotos = () => matchKind === 'computer';
+const privatePictureFallback = message => matchKind==='private'&&normalizeView(message.view)!==null
+  ? {...message,photo:'',view:safeViewOf(message.view)} : message;
 const pictureOf = m => {
-  const picture = { ...genWire(m.skin,m),cb:m.cb, photo:m.photo, view:m.view, skin:matchKind==='random'&&!usableRandomHand(m.skin)?'cartoon':m.skin, lay:m.lay, bc:m.bc, sk:m.sk, ss:m.ss, bk:m.bk, cos:m.cos, hands:m.hands, lm:m.lm, ar:m.ar };
+  const picture = { ...genWire(m.skin,m),cb:m.cb, photo:allowPhotos()?m.photo:'', view:allowPhotos()?m.view:safeViewOf(m.view), skin:matchKind==='random'&&!usableRandomHand(m.skin)?'cartoon':m.skin, lay:m.lay, bc:m.bc, sk:m.sk, ss:m.ss, bk:m.bk, cos:m.cos, hands:m.hands, lm:m.lm, ar:m.ar };
   for(const key of ['dz','nv','pd','nf'])if(m[key]!=null)picture[key]=m[key];
   return picture;
 };
@@ -1416,10 +1419,10 @@ function withoutRoundPhoto(picture){
 }
 
 function resumableFight(){
-  if(!inGame||!peerInputAck||!round||!game||(game.over&&!round.rps?.local)||!['guess','waiting','result'].includes(round.phase))return null;
+  if(!inGame||!peerInputAck||!round||!game||(game.over&&(!round.resolved||!Object.values(game.health).includes(0)))||!['guess','waiting','result'].includes(round.phase))return null;
   const {n,pointer,phase,seconds,endsAt,ticket,resolved,nextAt,inputAcknowledged,inputWaitUntil,usedTransportGrace,rps}=round;
   return {at:Date.now(),health:{...game.health},idle:{...idle},scoreRounds,idleFive:peerIdleFive,peerLightning,lightningPlayed,lightningScored,
-    ...(round.rps&&game.over?{terminal:true,statsDone:!!game.statsDone}:{}),
+    ...(game.over?{terminal:true,statsDone:!!game.statsDone}:{}),
     history:fightLog.slice(-60).map(({reveal,guessMsg,...entry})=>entry.lightning?
       {...entry,players:Object.fromEntries(['host','guest'].map(side=>[side,{value:entry.players[side].value,picture:withoutRoundPhoto(entry.players[side].picture)}]))}:
       {...entry,reveal:withoutRoundPhoto(reveal),guessMsg:withoutRoundPhoto(guessMsg)}),
@@ -1559,7 +1562,7 @@ function restorePrivateFight(snapshot){
   if(!snapshot?.round||Date.now()-snapshot.at>RECONNECT_GRACE_MS)return false;
   const saved=snapshot.round;
   const {n,ticket,seconds,endsAt}=saved;
-  const terminal=saved.rps&&saved.resolved&&snapshot.terminal&&['host','guest'].filter(side=>snapshot.health?.[side]===0).length===1;
+  const terminal=saved.resolved&&snapshot.terminal&&['host','guest'].filter(side=>snapshot.health?.[side]===0).length===1;
   if(!Number.isInteger(n)||n<1||n>500||!Number.isFinite(endsAt)||typeof ticket!=='string'||ticket.length>48||
     (saved.rps?seconds!==LIGHTNING_MS/1000:!Number.isInteger(seconds)||seconds<3||seconds>20)||!['guess','waiting','result'].includes(saved.phase)||
     !['host','guest'].every(side=>Number.isInteger(snapshot.health?.[side])&&snapshot.health[side]>=(terminal?0:1)&&snapshot.health[side]<=settings.hits))return false;
@@ -1882,6 +1885,7 @@ function pickDifferent(choices,current){
   return pool[Math.floor(Math.random()*pool.length)];
 }
 function effectiveStyle(){
+  if(matchKind==='private')return {...style,mode:safeViewOf(style.mode)};
   if(matchKind!=='random')return style;
   const mode=safeViewOf(style.mode);
   if(!usableRandomHand(style.skin)){
@@ -1941,7 +1945,7 @@ function buildStyleCard() {
         b.type = 'button';
     b.dataset.mode = v;
     b.onclick = () => {
-      if (matchKind==='random')return;
+      if ((matchKind==='random'||matchKind==='private')&&v!=='puppet')return;
       if(inGame)return;
       if(me&&matchKind!=='computer'){ready[me]=false;send({t:'ready',ready:false});}
       const skeleton=style.mode.endsWith('skeleton');
@@ -1979,21 +1983,21 @@ function renderViewPreview(mode) {
 
 function renderStyle() {
   const random = matchKind === 'random';
+  const networkRoom=random||matchKind==='private';
   const mode = effectiveStyle().mode;
   const selected=mode.startsWith('photo-')?'photo-puppet':'puppet';
   $('handPickSummary').textContent=$('profileHandMode').textContent=selected==='photo-puppet'?'Photo + puppet':'Puppet';
   for (const b of $('modePicker').children) {
-    b.hidden = random&&b.dataset.mode!=='puppet';                 // strangers never even see a photo option
+    b.hidden = networkRoom&&b.dataset.mode!=='puppet';                 // strangers never even see a photo option
     b.classList.toggle('sel', b.dataset.mode === selected);
   }
-  $('photoRow').hidden = random || matchKind === 'computer';
+  $('photoRow').hidden = true;
   $('photoBtn').textContent = showPhotos ? 'On' : 'Off';
   $('photoBtn').classList.toggle('on', showPhotos);
   $('rudeBtn').textContent = hideRude ? 'On' : 'Off';
   $('rudeBtn').classList.toggle('on', hideRude);
-  const photoShared=mode.startsWith('photo-')&&!turnBasedDraft&&(matchKind==='private'||handEditorActive&&currentScreen!=='lobby');
-  $('styleNote').textContent=photoShared?cameraWarning(mode):'In random matches, no camera photo is stored or sent to your opponent. Only the selected puppet is shared.';
-  $('styleNote').hidden=!random&&!photoShared;
+  $('styleNote').textContent=random?'In random matches, no camera photo is stored or sent to your opponent. Only the selected puppet is shared.':'Private matches share puppets only in this build.';
+  $('styleNote').hidden=!networkRoom;
   $('styleNote').classList.remove('err');
   renderViewPreview(mode);
   if(storeAnim.rec)refreshPreview();
@@ -3480,7 +3484,7 @@ function startGame(restored=null) {
   game = newGame(settings);
   if(restored){
     game={...game,round:restored.round.n-(restored.round.rps?1:0),health:restored.health};
-    if(restored.terminal&&restored.round.rps&&restored.round.resolved){
+    if(restored.terminal&&restored.round.resolved){
       game.over=true;
       game.winner=restored.health.host===0?'guest':'host';
       game.statsDone=!!restored.statsDone;
@@ -3950,7 +3954,7 @@ function receiveLightning(message){
   }
   void rpsDigest(active.ticket,message).then(digest=>{
     if(round!==active||digest!==event.remoteDigest)return;
-    const received=message.picture&&{...message.picture,photo:validPhoto(message.picture.photo)?message.picture.photo:''};
+    const received=message.picture&&privatePictureFallback({...message.picture,photo:validPhoto(message.picture.photo)?message.picture.photo:''});
     event.remote??={value:message.value,salt:message.salt,picture:message.value?
       (received&&validReveal({...received,count:0,noHand:false},allowPhotos())?pictureOf(received):lightningPuppet(message.value,'cartoon')):null};
     send({t:'input-ack',n:active.n,ticket:active.ticket});
@@ -4449,6 +4453,7 @@ function receiveRoundInput(m){
   if(!round||round.rps||m.n!==round.n||peerInputAck&&m.ticket!==round.ticket)return;
   const reveal=m.t==='reveal';
   if(!validPhoto(m.photo)){matchTrace('invalid-presentation-photo');m={...m,photo:''};}
+  m=privatePictureFallback(m);
   if(reveal?(round.pointer!==other(me)||!validReveal(m,allowPhotos())):(round.pointer!==me||!validGuessMsg(m,allowPhotos())))return;
   const field=reveal?'reveal':'guessMsg';
   round[field]??=reveal?{count:m.count,gesture:m.gesture,noHand:m.noHand,...pictureOf(m)}:{guess:m.guess,gesture:m.gesture,...pictureOf(m)};
@@ -4568,8 +4573,9 @@ function endGuessPhase(forceNoHand=false) {
 function endOfMatch(won) {
   if (!game || game.statsDone) return;
   game.statsDone = true;
-  matchStats().recordMatch(won,game.termination||'knockout');
-  if(round?.rps)saveSession();
+  try{matchStats().recordMatch(won,game.termination||'knockout');}
+  catch(error){matchTrace('result-stats-write',error);}
+  if(round?.synced)saveSession();
   matchTrace('match-ended-'+(game.termination||'knockout'));
   if(lightningScored&&serverMatchId){
     const status=$('matchRecordStatus');status.hidden=false;status.textContent='Lightning Round result saved on this device.';
@@ -4843,14 +4849,14 @@ function knockout() {
   releaseCamera();
   const loser = other(game.winner), winner = game.winner;
   endOfMatch(winner === me);
-  for(const side of [winner,loser]){
-    const won=side===winner,rig=fighterEl(side),look=side===me?fighterLook:opponentFighter;
-    rig.className='fighter finale';
-    rig.innerHTML=fighterSVG(side,look,{effects:false,grounded:true,mood:won?'victory':'defeat'});
-    playFighterOutcome(rig,won?'victory':'defeat',won?look.victory:['slump','hands','stomp'][game.round%3]);
-  }
-  showBanner(game.forfeit?'FORFEIT':winner===me?'VICTORY':'DEFEAT','',2450,'crit knockout');
   try{
+    for(const side of [winner,loser]){
+      const won=side===winner,rig=fighterEl(side),look=side===me?fighterLook:opponentFighter;
+      rig.className='fighter finale';
+      rig.innerHTML=fighterSVG(side,look,{effects:false,grounded:true,mood:won?'victory':'defeat'});
+      playFighterOutcome(rig,won?'victory':'defeat',won?look.victory:['slump','hands','stomp'][game.round%3]);
+    }
+    showBanner(game.forfeit?'FORFEIT':winner===me?'VICTORY':'DEFEAT','',2450,'crit knockout');
     if((winner===me?fighterLook:opponentFighter).victory==='celebration')fx.confetti();
     if(!game.forfeit){sfx.ko();burstAt(loser,{color:'#f43f5e',power:1.15});fx.shake(1.4);fx.flash(.8);}
   }catch(error){matchTrace('finish-presentation',error);}
@@ -4877,7 +4883,7 @@ function knockout() {
       $('againBtn').textContent = me === 'host' ? (opponentGone ? 'Open the room again' : 'Play again') : 'Waiting for host…';
       $('overMsg').textContent = opponentGone ? 'Your opponent has left.' : '';
     }
-    renderCollage();
+    try{renderCollage();}catch(error){matchTrace('results-render-failure',error);$('collage').hidden=true;}
     show('over');
     if (won) { sfx.win(); fx.confetti(); } else { sfx.lose(); fx.rain(); }
   });

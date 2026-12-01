@@ -85,9 +85,9 @@ test('flag: a Greek phone (language "el" only) shows the flag; a guest that send
   assert.equal(welcome.flag, 'GR', 'what goes on the wire is canonical');
 });
 
-test('hand style: a photo choice survives a random match (it used to be overwritten with the cartoon) and is used again in the next private match', async () => {
+test('hand style: the local photo preference survives both kinds of puppet-only network match', async () => {
   const sel = () => $('modePicker').children.filter(x => x.classList.contains('sel')).map(x => x.dataset.mode);
-  assert.deepEqual(sel(), ['photo-puppet'], 'private lobby shows my photo choice');
+  assert.deepEqual(sel(), ['puppet'], 'private lobby shows the safe twin of the preference');
   $('leaveBtn').onclick();
   await until(() => b.visible()[0] === 'menu', 'menu');
   $('randomBtn').onclick();
@@ -102,6 +102,6 @@ test('hand style: a photo choice survives a random match (it used to be overwrit
   await until(() => b.visible()[0] === 'menu', 'menu again');
   await $('createBtn').onclick();
   await until(() => b.visible()[0] === 'lobby', 'private lobby again');
-  assert.deepEqual(sel(), ['photo-puppet'], 'photo is back for friends');
+  assert.deepEqual(sel(), ['puppet'], 'private matchmaking continues to protect the photo preference');
   setTimeout(() => process.exit(0), 50).unref();
 });

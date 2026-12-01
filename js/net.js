@@ -231,12 +231,23 @@ export class Link {
   #dial(onUp, resuming, onFailure) {
     const c = this.peer.connect(this.roomId, { reliable: true });
     this.#adopt(c, () => {
-      if (resuming) c.send({ t: 'resume', token: this.token });
+      if (resuming) this.#requestResume(c);
       else onUp();
     }, resuming ? onUp : null, false, onFailure);
   }
 
-  #adopt(conn, onOpen, onResumed, trusted = false, onFailure) {
+  #requestResume(conn) {
+    let remaining=20;
+    const sendResume=()=>{
+      if(!remaining--||this.closed||this.conn!==conn||!conn.open||!this.resumedCb)return;
+      try{conn.send({t:'resume',token:this.token});}
+      catch{return;}
+      setTimeout(sendResume,650).unref?.();
+    };
+    sendResume();
+  }
+
+  #adopt(conn, onOpen, onResumed, trusted = false, onFailure, adoptedResume = null) {
     this.renewal.close();
     let authenticated = !this.pairGuard || !!onResumed || trusted;
     this.conn = conn;
@@ -245,7 +256,7 @@ export class Link {
     conn.on('open', () => { this.lastSeen = Date.now(); this.#heartbeat(); onOpen?.(); if (!onResumed) this.h.onOpen?.(); });
     if (conn.open && !onOpen && !onResumed) this.#heartbeat();      // adopted after it was already open
     conn.on('data', d => {
-      if (conn !== this.conn) return;
+      if (conn !== this.conn||d===adoptedResume) return;
       this.lastSeen = Date.now();
       if (!d || typeof d !== 'object' || typeof d.t !== 'string') return;
       if (JSON.stringify(d).length > MAX_MESSAGE_CHARS) return;
@@ -257,7 +268,13 @@ export class Link {
       if (d.t === 'ice-renew') { void this.renewal.receive(d); return; }
       if (d.t === 'ping') { this.peerPings = true; return; }
       if (d.t === 'resumed') { this.#resumedOk(); return; }
-      if (d.t === 'resume') return;                       // only meaningful on a fresh connection (see #incoming)
+      if (d.t === 'resume') {
+        // Re-acknowledge the already adopted seat without running recovery twice.
+        if(this.role==='host'&&this.token&&d.token===this.token&&conn.open){
+          try{conn.send({t:'resumed'});}catch{/* The guest retries within the current connection attempt. */}
+        }
+        return;
+      }
       this.h.onMessage?.(d);
     });
     const failed=reason=>{
@@ -309,7 +326,7 @@ export class Link {
         const old = this.conn;
         this.conn = null;
         try { old?.close(); } catch { /* ignore */ }
-        this.#adopt(c, null, null, true);
+        this.#adopt(c, null, null, true, undefined, d);
         this.resumedCb = null;
         c.send({ t: 'resumed' });
         this.#resumedOk(true);
@@ -394,7 +411,7 @@ export class Link {
         const conn=this.peer.connect(this.roomId,{reliable:true});
         attempt.conn=conn;
         this.rejoining=true;
-        this.#adopt(conn,()=>conn.send({t:'resume',token:this.token}),()=>this.#stopRedial());
+        this.#adopt(conn,()=>this.#requestResume(conn),()=>this.#stopRedial());
         conn.on('close',failed);
       }catch{failed();}
     };

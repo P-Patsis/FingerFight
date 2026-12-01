@@ -364,7 +364,8 @@ async function campaign(){
           assert.equal(state[0].history,state[1].history);
           assert.deepEqual(state[0].skins,state[1].skins);
           assert.notEqual(state[0].fighter,state[1].fighter);
-          if(reloadSide&&index===0&&n===1&&reloadPhase==='result')await reload();
+          if(reloadSide&&index===0&&n===1&&reloadPhase==='result'&&process.env.FF_RELOAD_TERMINAL!=='1')await reload();
+          if(reloadSide&&index===0&&state[0].winner&&process.env.FF_RELOAD_TERMINAL==='1')await reload(n);
           if(missing)assert.deepEqual(state[0].health,{host:1,guest:1});
           else {
             assert.deepEqual(state[0].health,n%2?{host:0,guest:1}:{host:1,guest:0});

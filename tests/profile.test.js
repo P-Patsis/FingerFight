@@ -130,17 +130,17 @@ test('switching photo mode keeps the current category and vertical scroll positi
 });
 
 const hostPeer = () => peers.find(p => p.id?.startsWith('ffight-p-'));
-test('private lobby offers all four options and the skin picker; leaving and finding a random opponent offers only two', async () => {
+test('private and random lobbies expose only the safe puppet option', async () => {
   $('nameInput').value = 'Hank';
   await $('createBtn').onclick();
   const conn = new Conn(); hostPeer().emit('connection', conn); conn.emit('open');
   conn.emit('data', { t: 'hello', v: 2, kind: 'private', name: 'Ghost' });
   $('acceptBtn').onclick();
   await until(() => b.visible()[0] === 'lobby', 'private lobby');
-  assert.deepEqual(visibleModes(), ['puppet', 'photo-puppet']);
-  assert.equal($('modePicker').children.filter(x => x.classList.contains('sel')).map(x => x.dataset.mode).join(), 'photo-puppet');
+  assert.deepEqual(visibleModes(), ['puppet']);
+  assert.equal($('modePicker').children.filter(x => x.classList.contains('sel')).map(x => x.dataset.mode).join(), 'puppet');
   assert.equal($('styleCard').parentElement, $('styleSlot')); assert.equal($('appCard').parentElement, $('appSlot'));
-  assert.equal($('photoRow').hidden, false);
+  assert.equal($('photoRow').hidden, true);
 
   $('leaveBtn').onclick();
   await until(() => b.visible()[0] === 'menu', 'menu');

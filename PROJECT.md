@@ -16,3 +16,5 @@ The 0.2.59 match preview composites the local video and puppet into the same can
 Quick Emotes are best-effort reactions in the lobby, fight and results. They use the authenticated peer channel with no effect on round timing or scoring. Practice can display local reactions.
 
 The 0.2.61 presentation layer adds arena-themed viewfinder states, an electrical Lightning override, a one-pass chronological results replay, and selectable victory choreography. The fighter outcome and frame effects consume existing state transitions. Victory preferences use the fighter look payload and local cosmetic storage.
+
+Pre-release Phase 1 findings and local evidence are in [PHASE_1_REPORT.md](PHASE_1_REPORT.md). The [release checklist](RELEASE_CHECKLIST.md) tracks the production gates. The 0.2.62 candidate uses drawn poses for network matches and retains local camera photos in CPU practice.

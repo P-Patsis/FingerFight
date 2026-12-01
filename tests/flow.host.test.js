@@ -104,7 +104,7 @@ test('game 1: the host points, the guesser is right, the host loses', async () =
   await until(() => sentOf(conn, 'reveal').length === 1, 'the pointer snaps and sends at 0', 9000);
   const rev = sentOf(conn, 'reveal')[0];
   assert.equal(rev.count, 4); assert.equal(rev.noHand, false); assert.equal(rev.gesture, null);
-  assert.equal(rev.view, 'photo-puppet', 'private matches default to Photo + Puppet'); assert.match(rev.photo,/^data:image\/jpeg/);
+  assert.equal(rev.view, 'puppet', 'private transport only permits puppet output'); assert.equal(rev.photo,'');
   assert.equal(rev.hands[0].index && rev.hands[0].pinky, true, 'finger data for 4 fingers');
 
   for (const bad of [{ guess: 99, ...picture() }, { guess: 4, ...picture({ view: 'gif' }) }, { guess: 4 }]) {

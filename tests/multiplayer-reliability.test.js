@@ -21,7 +21,7 @@ const RESUME_TOKEN='ABCDEFGHJKLMNPQRSTUVWXYZ';
 function packet(conn,t,n){return conn.sent.find(m=>m.t===t&&(n===undefined||m.n===n));}
 function stats(){return ['botHp','topHp'].map(id=>$(id).children.filter(hp=>!hp.classList.contains('lost')).length);}
 
-async function open(){
+async function open(hits=2){
   await $('createBtn').onclick();
   const host=peers.findLast(p=>p.id?.startsWith('ffight-p-'));
   const conn=new Conn();
@@ -29,6 +29,7 @@ async function open(){
   conn.emit('open');
   conn.emit('data',{t:'hello',v:2,kind:'private',cameraClock:1,inputAck:1,idleFive:true,skipIdle:true,token:RESUME_TOKEN,name:'Guest',fighter:{outfit:'karate'}});
   $('acceptBtn').onclick();
+  if(hits===1)$('settingsCard').fire('click',{target:{closest:()=>({dataset:{step:'hits:-1'}})}});
   conn.emit('data',{t:'ready',ready:true});
   await $('startBtn').onclick();
   assert.deepEqual(browser.visible(),['game']);
@@ -167,10 +168,41 @@ test('reopening the host room restores the already-locked round and the guest fi
   resumed.emit('data',{t:'resume',token:RESUME_TOKEN});
   assert.equal(packet(resumed,'reveal',1)?.count,2);
   assert.equal(packet(resumed,'reveal',1)?.ticket,intro.ticket);
+  resumed.emit('data',{t:'resume',token:RESUME_TOKEN});
+  assert.equal(resumed.sent.filter(message=>message.t==='resumed').length,2);
+  assert.equal(resumed.sent.filter(message=>message.t==='reveal').length,1,'retry re-acknowledges without replaying round recovery');
   resumed.emit('data',{t:'guess',n:1,ticket:intro.ticket,guess:2,view:'puppet',skin:'cartoon',hands:[],lm:null,ar:1.333,photo:''});
   resumed.emit('data',{t:'input-ack',n:1,ticket:intro.ticket});
   assert.equal($('mid').dataset.phase,'result');
   advance(800);
   assert.deepEqual(stats(),[1,2]);
+  $('leaveBtn').onclick();
+});
+
+
+test('a normal knockout checkpoint survives host reload before the victory animation completes',async()=>{
+  const {conn}=await open(1);
+  advance(300);
+  const intro=clockRound(conn,1);
+  $('bottomContent').querySelectorAll('[data-count]').find(b=>b.dataset.count==='0').onclick();
+  advance(packet(conn,'start').settings.seconds*1000);
+  conn.emit('data',{t:'guess',n:1,ticket:intro.ticket,guess:0,view:'puppet',skin:'cartoon',hands:[],ar:1.333,lm:null,photo:''});
+  conn.emit('data',{t:'input-ack',n:1,ticket:intro.ticket});
+  const saved=JSON.parse(localStorage.getItem('ff-session'));
+  assert.equal(saved.live.terminal,true);
+  assert.deepEqual(saved.live.health,{host:0,guest:1});
+  await $('rejoinBtn').onclick();
+  assert.deepEqual(browser.visible(),['game']);
+  assert.deepEqual(stats(),[0,1]);
+  assert.equal($('mid').dataset.phase,'result');
+  const host=peers.findLast(p=>p.id?.startsWith('ffight-p-'));
+  const resumed=new Conn();
+  host.emit('connection',resumed);
+  resumed.emit('open');
+  resumed.emit('data',{t:'resume',token:RESUME_TOKEN});
+  advance(2600);
+  advance(2500);
+  assert.deepEqual(browser.visible(),['over']);
+  assert.equal($('overTitle').textContent,'YOU LOSE');
   $('leaveBtn').onclick();
 });

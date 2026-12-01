@@ -1,0 +1,17 @@
+# Finger Fight release checklist
+
+Publisher: Phoenix Padzler Labs. Initial release: free, with no ads or in-app purchases. Google Play identity verification is pending per the owner.
+
+| Phase | Status | Evidence or gate |
+| --- | --- | --- |
+| P01 — Repository baseline and multiplayer stability | IN PROGRESS | See the Phase 1 engineering report. Finish the fault campaign and physical-device matrix before sign-off. |
+| P02 — Camera privacy architecture and safe puppet rendering | IN PROGRESS | Candidate disables all network photo sharing. Bilateral consent, verified friend binding and virtual cloak backgrounds remain open. |
+| P03 — Cybersecurity, backend hardening and anti-cheat | NOT STARTED | Read-only inventory completed in P01. Server authority and threat-model validation remain open. |
+| P04 — Personal information, credentials and asset licensing audit | IN PROGRESS | Preliminary name, history, asset and credential inventory. Full release-bundle and rights audit pending. |
+| P05 — Player safety, reporting, blocking and child protection | NOT STARTED | Existing controls require policy, abuse, and moderation verification. |
+| P06 — Android and browser crossplay | IN PROGRESS | Local protocol evidence exists. The public website is behind the Android candidate and the physical device matrix is pending. |
+| P07 — Android production signing, package identifier and AAB | BLOCKED | Identity verification and owner decisions on signing and package identity are pending. |
+| P08 — Privacy policy, Terms of Service, data safety and legal compliance | NOT STARTED | Requires the approved production data policy and retention inventory. |
+| P09 — Store listing, screenshots, icon and feature graphic | NOT STARTED | Requires release-candidate assets and approved public metadata. |
+| P10 — Internal testing, closed testing and Google Play publication | BLOCKED | Depends on account verification and preceding release gates. |
+| P11 — Post-launch monitoring and maintenance | NOT STARTED | Define diagnostics, support ownership, and response thresholds before publication. |

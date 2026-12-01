@@ -499,3 +499,10 @@ Random queue: the old scan tried the 8 slots one Peer at a time (4-8 s) and then
 - Replay starts at Round 1 on results entry, advances once in chronological order and ends at the last card. Lightning cards have a longer hold. Scroll input cancels playback for that results visit. The pinned player labels use the existing fighter rig and cosmetics.
 - The victory catalogue uses whitelisted fighter-look IDs, with Champion as the default for older profiles. Defeat poses are contextual. Result animations, replay and emotes stay outside scoring. Scored random results retain the connection for emotes until a player leaves. Forfeits free the seat, and the results picker can still show local reactions.
 - Laddered audio cues use the match presentation timestamps. Arena music and effects have separate persistent toggles under the existing master sound control.
+
+## P01 — Pre-release isolation and completed-round recovery
+
+- Disable photograph generation and rendering for network play during Phase 1. Treat a private room code as an invitation to a room. Re-enable private photographs only when verified friendship and explicit bilateral consent are implemented. Preserve local CPU photographs and the saved appearance preference.
+- Preserve a completed, health-based knockout in private reload checkpoints for regular rounds as well as Lightning. Isolate stats writes and results visuals from the terminal transition. Live peers still own their local checkpoints.
+- Keep the current Android application ID and existing development signing. Reserve production signing, package decisions and publication for their release phases.
+- A lost resume confirmation can leave the two ends with different connection state. Retry on the current connection and re-acknowledge the already authenticated seat without running match restoration a second time.
