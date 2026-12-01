@@ -3,7 +3,7 @@
 A. BASELINE
 
 - Starting version: 0.2.63-prototype, Android code 74, commit 3000404.
-- Final version: 0.2.64-prototype, Android code 75. Final commit is the revision containing this report.
+- Final version: 0.2.64-prototype, Android code 75. Implementation commit bb2918d. The revision containing this report adds verification results only.
 
 B. THREAT MODEL
 
@@ -55,7 +55,7 @@ I. BROWSER AND ANDROID SECURITY
 
 - Release Android and public-web asset exports disable simulator/debug entry points. The developer APK deliberately retains development tools. Existing web CSP remains partial and should be tightened and tested on staging.
 - npm audit flagged cross-spawn 7.0.6 (critical, GHSA-ghv9-86vm-4v8m) and glob 14.0.3 (moderate, GHSA-qxr8-q827-836c) in the build dependency tree. The lockfile upgrades them to 7.1.2 and 14.0.7. Registry audits returned zero findings afterward. Vendored and CDN assets are outside that audit.
-- Android retains no cleartext and no microphone permission. Runtime WebView, app links, portal-specific webcam/auth and origin policies, and installed release validation remain open.
+- Android retains disabled cleartext and no microphone permission. The APK archive contains no public source-map files. Runtime WebView, app links, portal-specific webcam/auth and origin policies, and installed release validation remain open.
 
 J. SECURITY FINDINGS
 
@@ -137,7 +137,10 @@ The matrix names the expected and observed condition at each boundary.
 
 L. REGRESSION TEST RESULTS
 
-- Full suite and native metrics are recorded in the console report.
+- Application suite: 525 passed, zero failed or skipped. Backend suite: 67 passed, zero failed or skipped. The Worker bundle built.
+- Isolated native campaign: 100 normal and 100 fault-injected matches, 199 rematches, 200/200 completion, 10/10 channel interruptions recovered and zero observed state divergence or duplicate result counts. End-to-end median 10.495 s, nearest-rank p95 10.562 s and max 10.562 s. Local initial join 0.867 s.
+- Separate native Lightning and Quick Emotes smoke runs passed. Terminal private reload recovered in 1.877 s as guest and 17.961 s as host.
+- Native snapshot crypto suite: 3 passed. In-process authorization, wrong-round associated data, ciphertext and tag tests plus a genuine encrypted fixture over a local WebRTC data channel.
 - Native WebRTC uses a local PeerJS broker and simulated camera, not the staging authority. Recovery tests measure end-to-end interruption time. The 10-second heartbeat threshold dominates these samples. Detection, ICE, signalling, auth and state restoration were not separately timed.
 - Authority tests use isolated SQLite with the actual Worker module. Production D1, TURN and physical device coverage was not run.
 
