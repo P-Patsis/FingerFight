@@ -506,3 +506,11 @@ Random queue: the old scan tried the 8 slots one Peer at a time (4-8 s) and then
 - Preserve a completed, health-based knockout in private reload checkpoints for regular rounds as well as Lightning. Isolate stats writes and results visuals from the terminal transition. Live peers still own their local checkpoints.
 - Keep the current Android application ID and existing development signing. Reserve production signing, package decisions and publication for their release phases.
 - A lost resume confirmation can leave the two ends with different connection state. Retry on the current connection and re-acknowledge the already authenticated seat without running match restoration a second time.
+
+## P02 camera privacy
+
+- Photo + Puppet in a live private room records the signed-in sender's sharing preference after the first-use explanation. Receiving is a separate preference. Both default off. Offline camera selection uses its existing setting.
+- Live private photo authorization requires registered accounts, authenticated match seats, accepted friendship and two matching ephemeral public keys. The Worker issues short directional leases and defaults to disabling the feature globally. No snapshot or private key goes to Worker storage.
+- Photos use a separate encrypted data-channel packet after a locally resolved reveal. The match ID, round ticket, seat, both preference revisions and snapshot protocol version are authenticated. Reconnect creates fresh keys. Revocation clears photo buffers and returns rendered photo slots to their synthetic hand.
+- Keep synthetic gameplay protocol 2 for compatibility. Photo capability 1 requires the new code on both devices and the updated Worker. Unverified private rooms, random matches and asynchronous matches use only synthetic remote hands.
+- Local Cloak camera sampling is permitted offline and while the local sender has a private sharing lease. Synthetic Chameleon uses approved asset colours and arena camouflage. Ghost uses its approved translucent hand asset. Photo sharing remains disabled until its release and age-policy gates are reviewed.

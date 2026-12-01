@@ -40,7 +40,9 @@ export const newPeer = (id, relay = false, iceServers = null) => {
     sdpSemantics: 'unified-plan',
     ...(relay ? { iceTransportPolicy: 'relay' } : {}),
   };
-  return id ? new Peer(id, { config }) : new Peer({ config });
+  const peer = id ? new Peer(id, { config }) : new Peer({ config });
+  peer.on('call', call => call.close());
+  return peer;
 };
 export const newToken = () => {
   const buf = new Uint32Array(24);
@@ -251,6 +253,11 @@ export class Link {
     this.renewal.close();
     let authenticated = !this.pairGuard || !!onResumed || trusted;
     this.conn = conn;
+    conn.peerConnection?.addEventListener?.('track',event=>{
+      event.track.stop();
+      // An authenticated data connection is still not a media connection.
+      conn.close();
+    },{once:true});
     this.lastSeen = Date.now();
     this.resumedCb = onResumed || null;
     conn.on('open', () => { this.lastSeen = Date.now(); this.#heartbeat(); onOpen?.(); if (!onResumed) this.h.onOpen?.(); });
@@ -259,6 +266,7 @@ export class Link {
       if (conn !== this.conn||d===adoptedResume) return;
       this.lastSeen = Date.now();
       if (!d || typeof d !== 'object' || typeof d.t !== 'string') return;
+      if (Object.keys(d).length>40||Object.values(d).some(value=>typeof value==='string'&&value.length>MAX_MESSAGE_CHARS)) return;
       if (JSON.stringify(d).length > MAX_MESSAGE_CHARS) return;
       if (this.pairGuard && (d.t === 'hello' || d.t === 'welcome')) {
         if (d.pair?.id !== this.pairGuard.id || d.pair?.key !== this.pairGuard.key) { try { conn.close(); } catch {} return; }

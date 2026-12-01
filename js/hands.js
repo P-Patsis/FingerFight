@@ -248,14 +248,14 @@ export class HandCam {
   }
 
   /** The picture drawn over MY camera view follows what my opponent sees: puppet views get the puppet, the others the skeleton. */
-  setOverlay(view, skin, stack, baseColor = null, skel = null, skelStyle = null) {
+  setOverlay(view, skin, stack, baseColor = null, skel = null, skelStyle = null, useCameraCloak = true) {
     const v = viewOf(view);
     this.skel = cleanColor(skel); this.skelStyle = cleanSkelStyle(skelStyle) || 'classic';
     if (this.overlay.skin !== skinIdOf(skin)) { this.cloak.clear(); this.comic.clear(); }
     if (this.overlay.skin !== skinIdOf(skin)) { this.paintFist = new PaintingFist(); this.lastPaint = 0; }
     const rec = resolveLoadout(skin, stack, baseColor);
     this.overlay = { puppet: v.endsWith('puppet') && !this.puppetBroken, skin: skinIdOf(skin), rec, stack, baseColor };
-    const localCloak = v.endsWith('puppet') && CLOAK_SKINS.includes(rec.skin.id);
+    const localCloak = useCameraCloak && v.endsWith('puppet') && CLOAK_SKINS.includes(rec.skin.id);
     this.overlay.cloak = localCloak;
     this.particles.setEmitters(v.endsWith('puppet') ? (localCloak ? rec.emitters.slice(rec.skin.particles.length) : rec.emitters) : []);
     if (!localCloak) this.cloak.clear();

@@ -2341,3 +2341,6 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 
 #game #matchStage.lightning-stage #banner.arena-announcement:is(.lightning-title,.lightning-warning) {top:1%;}
 #game #matchStage #banner.lightning-title > b {font-size:clamp(32px,11.8vw,61px);}
+
+.match-toolbar {position:relative;}
+#snapshotStatus {position:absolute;left:4px;top:100%;z-index:2;font-size:10px;padding:2px 5px;}

@@ -18,3 +18,5 @@ Quick Emotes are best-effort reactions in the lobby, fight and results. They use
 The 0.2.61 presentation layer adds arena-themed viewfinder states, an electrical Lightning override, a one-pass chronological results replay, and selectable victory choreography. The fighter outcome and frame effects consume existing state transitions. Victory preferences use the fighter look payload and local cosmetic storage.
 
 Pre-release Phase 1 findings and local evidence are in [PHASE_1_REPORT.md](PHASE_1_REPORT.md). The [release checklist](RELEASE_CHECKLIST.md) tracks the production gates. The 0.2.62 candidate uses drawn poses for network matches and retains local camera photos in CPU practice.
+
+The 0.2.63 P02 candidate adds optional camera snapshots for signed-in, accepted friends in tracked live private matches. Sharing and receiving are separate, account-scoped preferences. The Worker switch defaults off. The public site and production Worker were not updated during P02. Random and asynchronous matches use synthetic hands. See [PHASE_2_REPORT.md](PHASE_2_REPORT.md) for the boundary, test coverage, and rollout order.

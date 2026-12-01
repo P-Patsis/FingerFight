@@ -14,7 +14,7 @@ await import('../js/main.js');
 const root = path.resolve(import.meta.dirname, '..');
 
 const seen = [];
-function capture() { seen.length = 0; globalThis.Peer = function (...a) { seen.push(a); }; }
+function capture() { seen.length = 0; globalThis.Peer = function (...a) { seen.push(a); this.on=()=>{}; }; }
 
 test('no source file still points at the retired PeerJS TURN hosts (they have no DNS records)', () => {
   for (const f of ['js/net.js', 'js/ice.js', 'js/main.js']) {

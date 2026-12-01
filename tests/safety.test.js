@@ -35,7 +35,7 @@ test('stopCamera is safe to call when no camera was ever started', () => {
 
 test('relay-only connections for strangers; normal ones otherwise', () => {
   const seen = [];
-  globalThis.Peer = function (...a) { seen.push(a); };
+  globalThis.Peer = function (...a) { seen.push(a); this.on=()=>{}; };
   newPeer('x', true); newPeer(null, true); newPeer('y', false);
   assert.equal(seen[0][1].config.iceTransportPolicy, 'relay');
   assert.equal(seen[1][0].config.iceTransportPolicy, 'relay');
@@ -45,6 +45,17 @@ test('relay-only connections for strangers; normal ones otherwise', () => {
   assert.equal(new Link({}).relay, false);
 });
 
+test('unsolicited video and audio calls are rejected without answering',()=>{
+  globalThis.Peer=class {
+    on(event,handler){this[event]=handler;}
+  };
+  const peer=newPeer('local');
+  for(const kind of ['video','audio']){
+    let closed=false;
+    peer.call({kind,close(){closed=true;},answer(){assert.fail('An unsolicited call was answered');}});
+    assert.ok(closed,kind);
+  }
+});
 test('the page ships a content-security policy with no plugins, no <base>, no form posts', async () => {
   const fs = await import('node:fs');
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');

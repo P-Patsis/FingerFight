@@ -139,3 +139,7 @@ The full Node suite passed all 521 tests before the final motion and scroll-indi
 The 0.2.62 candidate disables network photo generation and strips older private photo payloads before display or history storage, while keeping valid gameplay fields. Random mode keeps its safe view validation. Private checkpoints preserve a settled normal knockout as well as a Lightning knockout. A failure in local stats or results presentation leaves the end-of-match controls usable. See RELEASE_CHECKLIST.md and PHASE_1_REPORT.md for evidence and remaining release gates.
 
 An independent native host reload exposed asymmetric resume status after a settled normal round. The guest now retransmits resume on the same connection within the join attempt. The authenticated host repeats confirmation without re-running recovery. A duplicate acknowledgement regression covers that boundary.
+
+## P02 local candidate
+
+See [PHASE_2_REPORT.md](PHASE_2_REPORT.md) for the 40-scenario evidence matrix and the release gates. Version 0.2.63-prototype uses a separate snapshot protocol for tracked live private matches. Apply the photo_permissions schema before deploying the new Worker. Keep PHOTO_SHARING_ENABLED unset for the initial rollout, then use a staging Worker and isolated accounts for device verification. Photos require signed-in accepted friends, separate sending and receiving preferences, and fresh authorization on both ends. Current production has not changed. P01 stability work remains in progress.

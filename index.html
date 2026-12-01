@@ -231,7 +231,8 @@
       <div class="set"><span>Sound effects</span><button id="effectsMuteBtn" class="toggle" type="button" role="switch">On</button></div>
       <div class="set"><span>Arena music</span><button id="musicMuteBtn" class="toggle" type="button" role="switch">On</button></div>
       <div class="set"><span>Hide rude gestures</span><button id="rudeBtn" class="toggle on">On</button></div>
-      <div class="set" id="photoRow"><span>Show my opponent's photos</span><button id="photoBtn" class="toggle on">On</button></div>
+      <div class="set" id="photoRow"><span>Receive camera snapshots from friends</span><button id="photoBtn" class="toggle">Off</button></div>
+      <div class="set" id="photoShareRow" hidden><span>Share my camera snapshots with friends</span><button id="photoShareBtn" class="toggle">Off</button></div>
     </div></div>
       </div></div>
     </section>
@@ -301,10 +302,11 @@
   <section id="game" class="screen" hidden>
     <header class="match-toolbar">
       <button id="gameMenuBtn" class="game-menu-btn btn small" type="button" aria-label="Match menu">☰</button>
+      <button id="snapshotStatus" class="tiny" hidden></button>
       <span id="roundLabel">ROUND 1</span>
       <div id="matchCameraSlot"></div>
     </header>
-    <div id="gameMenu" class="game-menu card" hidden><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="copyMatchDiagnostics" class="btn small ghost" type="button" hidden>Copy diagnostics</button><label class="emote-mute"><input id="muteEmotes" type="checkbox"> Mute opponent emotes</label><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><button id="gameReconnect" class="btn ghost" type="button" hidden>Check connection / Reconnect</button><p class="fine">The round timer keeps running.</p></div>
+    <div id="gameMenu" class="game-menu card" hidden><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="copyMatchDiagnostics" class="btn small ghost" type="button" hidden>Copy diagnostics</button><label class="emote-mute"><input id="muteEmotes" type="checkbox"> Mute opponent emotes</label><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><button id="gameReconnect" class="btn ghost" type="button" hidden>Check connection / Reconnect</button><div class="set" id="gamePhotoSettings" hidden><button id="gameStopSharing">Stop sharing snapshots</button><button id="gameStopReceiving">Stop receiving snapshots</button></div><p class="fine">The round timer keeps running.</p></div>
     <div id="top" class="panel opp">
       <div class="match-context" id="opponentContext"></div>
       <div class="content" id="topContent"></div>
@@ -342,7 +344,7 @@
 
   <!-- ===== Game over ===== -->
   <section id="over" class="screen" hidden>
-    <div class="topbar"><button id="overLeave" class="btn small danger">← Leave room</button></div>
+    <div class="topbar"><button id="overLeave" class="btn small danger">← Leave room</button><div id="resultSnapshotSettings" hidden><button id="resultsStopSharing" class="btn small">Stop sharing</button><button id="resultsStopReceiving" class="btn small">Stop receiving</button></div></div>
     <div id="resultEmotes" hidden>
       <button id="localResultEmote" class="result-emote-player" type="button" aria-label="Quick emotes" aria-haspopup="dialog"><span id="localResultArt" class="result-emote-art"></span><span class="result-chat-dot" aria-hidden="true"></span></button>
       <div class="result-emote-player" id="remoteResultEmote"><span id="remoteResultArt" class="result-emote-art"></span></div>

@@ -1,3 +1,4 @@
+import {syntheticJpeg} from './photo-fixture.js';
 // Random matchmaking, path 1: nobody is waiting, so the searcher claims a slot and a stranger connects to it.
 // Also: cancelling a search, and starting a new one straight after, must not interfere. Strangers only ever exchange drawn data.
 import test from 'node:test';
@@ -91,11 +92,25 @@ test('the match waits for both Ready buttons; the round carries only drawn data'
   await until(() => got.some(m => m.t === 'reveal'), 'reveal', 9000);
   const rev = got.find(m => m.t === 'reveal');
   assert.equal(rev.photo, ''); assert.equal(rev.view, 'puppet'); assert.equal(rev.count, 3);
-  assert.ok(!['ghost','chameleon'].includes(rev.skin));
+  assert.equal(rev.skin,'ghost','the chosen Ghost renders as a synthetic asset');
   assert.equal(localStorage.getItem('ff-puppet'),'ghost','the private skin preference is kept');
 
   // a stranger tries to push an image: every variant is refused, and nothing resolves
-  const photo = 'data:image/jpeg;base64,AAAA';
+  const photo = syntheticJpeg;
+  for(const extra of [
+    {photo:'data:image/png;base64,AAAA'},
+    {photo:'data:image/webp;base64,AAAA'},
+    {photo:'AAAA'},
+    {photo:'https://example.test/local-fixture.jpg'},
+    {photo:new Uint8Array([255,216])},
+    {photo:'A'.repeat(200001)},
+    {lay:[{id:'glove',image:photo}]},
+    {skin:'chameleon',variant:'camera'},
+    {skin:'ghost',variant:'camera'},
+    {kind:'private'},
+    {friend:true},
+  ])conn.send({t:'guess',n:1,guess:3,...picture(),...extra});
+  for(const t of ['camera-enable','camera-switch','snapshot-photo'])conn.send({t,fixture:true});
   for (const bad of [{ view: 'photo', photo }, { view: 'avatar', photo }, { view: 'blur', photo: '' }, { view: 'photo-skeleton', photo }, { view: 'photo-puppet', photo }]) {
     conn.send({ t: 'guess', n: 1, guess: 3, ...picture(), ...bad });
   }

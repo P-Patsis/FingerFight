@@ -41,7 +41,7 @@ test('cancel during registration cleans a late-created ticket',async()=>{
  const s=setup(),service=s.service('https://localhost'),maker=new Matchmaker(service,{storage:store(),pollMs:5});let release,entered;
  const started=new Promise(r=>entered=r),block=new Promise(r=>release=r),request=service.request.bind(service);let old;
  service.request=async(path,...args)=>{if(path==='/queue/join'){old=args[1].client;entered();await block;}return request(path,...args);};
- try{const work=maker.start('Player',{openPeer:()=>{throw new Error('should be cancelled');}});await started;const cancelling=maker.cancel();release();await cancelling;await assert.rejects(()=>work,/cancelled/);assert.equal((await s.DB.prepare('SELECT count(*) n FROM queue_tickets').first()).n,0);assert.match(old,/^[a-f0-9-]{36}$/);}finally{release?.();await maker.cancel();s.DB.close();}
+ try{const work=assert.rejects(maker.start('Player',{openPeer:()=>{throw new Error('should be cancelled');}}),/cancelled/);await started;const cancelling=maker.cancel();release();await Promise.all([cancelling,work]);assert.equal((await s.DB.prepare('SELECT count(*) n FROM queue_tickets').first()).n,0);assert.match(old,/^[a-f0-9-]{36}$/);}finally{release?.();await maker.cancel();s.DB.close();}
 });
 
 test('assigned peer cannot send game data before proving the queue secret',async()=>{

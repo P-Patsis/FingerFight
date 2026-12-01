@@ -228,8 +228,8 @@ const HEX6 = /^#[0-9a-fA-F]{6}$/;
 export const validLay = l => l === undefined || l === null
   || (Array.isArray(l) && l.length <= 12 && l.every(e => e && typeof e === 'object' && !Array.isArray(e)
     && Object.keys(e).every(k => k === 'id' || k === 'c' || k === 'd' || k === 'k') && typeof e.id === 'string' && /^[a-z]{1,12}$/.test(e.id)
-    && (e.c === undefined || HEX6.test(e.c))
-    && (e.d === undefined || (e.c !== undefined && HEX6.test(e.d)))
+    && (e.c === undefined || (typeof e.c === 'string' && HEX6.test(e.c)))
+    && (e.d === undefined || (e.c !== undefined && typeof e.d === 'string' && HEX6.test(e.d)))
     && (e.k === undefined || (Number.isInteger(e.k) && e.k >= 1 && e.k <= 10))));
 /** Which way each sent hand faced: `bk`, at most 2 entries, true = the back of the hand toward the camera, false = the palm, null = unknown. */
 export const validBk = b => b === undefined || b === null || (Array.isArray(b) && b.length <= 2 && b.every(x => x === true || x === false || x === null));

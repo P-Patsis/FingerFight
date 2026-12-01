@@ -66,3 +66,22 @@ test('a message is drawn from its finger data only (never from an image)', () =>
   assert.equal(drawFromMessage(fakeCtx(), 240, 180, { view: 'photo-puppet', skin: 'cartoon', hands, lm: null, ar: 1.33 }).length, 5);
   assert.equal(drawFromMessage(fakeCtx(), 240, 180, { view: 'skeleton', skin: 'gold', hands, lm: null, ar: 1.33 }).length, 5);
 });
+
+test('synthetic Chameleon uses arena colour and Ghost draws without image resources',async t=>{
+  await loadSkins();
+  const oldPath=globalThis.Path2D;
+  globalThis.Path2D=class {};
+  t.after(()=>{if(oldPath)globalThis.Path2D=oldPath;else delete globalThis.Path2D;});
+  const draws=(skin,arena)=>{
+    const base=fakeCtx(),fills=[];
+    const ctx=new Proxy(base,{
+      get(target,key){return key==='canvas'?undefined:Reflect.get(target,key);},
+      set(target,key,value){if(key==='fillStyle')fills.push(value);return Reflect.set(target,key,value);}
+    });
+    drawFromMessage(ctx,120,90,{view:'puppet',skin,lm:null,hands:statesFromCount(3),ar:1.33,photo:''},false,{arena});
+    assert.ok(!base.calls.includes('drawImage')&&!base.calls.includes('getImageData'));
+    return fills;
+  };
+  assert.notDeepEqual(draws('chameleon',3),draws('chameleon',8),'volcano and forest colours differ');
+  assert.ok(draws('ghost',4).length>1);
+});

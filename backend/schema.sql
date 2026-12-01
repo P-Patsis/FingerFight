@@ -93,3 +93,17 @@ CREATE TABLE IF NOT EXISTS async_room_codes(
  settings TEXT NOT NULL,
  expires INTEGER NOT NULL
 );
+
+-- Short-lived connection permissions. No photographs or private keys are stored here.
+CREATE TABLE IF NOT EXISTS photo_permissions (
+  match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  player_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  public_key TEXT NOT NULL,
+  peer_key TEXT NOT NULL,
+  revision TEXT NOT NULL,
+  sharing INTEGER NOT NULL,
+  receiving INTEGER NOT NULL,
+  expires INTEGER NOT NULL,
+  PRIMARY KEY(match_id, player_id)
+);
+CREATE INDEX IF NOT EXISTS photo_permissions_expiry ON photo_permissions(expires);

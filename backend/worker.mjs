@@ -144,6 +144,30 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
     friendPair,allowedPair,rate,notify:()=>ctx?.waitUntil?.(dispatchPush(env).catch(()=>{})),
    }));
    if(path==='/matches'&&method==='POST'){need(strict(data,['opponent','settings'])&&typeof data.opponent==='string');await friendPair(db,u.id,data.opponent);await rate(db,'matches:'+u.id,30,3600);const mid=id(),s=normalizeSettings(data.settings||{});await q(db,'INSERT INTO matches(id,host,guest,settings,hp_host,hp_guest,created) VALUES(?,?,?,?,?,?,?)',mid,u.id,data.opponent,JSON.stringify(s),s.hits,s.hits,now()).run();return out({id:mid},201);}
+   const photoMatch=path.match(/^\/matches\/([a-f0-9-]{36})\/photo-permissions$/);
+   if(photoMatch&&method==='POST'){
+    need(env.PHOTO_SHARING_ENABLED==='true'&&u.registered,403,'Snapshots unavailable');
+    const {version,key,peer,revision,share,receive}=data;
+    const keyOk=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{87}$/.test(value);
+    need(strict(data,['version','key','peer','revision','share','receive'])&&version===1&&keyOk(key)&&keyOk(peer)&&key!==peer&&uuid(revision)&&typeof share==='boolean'&&typeof receive==='boolean');
+    const row=await q(db,"SELECT host,guest,state FROM matches WHERE id=? AND (host=? OR guest=?) AND state IN ('active','done')",photoMatch[1],u.id,u.id).first();
+    need(row,404,'Match not available');
+    const matchId=photoMatch[1],opponent=row.host===u.id?row.guest:row.host;
+    await friendPair(db,u.id,opponent);
+    need(!await q(db,'SELECT 1 FROM async_matches WHERE id=? UNION ALL SELECT 1 FROM queue_pairs WHERE id=?',matchId,matchId).first(),403,'Snapshots unavailable for this match');
+    await rate(db,'photo-permissions:'+u.id,90,60);
+    const results=await db.batch([
+      q(db,'DELETE FROM photo_permissions WHERE expires<=?',now()),
+      q(db,`INSERT INTO photo_permissions(match_id,player_id,public_key,peer_key,revision,sharing,receiving,expires)
+        VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(match_id,player_id) DO UPDATE SET
+        public_key=excluded.public_key,peer_key=excluded.peer_key,revision=excluded.revision,
+        sharing=excluded.sharing,receiving=excluded.receiving,expires=excluded.expires`,
+        matchId,u.id,key,peer,revision,+share,+receive,now()+12),
+      q(db,'SELECT revision,sharing,receiving,expires FROM photo_permissions WHERE match_id=? AND player_id=? AND public_key=? AND peer_key=? AND expires>?',matchId,opponent,peer,key,now())
+    ]);
+    const other=results[2]?.results?.[0];
+    return out({side:row.host===u.id?'host':'guest',leaseMs:other?Math.max(0,Math.min(6500,(other.expires-now())*1000)):0,peerRevision:other?.revision,allowShare:!!(share&&other?.receiving),allowReceive:!!(receive&&other?.sharing)});
+   }
    const match=path.match(/^\/matches\/([a-f0-9-]{36})(?:\/(accept|turn|cancel|result|concede))?$/);
    if(match){let m=await q(db,'SELECT * FROM matches WHERE id=? AND (host=? OR guest=?)',match[1],u.id,u.id).first();need(m&&!await q(db,'SELECT 1 FROM async_matches WHERE id=?',m.id).first(),404,'Match not found');await q(db,"UPDATE queue_pairs SET expires=? WHERE id=? AND state='connected'",now()+120,m.id).run();await allowedPair(db,m.host,m.guest);
     if(match[2]==='result'&&method==='POST')return out(await confirmedResult(db,m,u,data));
@@ -164,7 +188,7 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
    if(path==='/leaderboard'&&method==='GET'){const rows=await q(db,"SELECT u.id,u.code,u.name,sum(CASE WHEN m.winner=u.id THEN 1 ELSE 0 END) wins,count(m.id) matches FROM users u LEFT JOIN matches m ON (m.host=u.id OR m.guest=u.id) AND m.state='done' WHERE u.id=? OR u.id IN (SELECT CASE WHEN sender=? THEN recipient ELSE sender END FROM friends WHERE status='accepted' AND (sender=? OR recipient=?)) GROUP BY u.id ORDER BY wins DESC,matches DESC LIMIT 201",u.id,u.id,u.id,u.id).all();return out({leaderboard:rows.results});}
    throw new ApiError(404,'Not found');
   }catch(error){if(error instanceof ApiError||error instanceof QueueError)return out({error:error.message},error.status);if(/UNIQUE constraint failed/.test(error?.message||''))return out({error:'Already exists'},409);console.error(JSON.stringify({event:'api_error',message:'Request failed',kind:error?.name,frames:typeof error?.stack==='string'?error.stack.split('\n').slice(1,4):[]}));return out({error:'Request failed'},500);}
- },async scheduled(event,env){await Promise.allSettled([monitorRelayBudget(env),dispatchPush(env)]);if(event?.cron==='* * * * *')return;await cleanQueue(env.DB);await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM challenges WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM native_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM contact_cards WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM google_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM limits WHERE until<unixepoch()'),env.DB.prepare('DELETE FROM invites WHERE expires<unixepoch()-86400'),env.DB.prepare('DELETE FROM async_room_codes WHERE expires<=unixepoch()'),env.DB.prepare('DELETE FROM users WHERE registered=0 AND created<unixepoch()-2592000 AND NOT EXISTS(SELECT 1 FROM sessions WHERE user_id=users.id)')]);}};
+ },async scheduled(event,env){await Promise.allSettled([monitorRelayBudget(env),dispatchPush(env)]);if(event?.cron==='* * * * *')return;await cleanQueue(env.DB);await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM challenges WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM native_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM photo_permissions WHERE expires<=unixepoch()'),env.DB.prepare('DELETE FROM contact_cards WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM google_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM limits WHERE until<unixepoch()'),env.DB.prepare('DELETE FROM invites WHERE expires<unixepoch()-86400'),env.DB.prepare('DELETE FROM async_room_codes WHERE expires<=unixepoch()'),env.DB.prepare('DELETE FROM users WHERE registered=0 AND created<unixepoch()-2592000 AND NOT EXISTS(SELECT 1 FROM sessions WHERE user_id=users.id)')]);}};
 }
 function publicMatch(m){return {id:m.id,host:m.host,guest:m.guest,settings:JSON.parse(m.settings),round:m.round,health:{host:m.hp_host,guest:m.hp_guest},state:m.state,winner:m.winner,forfeit:m.state==='done'&&m.hp_host>0&&m.hp_guest>0?(m.winner===m.host?m.guest:m.host):null};}
 export default createApp();

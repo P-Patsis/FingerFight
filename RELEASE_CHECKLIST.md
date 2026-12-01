@@ -5,7 +5,7 @@ Publisher: Phoenix Padzler Labs. Initial release: free, with no ads or in-app pu
 | Phase | Status | Evidence or gate |
 | --- | --- | --- |
 | P01 — Repository baseline and multiplayer stability | IN PROGRESS | See the Phase 1 engineering report. Finish the fault campaign and physical-device matrix before sign-off. |
-| P02 — Camera privacy architecture and safe puppet rendering | IN PROGRESS | Candidate disables all network photo sharing. Bilateral consent, verified friend binding and virtual cloak backgrounds remain open. |
+| P02 — Camera privacy architecture and safe puppet rendering | IN PROGRESS | Directional friend snapshots and synthetic rendering are implemented locally. Full Android camera-pattern, relay and mixed-version verification remain open. Production sharing defaults off. |
 | P03 — Cybersecurity, backend hardening and anti-cheat | NOT STARTED | Read-only inventory completed in P01. Server authority and threat-model validation remain open. |
 | P04 — Personal information, credentials and asset licensing audit | IN PROGRESS | Preliminary name, history, asset and credential inventory. Full release-bundle and rights audit pending. |
 | P05 — Player safety, reporting, blocking and child protection | NOT STARTED | Existing controls require policy, abuse, and moderation verification. |
