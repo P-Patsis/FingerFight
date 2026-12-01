@@ -6,10 +6,10 @@ Publisher: Phoenix Padzler Labs. Initial release: free, with no ads or in-app pu
 | --- | --- | --- |
 | P01 — Repository baseline and multiplayer stability | IN PROGRESS | See the Phase 1 engineering report. Finish the fault campaign and physical-device matrix before sign-off. |
 | P02 — Camera privacy architecture and safe puppet rendering | IN PROGRESS | Directional friend snapshots and synthetic rendering are implemented locally. Full Android camera-pattern, relay and mixed-version verification remain open. Production sharing defaults off. |
-| P03 — Cybersecurity, backend hardening and anti-cheat | NOT STARTED | Read-only inventory completed in P01. Server authority and threat-model validation remain open. |
+| P03 — Cybersecurity, backend hardening and anti-cheat | IN PROGRESS | Local staging authority and transport hardening implemented. Live client migration, D1 staging checks, and hostile-network device coverage remain open. |
 | P04 — Personal information, credentials and asset licensing audit | IN PROGRESS | Preliminary name, history, asset and credential inventory. Full release-bundle and rights audit pending. |
 | P05 — Player safety, reporting, blocking and child protection | NOT STARTED | Existing controls require policy, abuse, and moderation verification. |
-| P06 — Android and browser crossplay | IN PROGRESS | Local protocol evidence exists. The public website is behind the Android candidate and the physical device matrix is pending. |
+| P06 — Android and browser crossplay | IN PROGRESS | Local protocol evidence exists. The public website is behind the Android candidate and the physical device matrix is pending. Investigate webcam, embedded origins, auth and data policies for Itch.io, CrazyGames and Poki before integration. |
 | P07 — Android production signing, package identifier and AAB | BLOCKED | Identity verification and owner decisions on signing and package identity are pending. |
 | P08 — Privacy policy, Terms of Service, data safety and legal compliance | NOT STARTED | Requires the approved production data policy and retention inventory. |
 | P09 — Store listing, screenshots, icon and feature graphic | NOT STARTED | Requires release-candidate assets and approved public metadata. |

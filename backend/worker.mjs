@@ -1,3 +1,4 @@
+import {liveAuthority,expireLiveMatches} from './live-authority.mjs';
 import {asyncMatchRoute} from './async-matches.mjs';
 import {JOIN_PAGE,JOIN_SCRIPT,JOIN_APP_LINKS} from './join-page.mjs';
 import {googleMethods,startGoogleAuth,googleAuthRoute,GOOGLE_PAGE,GOOGLE_SCRIPT} from './google-auth.mjs';
@@ -52,6 +53,10 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
    if(path==='/health')return out({ok:true,service:'fingerfight',version:1});
    need(db,503,'Database not configured');
    need(['GET','POST','PATCH','DELETE'].includes(method),405,'Method not allowed');
+   if(env.DISABLE_ACCOUNT_CREATION==='true'&&method==='POST'&&['/auth/guest','/players/session','/auth/register/options','/auth/register/verify'].includes(path))throw new ApiError(503,'Account creation unavailable');
+   if(env.DISABLE_RANDOM_MATCHMAKING==='true'&&path.startsWith('/queue/')&&path!=='/queue/cancel')throw new ApiError(503,'Matchmaking unavailable');
+   if((env.DISABLED_API_ROUTES||'').split(',').map(value=>value.trim()).includes(method+' '+path))throw new ApiError(503,'Endpoint unavailable');
+   need(Number(req.headers.get('Content-Length')||0)<=20000,413,'Request too large');
    const ip=req.headers.get('CF-Connecting-IP')||'local';await rate(db,'ip:'+await digest(ip)+(path.startsWith('/queue/')||path==='/players/session'||path==='/rtc/config'?':play':':account'),path.startsWith('/queue/')||path==='/players/session'||path==='/rtc/config'?1800:180);
    const data=method==='GET'?{}:await body(req);
    if((path==='/auth/guest'||path==='/players/session')&&method==='POST'){
@@ -73,7 +78,7 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
    if(path==='/notifications/revoke'&&method==='POST'){await rate(db,'push-revoke:'+await digest(ip),30,3600);return out(await revokeNotification(db,data));}
    if(['/auth/google/options','/auth/google/verify','/auth/google/exchange'].includes(path)&&method==='POST'){await rate(db,'google:'+await digest(ip),40,300);return out(await googleAuthRoute(path,db,data,env,issue));}
    const u=await session(db,req);await rate(db,'user:'+u.id,100);
-   if(path==='/auth/native/start'&&method==='POST'){await rate(db,'native-start:'+u.id,5,300);return out(await startNativeAuth(db,u,data));}
+   if(path==='/auth/native/start'&&method==='POST'){need(data.action!=='register'||env.DISABLE_ACCOUNT_CREATION!=='true',503,'Account creation unavailable');await rate(db,'native-start:'+u.id,5,300);return out(await startNativeAuth(db,u,data));}
    if(path.startsWith('/queue/'))return out(await handleQueue(path,method,data,u,db));
    if(path==='/rtc/config'&&method==='POST'){need(strict(data,[]));await rate(db,'relay:'+u.id,12,3600);return out(await relay(env));}
    if(path==='/auth/methods'&&method==='GET')return out(await googleMethods(db,u,env));
@@ -144,6 +149,12 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
     friendPair,allowedPair,rate,notify:()=>ctx?.waitUntil?.(dispatchPush(env).catch(()=>{})),
    }));
    if(path==='/matches'&&method==='POST'){need(strict(data,['opponent','settings'])&&typeof data.opponent==='string');await friendPair(db,u.id,data.opponent);await rate(db,'matches:'+u.id,30,3600);const mid=id(),s=normalizeSettings(data.settings||{});await q(db,'INSERT INTO matches(id,host,guest,settings,hp_host,hp_guest,created) VALUES(?,?,?,?,?,?,?)',mid,u.id,data.opponent,JSON.stringify(s),s.hits,s.hits,now()).run();return out({id:mid},201);}
+   const liveMatch=path.match(/^\/matches\/([a-f0-9-]{36})\/live$/);
+   if(liveMatch){
+    need(env.LIVE_AUTHORITY_ENABLED==='true',503,'Live authority unavailable');
+    await rate(db,'live:'+u.id,80,60);
+    return out(await liveAuthority(db,u.id,liveMatch[1],method,data));
+   }
    const photoMatch=path.match(/^\/matches\/([a-f0-9-]{36})\/photo-permissions$/);
    if(photoMatch&&method==='POST'){
     need(env.PHOTO_SHARING_ENABLED==='true'&&u.registered,403,'Snapshots unavailable');
@@ -170,6 +181,11 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
    }
    const match=path.match(/^\/matches\/([a-f0-9-]{36})(?:\/(accept|turn|cancel|result|concede))?$/);
    if(match){let m=await q(db,'SELECT * FROM matches WHERE id=? AND (host=? OR guest=?)',match[1],u.id,u.id).first();need(m&&!await q(db,'SELECT 1 FROM async_matches WHERE id=?',m.id).first(),404,'Match not found');await q(db,"UPDATE queue_pairs SET expires=? WHERE id=? AND state='connected'",now()+120,m.id).run();await allowedPair(db,m.host,m.guest);
+    if(method==='POST'&&['result','concede','cancel','turn'].includes(match[2])){
+     const owned=await q(db,'SELECT 1 FROM live_authority WHERE match_id=?',m.id).first();
+     const legacyDisabled=env.DISABLE_LEGACY_RESULTS==='true'&&match[2]!=='cancel';
+     need(!owned&&!legacyDisabled,409,'Match requires the authoritative protocol');
+    }
     if(match[2]==='result'&&method==='POST')return out(await confirmedResult(db,m,u,data));
     if(match[2]==='concede'&&method==='POST'){need(strict(data,[]),400);need(m.state==='active'||m.state==='done',409,'Match is not active');await q(db,"UPDATE matches SET state='done',winner=? WHERE id=? AND state='active'",u.id===m.host?m.guest:m.host,m.id).run();return out({ok:true});}
     if(method==='GET'){const turns=(await q(db,'SELECT player,revealed FROM turns WHERE match_id=? AND round=?',m.id,m.round).all()).results;return out({match:publicMatch(m),committed:turns.map(t=>t.player),revealed:turns.filter(t=>t.revealed).map(t=>t.player)});}
@@ -187,8 +203,15 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
    }
    if(path==='/leaderboard'&&method==='GET'){const rows=await q(db,"SELECT u.id,u.code,u.name,sum(CASE WHEN m.winner=u.id THEN 1 ELSE 0 END) wins,count(m.id) matches FROM users u LEFT JOIN matches m ON (m.host=u.id OR m.guest=u.id) AND m.state='done' WHERE u.id=? OR u.id IN (SELECT CASE WHEN sender=? THEN recipient ELSE sender END FROM friends WHERE status='accepted' AND (sender=? OR recipient=?)) GROUP BY u.id ORDER BY wins DESC,matches DESC LIMIT 201",u.id,u.id,u.id,u.id).all();return out({leaderboard:rows.results});}
    throw new ApiError(404,'Not found');
-  }catch(error){if(error instanceof ApiError||error instanceof QueueError)return out({error:error.message},error.status);if(/UNIQUE constraint failed/.test(error?.message||''))return out({error:'Already exists'},409);console.error(JSON.stringify({event:'api_error',message:'Request failed',kind:error?.name,frames:typeof error?.stack==='string'?error.stack.split('\n').slice(1,4):[]}));return out({error:'Request failed'},500);}
- },async scheduled(event,env){await Promise.allSettled([monitorRelayBudget(env),dispatchPush(env)]);if(event?.cron==='* * * * *')return;await cleanQueue(env.DB);await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM challenges WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM native_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM photo_permissions WHERE expires<=unixepoch()'),env.DB.prepare('DELETE FROM contact_cards WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM google_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM limits WHERE until<unixepoch()'),env.DB.prepare('DELETE FROM invites WHERE expires<unixepoch()-86400'),env.DB.prepare('DELETE FROM async_room_codes WHERE expires<=unixepoch()'),env.DB.prepare('DELETE FROM users WHERE registered=0 AND created<unixepoch()-2592000 AND NOT EXISTS(SELECT 1 FROM sessions WHERE user_id=users.id)')]);}};
+  }catch(error){if(error instanceof ApiError||error instanceof QueueError){
+    if(env.SECURITY_LOGS==='true'&&[400,401,403,409,413,429].includes(error.status)&&Math.random()<0.05){
+     const family=requestUrl.pathname.split('/')[1];
+     console.info(JSON.stringify({event:'security_rejection',status:error.status,
+      family:['auth','matches','queue','friends','rtc','invites','notifications'].includes(family)?family:'other'}));
+    }
+    return out({error:error.message},error.status);
+   }if(/UNIQUE constraint failed/.test(error?.message||''))return out({error:'Already exists'},409);console.error(JSON.stringify({event:'api_error',message:'Request failed',kind:error?.name,frames:typeof error?.stack==='string'?error.stack.split('\n').slice(1,4):[]}));return out({error:'Request failed'},500);}
+ },async scheduled(event,env){await Promise.allSettled([monitorRelayBudget(env),dispatchPush(env)]);if(env.LIVE_AUTHORITY_ENABLED==='true')await expireLiveMatches(env.DB);if(event?.cron==='* * * * *')return;await cleanQueue(env.DB);await env.DB.batch([env.DB.prepare('DELETE FROM live_authority WHERE match_id IN (SELECT match_id FROM live_authority WHERE terminal=1 AND deadline<unixepoch()*1000-2592000000 ORDER BY deadline LIMIT 1000)'),env.DB.prepare('DELETE FROM sessions WHERE hash IN (SELECT hash FROM sessions WHERE expires<=unixepoch() ORDER BY expires LIMIT 1000)'),env.DB.prepare('DELETE FROM challenges WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM native_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM photo_permissions WHERE expires<=unixepoch()'),env.DB.prepare('DELETE FROM contact_cards WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM google_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM limits WHERE until<unixepoch()'),env.DB.prepare('DELETE FROM invites WHERE expires<unixepoch()-86400'),env.DB.prepare('DELETE FROM async_room_codes WHERE expires<=unixepoch()'),env.DB.prepare('DELETE FROM users WHERE registered=0 AND created<unixepoch()-2592000 AND NOT EXISTS(SELECT 1 FROM sessions WHERE user_id=users.id)')]);}};
 }
 function publicMatch(m){return {id:m.id,host:m.host,guest:m.guest,settings:JSON.parse(m.settings),round:m.round,health:{host:m.hp_host,guest:m.hp_guest},state:m.state,winner:m.winner,forfeit:m.state==='done'&&m.hp_host>0&&m.hp_guest>0?(m.winner===m.host?m.guest:m.host):null};}
 export default createApp();

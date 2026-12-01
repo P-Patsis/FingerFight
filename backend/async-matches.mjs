@@ -41,6 +41,7 @@ async function checkpointRoute(db,user,id,action,data,{friendPair,notify},now){
  const match=await q(db,`SELECT m.* FROM matches m WHERE m.id=? AND (m.host=? OR m.guest=?)
   AND NOT EXISTS(SELECT 1 FROM queue_pairs p WHERE p.id=m.id) AND ${unblocked}`,id,user.id,user.id).first();
  require(match,404,'Live friend match not found');
+ require(!await q(db,'SELECT 1 FROM live_authority WHERE match_id=?',id).first(),409,'Authoritative matches cannot use a peer checkpoint');
  const readAsync=()=>q(db,`SELECT ${columns} FROM ${tables} WHERE m.id=?`,id).first();
  const existing=await readAsync();
  if(existing)return {match:publicState(existing,user.id,now)};

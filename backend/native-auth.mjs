@@ -17,11 +17,13 @@ export async function handleNativeAuth(path,db,data,env,webauthn,issue){
  if(path==='/auth/native/exchange'){
   need(clean(data,['handoff','code','verifier'])&&/^[A-Za-z0-9_-]{43}$/.test(data.handoff)&&/^[A-Za-z0-9_-]{43}$/.test(data.code)&&/^[A-Za-z0-9_-]{43,128}$/.test(data.verifier),400);
   const row=await q(db,'DELETE FROM native_handoffs WHERE id_hash=? AND grant_hash=? AND challenge=? AND expires>? AND verified_user IS NOT NULL RETURNING *',await hash(data.handoff),await hash(data.code),await hash(data.verifier),now()).first();need(row,401,'Sign-in expired or could not be verified');
+  need(row.action!=='register'||env.DISABLE_ACCOUNT_CREATION!=='true',503,'Account creation unavailable');
   const user=await q(db,'SELECT * FROM users WHERE id=? AND registered=1',row.verified_user).first();need(user,401,'Account no longer exists');
   if(row.creator===user.id)await q(db,'DELETE FROM sessions WHERE hash=?',row.creator_session).run();return issue(db,user,true);
  }
  need(clean(data,path.endsWith('/options')?['handoff']:['handoff','id','response'])&&/^[A-Za-z0-9_-]{43}$/.test(data.handoff),400);
  const key=await hash(data.handoff),h=await q(db,'SELECT * FROM native_handoffs WHERE id_hash=? AND expires>? AND grant_hash IS NULL',key,now()).first();need(h,401,'Sign-in request expired');
+ need(h.action!=='register'||env.DISABLE_ACCOUNT_CREATION!=='true',503,'Account creation unavailable');
  const user=await q(db,'SELECT * FROM users WHERE id=?',h.creator).first();need(user,401,'Sign-in request expired');
  if(path==='/auth/native/options'){
   need(h.action!=='register'||!user.registered,409,'Account already registered');

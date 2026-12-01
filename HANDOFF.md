@@ -143,3 +143,7 @@ An independent native host reload exposed asymmetric resume status after a settl
 ## P02 local candidate
 
 See [PHASE_2_REPORT.md](PHASE_2_REPORT.md) for the 40-scenario evidence matrix and the release gates. Version 0.2.63-prototype uses a separate snapshot protocol for tracked live private matches. Apply the photo_permissions schema before deploying the new Worker. Keep PHOTO_SHARING_ENABLED unset for the initial rollout, then use a staging Worker and isolated accounts for device verification. Photos require signed-in accepted friends, separate sending and receiving preferences, and fresh authorization on both ends. Current production has not changed. P01 stability work remains in progress.
+
+## P03 local candidate
+
+Version 0.2.64-prototype. See [PHASE_3_REPORT.md](PHASE_3_REPORT.md), [SECURITY_FINDINGS.md](SECURITY_FINDINGS.md) and [BACKEND_COST_MODEL.md](BACKEND_COST_MODEL.md). Apply `backend/p03-live-authority.sql` to isolated D1 before testing the Worker. Keep `LIVE_AUTHORITY_ENABLED` and `DISABLE_LEGACY_RESULTS` off wherever existing clients are still used. Next migrate the controller's readiness, commit/reveal, synchronized presentation and private/random recovery to the revisioned endpoint. Keep production photos off. P01, P02 and P03 are still in progress.

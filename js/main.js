@@ -71,7 +71,7 @@ function showFatal(e) {
 }
 globalThis.addEventListener?.('error', ev => showFatal(ev.error || ev.message));
 globalThis.addEventListener?.('unhandledrejection', ev => showFatal(ev.reason));
-const SIM = new URLSearchParams(location.search).has('sim');   // ?sim=1: no camera, set the hand by tapping (for testing)
+const SIM = DEVELOPMENT_TOOLS && new URLSearchParams(location.search).has('sim');   // ?sim=1: no camera, set the hand by tapping (for testing)
 const PROTOCOL = 2;
 let peerLightning=false, lightningPlayed=false, lightningScored=false;
 
@@ -708,7 +708,7 @@ const notifications=new InviteNotifications(service,{onInvite:(id,{opened,kind='
   else if(inGame)showBanner('FRIEND INVITE','Open Friends after this match.',3500);
 }});
 let peerContactCard=null,myContactCard=null;
-function syncIdentity(user){if(privacy.session&&privacy.session.account!==user?.id)privacy.close();if(!user?.name)return;$('nameInput').value=user.name;store.set('ff-name',user.name);renderWho();}
+function syncIdentity(user){updateRejoin();if(privacy.session&&privacy.session.account!==user?.id)privacy.close();if(!user?.name)return;$('nameInput').value=user.name;store.set('ff-name',user.name);renderWho();}
 function refreshMatchFriends(){const name=me&&matchKind!=='computer'?names[other(me)]:null;matchFriends.set(name?{name,...(matchKind==='random'?{match:serverMatchId}:{room:roomCodeRaw,card:peerContactCard})}:null);$('inviteFriendsBtn').hidden=matchKind!=='private'||me!=='host'||!!names.guest||!!pendingGuest;}
 function rememberFriendFighter(id){
   const owner=service.user?.id;
@@ -1488,13 +1488,13 @@ function resumableFight(){
 
 function saveSession() {
   if (matchKind !== 'private' || !roomCodeRaw || turnBasedDraft || !me || (me === 'guest' && !link?.token)) return;
-  store.set(SESSION_KEY, JSON.stringify({ role: me, code: roomCodeRaw, token: link?.token || null, names,serverMatchId,friendOpponentId,serverMatchUsed,skipPrivateIdle,settings,flags,opponentFighter,fighterLook,live:resumableFight(),t: Date.now() }));
+  store.set(SESSION_KEY, JSON.stringify({ owner:service.user?.id??null, role: me, code: roomCodeRaw, token: link?.token || null, names,serverMatchId,friendOpponentId,serverMatchUsed,skipPrivateIdle,settings,flags,opponentFighter,fighterLook,live:resumableFight(),t: Date.now() }));
 }
 function clearSession() { try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ } updateRejoin(); }
 function loadSession() {
   try {
     const x = JSON.parse(store.get(SESSION_KEY) || 'null');
-    if (!x || (x.role !== 'host' && x.role !== 'guest') || x.code?.length !== CODE_LEN || (x.token ? !validToken(x.token) : x.role !== 'host') || Date.now() - x.t > SESSION_MAX_AGE) return null;
+    if (!x || (Object.hasOwn(x,'owner')&&x.owner!==(service.user?.id??null)) || (x.role !== 'host' && x.role !== 'guest') || x.code?.length !== CODE_LEN || (x.token ? !validToken(x.token) : x.role !== 'host') || Date.now() - x.t > SESSION_MAX_AGE) return null;
     return { role: x.role, code: cleanCode(x.code), token: x.token || null, names: { host: sanitizeName(x.names?.host, 20), guest: sanitizeName(x.names?.guest, 20) },serverMatchId:MATCH_ID.test(x.serverMatchId||'')?x.serverMatchId:null,friendOpponentId:MATCH_ID.test(x.friendOpponentId||'')?x.friendOpponentId:null,serverMatchUsed:!!x.serverMatchUsed,skipPrivateIdle:x.skipPrivateIdle===true,settings:x.settings?normalizeSettings(x.settings):null,flags:x.flags,opponentFighter:x.opponentFighter,fighterLook:x.fighterLook,live:x.live };
   } catch { return null; }
 }

@@ -9,7 +9,7 @@ const clean=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).
 const DEFAULT=normalizeSettings({});
 export async function cleanQueue(db){
  const t=now();await db.batch([
-  q(db,"UPDATE matches SET state='abandoned',winner=NULL WHERE id IN (SELECT id FROM queue_pairs WHERE expires<? AND state<>'cancelled') AND state IN ('pending','active')",t),
+  q(db,"UPDATE matches SET state='abandoned',winner=NULL WHERE id IN (SELECT id FROM queue_pairs WHERE expires<? AND state<>'cancelled') AND state IN ('pending','active') AND NOT EXISTS(SELECT 1 FROM live_authority WHERE match_id=matches.id)",t),
   q(db,"UPDATE queue_pairs SET state='cancelled' WHERE expires<?",t),
   q(db,"DELETE FROM queue_tickets WHERE (pair_id IS NULL AND expires<?) OR pair_id IN (SELECT id FROM queue_pairs WHERE state='cancelled') OR (pair_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM queue_pairs WHERE id=queue_tickets.pair_id))",t),
   q(db,'DELETE FROM queue_pairs WHERE expires<?',t-86400)
@@ -42,7 +42,7 @@ export async function handleQueue(path,method,data,user,db){
   need(clean(data,['client']),400,'Invalid cancellation');
   if(own.pair_id)await db.batch([
    q(db,"UPDATE queue_pairs SET state='cancelled',expires=? WHERE id=?",now(),own.pair_id),
-   q(db,"UPDATE matches SET state='abandoned',winner=NULL WHERE id=? AND state IN ('pending','active')",own.pair_id),
+   q(db,"UPDATE matches SET state='abandoned',winner=NULL WHERE id=? AND state IN ('pending','active') AND NOT EXISTS(SELECT 1 FROM live_authority WHERE match_id=matches.id)",own.pair_id),
    q(db,'DELETE FROM queue_tickets WHERE pair_id=?',own.pair_id)
   ]);else await q(db,'DELETE FROM queue_tickets WHERE player=? AND client=?',user.id,data.client).run();
   return{ok:true};

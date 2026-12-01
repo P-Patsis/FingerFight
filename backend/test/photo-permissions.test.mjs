@@ -50,6 +50,7 @@ test('photo grants require registered participants, accepted friendship and an e
   env.PHOTO_SHARING_ENABLED='true';
   assert.equal((await a.request(path,'POST',data)).allowShare,false);
   const peer={...data,key:data.peer,peer:data.key,share:false,receive:true,revision:uuid()};
+  assert.equal((await b.request(path,'POST',{...peer,key:'C'.repeat(87)})).allowReceive,false,'an unmatched peer key has no grant');
   assert.equal((await b.request(path,'POST',peer)).allowReceive,true);
   assert.equal((await a.request(path,'POST',data)).allowReceive,false);
   assert.equal((await a.request(path,'POST',data)).allowShare,true);
@@ -102,7 +103,7 @@ test('two independent privacy clients exchange an ephemeral directional snapshot
       const grant=await account.request(...args);
       return leaseCaps[index]?{...grant,leaseMs:Math.min(grant.leaseMs,leaseCaps[index])}:grant;
     },changed(){},error:error=>failures.push(error),
-      send(packet){wire.push(packet);if(nativeSend)nativeSend(index,packet);else if(packet.t!=='snapshot-photo')void sessions[1-index].receive(structuredClone(packet));}}));
+      send(packet){wire.push(packet);if(nativeSend&&packet.t!=='snapshot-photo')nativeSend(index,packet);else if(!nativeSend&&packet.t!=='snapshot-photo')void sessions[1-index].receive(structuredClone(packet));}}));
   }
   const [host,guest]=sessions, prefs=[{share:true,receive:false},{share:false,receive:true}];
   await Promise.all(sessions.map((session,i)=>session.open({kind:'private',match,account:[a,b][i].id,side:i?'guest':'host'},prefs[i])));
@@ -114,12 +115,24 @@ test('two independent privacy clients exchange an ephemeral directional snapshot
   await host.reveal(ticket);
   const packet=wire.find(m=>m.t==='snapshot-photo');
   assert.ok(packet);
+  await guest.receive(packet);
+  assert.ok(!guest.photo(ticket,false),'hidden before reveal');
+  // Hold the genuine packet while exercising the authenticated envelope.
+  guest.session.queued.delete(ticket);
+  await guest.reveal(ticket);
+  const flip=(body,index)=>body.slice(0,index)+(body[index]==='A'?'B':'A')+body.slice(index+1);
+  await guest.receive({...packet,match:crypto.randomUUID()});
+  await guest.reveal('test-round-2');
+  await guest.receive({...packet,ticket:'test-round-2'});
+  await guest.receive({...packet,body:flip(packet.body,0)});
+  await guest.receive({...packet,body:flip(packet.body,packet.body.length-3)});
+  assert.equal(failures.splice(0).length,3,'altered associated data, ciphertext and tag fail authentication');
+  assert.ok(!guest.photo(ticket,false));
   if(nativeSend){
+    nativeSend(0,packet);
     for(let i=0;i<50&&!nativeDeliveries.includes('snapshot-photo');i++)await pause(20);
     assert.ok(nativeDeliveries.includes('snapshot-photo'));
   }else await guest.receive(packet);
-  assert.ok(!guest.photo(ticket,false),'hidden before reveal');
-  await guest.reveal(ticket);
   for(let i=0;i<30&&!guest.photo(ticket,false);i++)await pause(20);
   assert.equal(guest.photo(ticket,false),image);
   leaseCaps[1]=35;
@@ -134,9 +147,9 @@ test('two independent privacy clients exchange an ephemeral directional snapshot
   assert.ok(!guest.photo(ticket,false),'the old revision remains invalid even after renewal');
   await DB.prepare('UPDATE photo_permissions SET expires=0 WHERE player_id=?').bind(a.id).run();
   await guest.check(guest.session,true);
-  assert.equal(guest.photo(ticket,false),null,'expired sender permission removes the photo');
+  assert.ok(!guest.photo(ticket,false),'expired sender permission removes the photo');
   await guest.receive(packet);
-  assert.equal(guest.photo(ticket,false),null);
+  assert.ok(!guest.photo(ticket,false));
   await host.check(host.session,true);
   await guest.check(guest.session,true);
   assert.ok(!JSON.stringify(wire).includes(image),'cleartext photos stay outside the wire');

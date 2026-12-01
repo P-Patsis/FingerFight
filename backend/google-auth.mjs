@@ -46,6 +46,7 @@ export async function googleAuthRoute(path,db,data,env,issue){
    const own=await q(db,'SELECT subject FROM google_identities WHERE user_id=?',creator.id).first();need(!own||own.subject===h.subject,409,'This profile already has a Google account');
    await q(db,'INSERT OR IGNORE INTO google_identities(subject,user_id) VALUES(?,?)',h.subject,creator.id).run();identity={user_id:creator.id};
   }else if(!identity){
+   need(env.DISABLE_ACCOUNT_CREATION!=='true',503,'Account creation unavailable');
    need(!creator.registered,409,'Profile changed; start sign-in again');
    await db.batch([q(db,'INSERT OR IGNORE INTO google_identities(subject,user_id) SELECT ?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND registered=0)',h.subject,creator.id,creator.id),q(db,'UPDATE users SET registered=1 WHERE id=? AND EXISTS(SELECT 1 FROM google_identities WHERE subject=? AND user_id=?)',creator.id,h.subject,creator.id),q(db,'DELETE FROM sessions WHERE user_id=? AND EXISTS(SELECT 1 FROM google_identities WHERE subject=? AND user_id=?)',creator.id,h.subject,creator.id)]);
    identity=await q(db,'SELECT user_id FROM google_identities WHERE subject=?',h.subject).first();
