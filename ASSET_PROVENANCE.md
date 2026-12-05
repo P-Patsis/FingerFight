@@ -16,3 +16,13 @@
 No specific incompatible asset licence was established. The candidate retains
 existing outfits, audio and illustrations. Review the named inspiration/likeness
 and any unresolved promotional assets before publication.
+
+## P04 staging closure review
+
+- **Circuit runner** (fighter preset `digital`). The former direct film-title label combined with dark glasses, a dark coat and a long-haired face created the strongest association. The preset now uses an original name, a coloured visor, and plum/gold clothing. Existing saved outfit IDs remain usable. The standalone hair option is generically named and can still be freely combined.
+- **Gauntlet** (hand `gauntlet`). The gold articulated glove can suggest the Infinity Gauntlet if combined with multicoloured gems. Keep the armour silhouette. If clearance flags it, use a steel finish and a single offset emblem, and avoid a six-stone layout in promotions.
+- **Toy brick** (hand `toybrick`). Studded blocks can suggest a construction-toy trade dress. No brand label is used. Preserve the interlocking-block concept. If flagged, use irregular square fasteners rather than regular round studs and avoid real brand packaging.
+- **Knuckle claws** (item `knuckleclaws`). The specific combination of three silver knuckle blades suggests a named comic character. Keep the attachment option. If flagged, use unequal ceramic blades or a single wrist-mounted blade and avoid that character's costume palette in promo art.
+- **Claws, long claws, hook, knight, retro comics and neon racer**. Common genre motifs in isolation. Keep existing ids and designs. Review actual screenshots against references before selecting promotional combinations.
+
+This assessment identifies visual associations and potential clearance work. It does not determine infringement or trademark availability.

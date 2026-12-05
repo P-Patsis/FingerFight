@@ -8,6 +8,8 @@ if (uploadValues.any { it != null && !it.isEmpty() } && !hasUploadSigning) {
     throw new GradleException('Provide all four FF_UPLOAD_* signing environment variables, or none for an unsigned bundle.')
 }
 
+def stagingBuild = System.getenv('FF_ANDROID_STAGING') == '1'
+
 android {
     namespace = "io.github.ppatsis.fingerfight"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -15,8 +17,10 @@ android {
         applicationId "io.github.ppatsis.fingerfight"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 77
-        versionName "0.2.66-prototype"
+        versionCode 78
+        versionName "0.2.67-prototype"
+        manifestPlaceholders = [ffLabel: stagingBuild ? "Finger Fight Staging" : "@string/app_name", ffScheme: stagingBuild ? "fingerfight-stage" : "fingerfight",
+            ffJoinHost: stagingBuild ? "fingerfight-stage.fingerfight-ppatsis.workers.dev" : "fingerfight-api.fingerfight-ppatsis.workers.dev"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -36,7 +40,7 @@ android {
         debug { storeFile file("../../.android-tools/debug.keystore") }
     }
     buildTypes {
-        debug { applicationIdSuffix ".debug" }
+        debug { applicationIdSuffix stagingBuild ? ".staging" : ".debug" }
         release {
             debuggable false
             if (hasUploadSigning) signingConfig signingConfigs.upload
@@ -68,7 +72,7 @@ apply from: 'capacitor.build.gradle'
 
 try {
     def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
+    if (!stagingBuild && servicesJSON.text) {
         apply plugin: 'com.google.gms.google-services'
     }
 } catch(Exception e) {

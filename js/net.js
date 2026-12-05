@@ -1,3 +1,4 @@
+import { STAGING } from './service-config.js';
 // Two-player link over PeerJS (WebRTC data channel). The public PeerJS server only introduces the two phones;
 // after that, messages go phone to phone. `Peer` is the global from vendor/peerjs.min.js.
 //
@@ -8,7 +9,7 @@
 import { STUN_SERVERS, turnServers } from './ice.js';
 import {RelayRenewal} from './relay-renewal.js';
 
-const PRIVATE = 'ffight-p-';
+const PRIVATE = STAGING ? 'ffight-stage-p-' : 'ffight-p-';
 const RANDOM = 'ffight-r-';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 32 symbols, no 0/O/1/I
 const MAX_MESSAGE_CHARS = 200_000;                      // a photo is ~20k; anything huge is ignored

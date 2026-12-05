@@ -289,8 +289,8 @@ test('mobility, props and body size combine, and helmet eyes are above the helme
   const spartan=fighterSVG('host',FIGHTER_PRESETS.spartan);
   assert.match(spartan,/fighter-custom-eyes/);
   assert.match(spartan,/fighter-fitted-hat[\s\S]*translate\(49 42\)/);
-  assert.equal(FIGHTER_PRESETS.digital.headStyle,'runner');
-  assert.equal(FIGHTER_PRESETS.digital.glasses,'sun');
+  assert.equal(FIGHTER_PRESETS.digital.headStyle,'visor');
+  assert.equal(FIGHTER_PRESETS.digital.glasses,undefined);
   assert.deepEqual(cleanFighterLook({bodySize:400,mobility:'constructor',prop:'__proto__'}),{});
 });
 

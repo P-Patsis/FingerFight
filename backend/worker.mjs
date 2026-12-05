@@ -42,10 +42,11 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
    if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
    const url=new URL(req.url),path=url.pathname.replace(/\/$/,''),db=env.DB,method=req.method;
    if((path==='/auth/google'||path==='/auth/google.js')&&method==='GET')return new Response(path.endsWith('.js')?GOOGLE_SCRIPT:GOOGLE_PAGE,{headers:{'Content-Type':path.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cross-Origin-Opener-Policy':'unsafe-none','Content-Security-Policy':"default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://accounts.google.com; frame-src https://accounts.google.com; base-uri 'none'; frame-ancestors 'none'"}});
-   if(method==='GET'&&path==='/.well-known/assetlinks.json')return new Response(JSON.stringify(JOIN_APP_LINKS),{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=300'}});
+   if(method==='GET'&&path==='/.well-known/assetlinks.json')return new Response(JSON.stringify(env.STAGING==='true'?JOIN_APP_LINKS.map(link=>({...link,target:{...link.target,package_name:'io.github.ppatsis.fingerfight.staging'}})):JOIN_APP_LINKS),{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=300'}});
    if(method==='GET'&&(path==='/join'||path==='/join.js')){
     const script=path.endsWith('.js');
-    return new Response(script?JOIN_SCRIPT:JOIN_PAGE,{headers:{
+    const body=script&&env.STAGING==='true'?JOIN_SCRIPT.replace('https://p-patsis.github.io/FingerFight/',requestUrl.origin+'/').replaceAll('fingerfight:', 'fingerfight-stage:').replace('scheme=fingerfight;', 'scheme=fingerfight-stage;'):script?JOIN_SCRIPT:JOIN_PAGE;
+    return new Response(body,{headers:{
      'Content-Type':script?'text/javascript; charset=utf-8':'text/html; charset=utf-8',
      'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
      'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -207,7 +208,7 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
     return out({side:row.host===u.id?'host':'guest',leaseMs:other?Math.max(0,Math.min(6500,(other.expires-now())*1000)):0,peerRevision:other?.revision,allowShare:!!(share&&other?.receiving),allowReceive:!!(receive&&other?.sharing)});
    }
    const match=path.match(/^\/matches\/([a-f0-9-]{36})(?:\/(accept|turn|cancel|result|concede))?$/);
-   if(match){let m=await q(db,'SELECT * FROM matches WHERE id=? AND (host=? OR guest=?)',match[1],u.id,u.id).first();need(m&&!await q(db,'SELECT 1 FROM async_matches WHERE id=?',m.id).first(),404,'Match not found');await q(db,"UPDATE queue_pairs SET expires=? WHERE id=? AND state='connected'",now()+120,m.id).run();await allowedPair(db,m.host,m.guest);
+   if(match){let m=await q(db,'SELECT * FROM matches WHERE id=? AND (host=? OR guest=?)',match[1],u.id,u.id).first();need(m&&!await q(db,'SELECT 1 FROM async_matches WHERE id=?',m.id).first(),404,'Match not found');await allowedPair(db,m.host,m.guest);
     if(method==='POST'&&['result','concede','cancel','turn'].includes(match[2])){
      const owned=await q(db,'SELECT 1 FROM live_authority WHERE match_id=?',m.id).first();
      const legacyDisabled=env.DISABLE_LEGACY_RESULTS==='true'&&match[2]!=='cancel';

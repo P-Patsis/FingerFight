@@ -8,7 +8,7 @@ import { arenaThumbnail, panoramaHTML } from './arena-art.js';
 import { arenaTrack, arenaFrameTheme, playableArena, PLAYABLE_ARENAS } from './arena-catalog.js';
 import {MatchFriends} from './match-friends.js';
 import {FriendInvites} from './friend-invites.js';
-import { API_URL, ACCOUNTS_ENABLED } from './service-config.js';
+import { API_URL, ACCOUNTS_ENABLED, STAGING } from './service-config.js';
 import { bindStickyScroll, revealStickyControl } from './panel-scroll.js';
 import { initialFavourites } from './preferences.js';
 import { DeadlineQueue, CAMERA_READY_TIMEOUT_MS, synchronizedStart } from './round-clock.js';
@@ -858,7 +858,7 @@ $('accountOptions').ontoggle=()=>{
 globalThis.addEventListener?.('ff-app-url',async event=>{
   try {
     const raw=event.detail?.url;
-    const parsed=new URL(raw),turn=cleanTurnCode(parsed.protocol==='fingerfight:'&&parsed.host==='join'?parsed.searchParams.get('turn'):
+    const parsed=new URL(raw),turn=cleanTurnCode(parsed.protocol===(STAGING?'fingerfight-stage:':'fingerfight:')&&parsed.host==='join'?parsed.searchParams.get('turn'):
       parsed.origin===API_URL&&parsed.pathname==='/join'?new URLSearchParams(parsed.hash.slice(1)).get('turn'):null);
     if(turn){showJoinPanel({turn});return;}
     const joinLink=privateRoomFromURL(raw);
@@ -878,7 +878,7 @@ globalThis.addEventListener?.('ff-app-url',async event=>{
 function privateRoomFromURL(raw){
   try{
     const url=new URL(raw),fragment=new URLSearchParams(url.hash.slice(1));
-    const room=url.protocol==='fingerfight:'&&url.host==='join'?url.searchParams.get('room'):
+    const room=url.protocol===(STAGING?'fingerfight-stage:':'fingerfight:')&&url.host==='join'?url.searchParams.get('room'):
       url.origin===API_URL&&url.pathname==='/join'?fragment.get('room'):null;
     return /^[A-HJ-NP-Z2-9]{16}$/.test(room||'')?room:null;
   }catch{return null;}
@@ -886,7 +886,7 @@ function privateRoomFromURL(raw){
 function friendFromURL(raw){
   try{
     const url=new URL(raw);
-    const code=url.protocol==='fingerfight:'&&url.host==='join'?url.searchParams.get('friend'):
+    const code=url.protocol===(STAGING?'fingerfight-stage:':'fingerfight:')&&url.host==='join'?url.searchParams.get('friend'):
       new URLSearchParams(url.hash.slice(1)).get('friend');
     return /^[A-Z0-9_-]{12}$/.test(code||'')?code:null;
   }catch{return null;}
@@ -1221,13 +1221,7 @@ async function measurePrivateJoin(room,code,timeout,mode){
   try{
     await room.join(privateId(code),timeout);
     matchTrace('join-connected',null,{mode,elapsedMs:Math.round(performance.now()-started)});
-    const pc=room.conn?.peerConnection;
-    if(pc?.getStats)void pc.getStats().then(report=>{
-      if(link!==room)return;
-      const transport=[...report.values()].find(entry=>entry.selectedCandidatePairId);
-      const pair=transport&&report.get(transport.selectedCandidatePairId);
-      if(pair)matchTrace('join-transport',null,{mode,local:report.get(pair.localCandidateId)?.candidateType,remote:report.get(pair.remoteCandidateId)?.candidateType});
-    }).catch(error=>matchTrace('join-transport-stats-failure',error));
+
   }catch(error){
     matchTrace('join-failed',null,{mode,elapsedMs:Math.round(performance.now()-started),code:error.message});
     throw error;
@@ -1407,7 +1401,23 @@ const pictureOf = m => {
   return picture;
 };
 
+function traceSelectedTransport(room){
+  const pc=room?.conn?.peerConnection;
+  if(!pc?.getStats)return;
+  void pc.getStats().then(report=>{
+    if(link!==room||room.conn?.peerConnection!==pc)return;
+    const entries=[...report.values()];
+    const transport=entries.find(entry=>entry.selectedCandidatePairId);
+    const pair=transport?report.get(transport.selectedCandidatePairId):
+      entries.find(entry=>entry.type==='candidate-pair'&&entry.nominated&&entry.state==='succeeded');
+    const local=report.get(pair?.localCandidateId)?.candidateType;
+    const remote=report.get(pair?.remoteCandidateId)?.candidateType;
+    matchTrace('selected-transport',null,{local,remote,mode:local==='relay'||remote==='relay'?'relay':local&&remote?'direct':'unknown'});
+  }).catch(error=>matchTrace('transport-stats-unavailable',error));
+}
 function onLinkOpen() {
+  matchTrace('channel-open');
+  traceSelectedTransport(link);
   if (me === 'guest') send({ t: 'hello', v: PROTOCOL, kind: matchKind, cameraClock:1,inputAck:1,idleFive:true,lightning:2,normalCommit:1, skipIdle:true, name: names.guest, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), token: link?.token || undefined, pair: link?.pairProof?.() });
   if (me === 'host') {                                     // a connection that never says hello must not hog the room
     clearTimeout(helloTimer);
@@ -1589,6 +1599,7 @@ function onReconnected() {
   if(rejoinInFlight&&!inGame)return;
   netBadge('');
   matchTrace('transport-restored');
+  traceSelectedTransport(link);
   if(inGame&&!round?.resolved)cameraFrame('remote','hidden');
   if(peerInputAck&&round&&['guess','waiting','result'].includes(round.phase)){
     sendPeerCheckpoint();
@@ -4599,6 +4610,7 @@ function parkMatchCamera(){
 
 function releaseCamera() {
   if (!cam || SIM) return;
+  if(cam.stream)matchTrace('camera-release');
   cam.release();
   cam.onFrame = null;
   cam.debug = false;
@@ -4612,20 +4624,40 @@ function releaseCamera() {
 
 const MATCH_DIAGNOSTICS_LIMIT=180;
 const matchDiagnostics=[];
-const diagnosticSession=crypto.randomUUID();
+const diagnosticFields={
+  local:['host','srflx','prflx','relay'],remote:['host','srflx','prflx','relay'],
+  mode:['direct','relay','unknown'],side:['host','guest'],
+  state:['new','checking','connected','completed','disconnected','failed','closed'],
+  winner:['host','guest'],reason:['closed','error','silence','timeout','disconnected'],
+};
 function matchTrace(event,error,details){
-  const entry={at:Date.now(),session:diagnosticSession,match:serverMatchId,side:me,
-    round:round?.n,phase:round?.phase,ticket:round?.ticket,event,...(details||{}),...(error?{error:error.name||'Error'}:{})};
+  const entry={at:Date.now(),kind:matchKind,side:me,round:round?.n,phase:round?.phase,event};
+  for(const key of ['elapsedMs','wallMs','remainingMs','damage']){
+    if(Number.isFinite(details?.[key]))entry[key]=Math.round(details[key]);
+  }
+  for(const [key,allowed] of Object.entries(diagnosticFields)){
+    if(allowed.includes(details?.[key]))entry[key]=details[key];
+  }
+  if(error)entry.error=['AbortError','NotAllowedError','NotFoundError','NotReadableError','TypeError','NetworkError'].includes(error.name)?error.name:'Error';
   matchDiagnostics.push(entry);
   if(matchDiagnostics.length>MATCH_DIAGNOSTICS_LIMIT)matchDiagnostics.shift();
   if(error)console.warn('[FingerFight]',entry);
 }
 runtimeTrace=matchTrace;
-$('copyMatchDiagnostics').hidden=!matchDebug;
-$('copyMatchDiagnostics').onclick=async()=>{
-  try{await navigator.clipboard.writeText(JSON.stringify(matchDiagnostics,null,2));$('copyMatchDiagnostics').textContent='Diagnostics copied';}
-  catch(error){matchTrace('clipboard-unavailable',error);$('copyMatchDiagnostics').textContent='Clipboard unavailable';}
-};
+for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
+  $(id).onclick=async()=>{
+    const report=JSON.stringify({application:'0.2.67-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics},null,2);
+    try{
+      await navigator.clipboard.writeText(report);
+      $(id).textContent='Diagnostics copied';
+    }catch{
+      const anchor=el('a');
+      const blob=URL.createObjectURL(new Blob([report],{type:'application/json'}));
+      anchor.href=blob;anchor.download='finger-fight-diagnostics.json';anchor.click();
+      setTimeout(()=>URL.revokeObjectURL(blob),30000);
+    }
+  };
+}
 
 const usesNormalSeal=active=>!!(peerNormalCommit&&peerInputAck&&active?.synced&&!active.rps&&matchKind!=='computer');
 const commitMatch=()=>matchKind==='private'?roomCodeRaw:serverMatchId||link?.roomId;
@@ -4825,7 +4857,7 @@ function endOfMatch(won) {
   try{matchStats().recordMatch(won,game.termination||'knockout');}
   catch(error){matchTrace('result-stats-write',error);}
   if(round?.synced)saveSession();
-  matchTrace('match-ended-'+(game.termination||'knockout'));
+  matchTrace('match-ended-'+(game.termination||'knockout'),null,{winner:game.winner});
   if(lightningScored&&serverMatchId){
     const status=$('matchRecordStatus');status.hidden=false;status.textContent='Lightning Round result saved on this device.';
   }

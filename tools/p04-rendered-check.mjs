@@ -31,7 +31,7 @@ const server=createServer(async(req,res)=>{
       };
       function nextRoundForFixture(){beginLightning(3,{ticket:'p04-fixture',sent:Date.now()});}
     `;
-    if(path==='/js/service-config.js')body="export const API_URL='';export const ACCOUNTS_ENABLED=false;";
+    if(path==='/js/service-config.js')body="export const API_URL='';export const ACCOUNTS_ENABLED=false;export const STAGING=false;";
     res.setHeader('Content-Type',mime[extname(file)]||'application/octet-stream');
     res.end(body);
   }catch{

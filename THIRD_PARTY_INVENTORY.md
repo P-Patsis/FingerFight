@@ -306,3 +306,23 @@ Gradle `:app:dependencies --configuration releaseRuntimeClasspath` resolved the 
 | `org.jetbrains.kotlinx:kotlinx-coroutines-play-services` | 1.9.0 |
 | `org.jetbrains:annotations` | 23.0.0 |
 | `org.jspecify:jspecify` | 1.0.0 |
+
+### P04 closure evidence
+
+The shipped MediaPipe 0.10.14 WASM was inspected for compiled library
+attribution. The combined notices now include upstream texts for OpenCV
+4.9.0, Eigen 3.4.0, FlatBuffers 23.5.9, Protobuf, Abseil, TensorFlow
+Lite, XNNPACK, ruy and Emscripten. The model remains listed independently
+and its pinned archive digest is checked by the Android export. The upstream
+npm WASM build's exact static-link manifest was unavailable. A generated
+OpenCV configuration string can name host image codecs without proving that
+their binaries are in the shipped WASM. Check exact source/build attribution
+and corresponding source availability before publication.
+
+Native notices now include upstream AndroidX, Firebase, Apache Cordova,
+Kotlin, Kotlin Coroutines and Okio, plus the distinct exact
+`third_party_licenses.txt` resources extracted from resolved Google Play
+services base, basement, tasks, cloud-messaging and stats AARs. This
+preserves those component notices without extending an Apache licence to
+all Google SDK binaries. The complete local text is shipped in both staging
+clients.

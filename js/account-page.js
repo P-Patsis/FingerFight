@@ -1,4 +1,4 @@
-import {API_URL} from './service-config.js';
+import {API_URL, STAGING} from './service-config.js';
 import {credentialJSON,passkeyOptions} from './passkey.js';
 const $=id=>document.getElementById(id),handoff=new URLSearchParams(location.hash.slice(1)).get('handoff');
 history.replaceState(null,'',location.pathname);
@@ -12,6 +12,6 @@ else $('accountPageContinue').onclick=async()=>{
   const registration=options.action==='register',credential=await navigator.credentials[registration?'create':'get']({publicKey:passkeyOptions(options.options,registration)});if(!credential)throw new Error('Sign-in cancelled');
   const result=await call('/auth/native/verify',{handoff,id:options.id,response:credentialJSON(credential)});
   if(!/^[A-Za-z0-9_-]{43}$/.test(result.code||'')||result.handoff!==handoff)throw new Error('Invalid sign-in response');
-  $('accountPageReturn').href='fingerfight://account?handoff='+encodeURIComponent(handoff)+'&code='+encodeURIComponent(result.code);$('accountPageReturn').hidden=false;button.hidden=true;$('accountPageMsg').textContent='Account ready. Tap Return to Finger Fight.';
+  $('accountPageReturn').href=(STAGING?'fingerfight-stage':'fingerfight')+'://account?handoff='+encodeURIComponent(handoff)+'&code='+encodeURIComponent(result.code);$('accountPageReturn').hidden=false;button.hidden=true;$('accountPageMsg').textContent='Account ready. Tap Return to Finger Fight.';
  }catch(e){$('accountPageMsg').textContent=e.name==='NotAllowedError'?'Sign-in cancelled. Tap Continue to try again.':e.message||'Could not sign in';}finally{button.disabled=false;}
 };

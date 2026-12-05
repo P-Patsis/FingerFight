@@ -539,3 +539,7 @@ origin pending separate approved migration. Stage only the game-shell export
 for a future site deployment. Preserve diagnostic tooling in debug builds and
 strip the gesture simulator from release exports. The notice file covers
 third-party work and establishes no new licence for Finger Fight itself.
+
+## P04 closure decisions
+
+Keep the existing GitHub repository, identifiers, Workers account and subdomain. Use Phoenix Padzler Labs and its approved support address on public surfaces. Keep live authority and production photos disabled. Isolate stage browser, API, D1, private room namespace and Android package. Workers Free and the Realtime allowance were confirmed by the owner. The absence of a Realtime hard spending limit means staged relay activation requires separate approval. P05 school pilot will use a separate review before enrolment.

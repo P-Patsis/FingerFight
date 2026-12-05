@@ -8,7 +8,7 @@ const UNAVAILABLE='Online play paused: relay usage could not be verified.';
 function policy(env){
  const start=Date.parse(env.TURN_BUDGET_START),end=Date.parse(env.TURN_BUDGET_END),t=Date.now();
  const cap=Number(env.TURN_BUDGET_BYTES??700_000_000_000),issues=Number(env.TURN_MAX_CREDENTIALS??1000),active=Number(env.TURN_MAX_ACTIVE_CREDENTIALS??20);
- if(!/^\d{4}-\d{2}-\d{2}$/.test(env.TURN_BUDGET_START||'')||!/^\d{4}-\d{2}-\d{2}$/.test(env.TURN_BUDGET_END||'')||!(start<=t&&t<end&&end-start<=32*86400000)||!Number.isSafeInteger(cap)||cap<=0||cap>700_000_000_000||!Number.isSafeInteger(issues)||issues<1||issues>10000||!Number.isSafeInteger(active)||active<1||active>100||!env.DB||!env.TURN_ACCOUNT_ID||!env.TURN_USAGE_API_TOKEN||!env.TURN_KEY_ID||!env.TURN_API_TOKEN||env.TURN_SERVERS_JSON)fail(UNAVAILABLE);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(env.TURN_BUDGET_START||'')||!/^\d{4}-\d{2}-\d{2}$/.test(env.TURN_BUDGET_END||'')||!(start<=t&&t<end&&end-start<=32*86400000)||!Number.isSafeInteger(cap)||cap<=0||cap>700_000_000_000||!Number.isSafeInteger(issues)||issues<1||issues>200000||!Number.isSafeInteger(active)||active<1||active>100||!env.DB||!env.TURN_ACCOUNT_ID||!env.TURN_USAGE_API_TOKEN||!env.TURN_KEY_ID||!env.TURN_API_TOKEN||env.TURN_SERVERS_JSON)fail(UNAVAILABLE);
  const warning=Number(env.TURN_WARN_BYTES??500_000_000_000),elevated=Number(env.TURN_ELEVATED_BYTES??600_000_000_000),
    reserve=Number(env.TURN_RESERVE_PER_SLOT_BYTES??1_000_000_000);
  if(![warning,elevated,reserve].every(Number.isSafeInteger)||warning<0||elevated<warning||reserve<0)fail(UNAVAILABLE);

@@ -102,3 +102,19 @@ L. HONEST LIMITATIONS
 - Remaining risks: stale public files, unresolved rights and notices, relay budget exposure and physical multiplayer/privacy gaps. No production deployment, billing change, photo feature enablement, identity transfer or history rewrite was performed.
 
 ===== FINGER FIGHT PHASE 4 REPORT END =====
+
+## Coordinated staging follow-up
+
+The owner retained the repository, account, identifiers, subdomain and
+peer-driven play. Version 0.2.67-prototype is on an isolated staging Worker with
+its own D1, runtime asset allowlist and separate Android staging package. See
+[STAGING_PLAYTEST.md](STAGING_PLAYTEST.md) for the browser URL, deployment
+operations and physical matrix. Staging uses guest and passkey identities
+without production Google or push configuration. Production was unchanged.
+
+Extended native and WASM notices and recorded remaining build provenance
+limitations. The former Matrix-labelled preset is now Circuit runner.
+The paired SQLite fixture dropped from 44 to 40 changed rows. At 2,500 pairs
+per day that models 100,000 logical changes before D1 index writes or other
+traffic. Stage has a revised 160,000 monthly TURN issue ceiling with relay off.
+School pilot conditions are recorded separately in SCHOOL_PILOT.md.

@@ -26,12 +26,12 @@ async function state(db,user,client){
  const pair=await q(db,'SELECT p.*,m.host,m.guest,m.settings,m.state match_state FROM queue_pairs p JOIN matches m ON m.id=p.id WHERE p.id=?',own.pair_id).first();
  if(pair&&pair.state!=='cancelled'&&pair.match_state==='done')return{state:'finished',peer:own.peer};
  need(pair&&pair.state!=='cancelled'&&pair.match_state!=='abandoned'&&pair.match_state!=='done'&&pair.expires>now(),409,'The other player left; start another search');
- if(pair.state==='connected')await q(db,"UPDATE queue_pairs SET expires=? WHERE id=? AND state='connected' AND expires>?",now()+1800,pair.id,now()).run();
+ if(pair.state==='connected'&&pair.expires<=now()+300)await q(db,"UPDATE queue_pairs SET expires=? WHERE id=? AND state='connected' AND expires>? AND expires<=?",now()+1800,pair.id,now(),now()+300).run();
  const role=pair.host===user?'host':'guest';
  return{state:pair.state==='connected'?'connected':'paired',peer:own.peer,pair:{id:pair.id,key:pair.secret,role,host:pair.host,guest:pair.guest,hostPeer:pair.host_peer,guestPeer:pair.guest_peer,settings:JSON.parse(pair.settings),acknowledged:!!pair.ack_host&&!!pair.ack_guest}};
 }
 export async function handleQueue(path,method,data,user,db){
- need(clean(data,['client','pair'])&&uuid(data.client),400,'Invalid search identifier');if(path==='/queue/join'||path==='/queue/ready')await cleanQueue(db);
+ need(clean(data,['client','pair'])&&uuid(data.client),400,'Invalid search identifier');if(path==='/queue/join')await cleanQueue(db);
  if(path==='/queue/join'&&method==='POST'){
   need(clean(data,['client']),400,'Invalid search request');
   const old=await q(db,'SELECT client FROM queue_tickets WHERE player=?',user.id).first();need(!old||old.client===data.client,409,'Already searching in another tab');
@@ -79,8 +79,7 @@ export async function handleQueue(path,method,data,user,db){
   need(!await q(db,'SELECT 1 FROM blocks WHERE (actor=? AND target=?) OR (actor=? AND target=?)',pair.host,pair.guest,pair.guest,pair.host).first(),403,'This connection is unavailable');
   const col=pair.host===user.id?'ack_host':'ack_guest';
   await db.batch([
-   q(db,`UPDATE queue_pairs SET ${col}=1,expires=? WHERE id=? AND state<>'cancelled'`,now()+1800,data.pair),
-   q(db,"UPDATE queue_pairs SET state='connected' WHERE id=? AND state='pending' AND ack_host=1 AND ack_guest=1",data.pair),
+   q(db,`UPDATE queue_pairs SET ${col}=1, expires=?, state=CASE WHEN ${col==='ack_host'?'ack_guest':'ack_host'}=1 THEN 'connected' ELSE state END WHERE id=? AND state='pending' AND ${col}=0 AND expires>?`,now()+1800,data.pair,now()),
    q(db,"UPDATE matches SET state='active' WHERE id=? AND state='pending' AND EXISTS(SELECT 1 FROM queue_pairs WHERE id=? AND state='connected')",data.pair,data.pair)
   ]);
   return state(db,user.id,data.client);

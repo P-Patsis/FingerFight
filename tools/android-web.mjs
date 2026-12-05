@@ -1,3 +1,4 @@
+import {configureStagingClient} from './staging-target.mjs';
 import { disableDevelopmentTools } from './release-web.mjs';
 // Assemble only the public game shell, never the backend or repository files.
 import { mkdir, copyFile, readFile, writeFile, cp, rm, access } from 'node:fs/promises';
@@ -24,7 +25,9 @@ await writeFile(hands, (await readFile(hands, 'utf8'))
   .replace("'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14'", "new URL('../vendor/vision', import.meta.url).href")
   .replace("'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'", "new URL('../vendor/vision/hand_landmarker.task', import.meta.url).href"));
 // Developer controls are available in the prototype, disabled in Play bundles.
-const release=process.env.FF_ANDROID_RELEASE==='1';
+const staging=process.env.FF_ANDROID_STAGING==='1';
+if(staging)await configureStagingClient(out);
+const release=staging||process.env.FF_ANDROID_RELEASE==='1';
 if (release) await disableDevelopmentTools(out);
 else await writeFile(new URL('js/dev-tools.js',out),
   'export const DEVELOPMENT_TOOLS = true;\nexport const PLAYTEST_UNLOCKS = true;\n');
@@ -33,7 +36,7 @@ await writeFile(main, (await readFile(main, 'utf8')).replace("if (typeof navigat
 console.log('Android web shell assembled; local hand model; no service worker.');
 
 await copyFile(new URL('../node_modules/@capacitor/core/dist/capacitor.js', import.meta.url), new URL('vendor/capacitor.js', out));
-let pushConfigured=false;try{await access(new URL('../android/app/google-services.json',import.meta.url));pushConfigured=true;}catch{}
+let pushConfigured=false;if(!staging)try{await access(new URL('../android/app/google-services.json',import.meta.url));pushConfigured=true;}catch{}
 await writeFile(new URL('js/android-runtime.js',out),'window.FF_ANDROID_PUSH_CONFIGURED = '+pushConfigured+';\n'+await readFile(new URL('android-runtime.js',import.meta.url),'utf8'));
 const index = new URL('index.html', out);
 await writeFile(index, (await readFile(index, 'utf8')).replace('</body>', '<script src="vendor/capacitor.js"></script><script type="module" src="js/android-runtime.js"></script></body>'));

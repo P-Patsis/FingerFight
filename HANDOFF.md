@@ -172,3 +172,7 @@ validation of the 0.2.66 fixes remain open.
 Run `node tools/p04-rendered-check.mjs` with a local headless Firefox
 Marionette session and `FF_MARIONETTE_PORT` as needed. The harness uses
 synthetic camera frames and local fixture identities.
+
+## Coordinated staging
+
+Use [STAGING_PLAYTEST.md](STAGING_PLAYTEST.md) and [SCHOOL_PILOT.md](SCHOOL_PILOT.md). Staging uses passkeys and guest identities. Start with direct rooms, a small adult cohort and disabled snapshots/relay. The setup records the bounded adult snapshot window and owner approvals needed for a real relay test. Release checks still require physical evidence.

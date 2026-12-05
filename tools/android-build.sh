@@ -4,8 +4,9 @@ cd "$(dirname "$0")/.."
 variant="${1:-debug}"
 case "$variant" in
   debug) export FF_ANDROID_RELEASE=0 ;;
+  staging) export FF_ANDROID_STAGING=1 FF_ANDROID_RELEASE=0 ;;
   bundle) export FF_ANDROID_RELEASE=1 ;;
-  *) printf 'Usage: %s [debug|bundle]\n' "$0" >&2; exit 2 ;;
+  *) printf 'Usage: %s [debug|staging|bundle]\n' "$0" >&2; exit 2 ;;
 esac
 export npm_config_cache="$PWD/.git/npm-cache"
 export GRADLE_USER_HOME="$PWD/.android-tools/gradle-home"
@@ -36,7 +37,9 @@ if [ "$variant" = bundle ]; then
   printf 'Bundle: %s/%s\n' "$PWD" "$bundle_output"
 else
   (cd android && ./gradlew "${gradle_args[@]}" --no-daemon assembleDebug)
-  cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/FingerFight-debug.apk
-  node tools/android-verify-apk.mjs
-  printf 'APK: %s/artifacts/FingerFight-debug.apk\n' "$PWD"
+  apk_output=artifacts/FingerFight-debug.apk
+  if [ "$variant" = staging ]; then apk_output=artifacts/FingerFight-staging.apk; fi
+  cp android/app/build/outputs/apk/debug/app-debug.apk "$apk_output"
+  node tools/android-verify-apk.mjs "$apk_output"
+  printf 'APK: %s/%s\n' "$PWD" "$apk_output"
 fi

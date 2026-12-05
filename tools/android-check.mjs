@@ -16,7 +16,7 @@ assert.ok((await stat(new URL('vendor/vision/hand_landmarker.task', root))).size
 assert.ok((await stat(new URL('vendor/vision/wasm/vision_wasm_internal.wasm', root))).size > 1_000_000);
 assert.match(await read('js/main.js'), /if \(false && typeof navigator/);
 assert.match(await read('js/main.js'), /API_URL \+ '\/join'/);
-assert.match(await read('js/dev-tools.js'), new RegExp('PLAYTEST_UNLOCKS = '+(process.env.FF_ANDROID_RELEASE!=='1')));
+assert.match(await read('js/dev-tools.js'), new RegExp('PLAYTEST_UNLOCKS = '+(process.env.FF_ANDROID_RELEASE!=='1'&&process.env.FF_ANDROID_STAGING!=='1')));
 assert.match(await read('index.html'), /js\/android-runtime.js/);
 assert.match(await read('css/style.css'), /var\(--safe-area-inset-top, 0px\)/);
 const top = await readdir(root);

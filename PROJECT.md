@@ -41,3 +41,7 @@ the dialog on lifecycle and account changes, and makes the results fighter
 viewport explicit inside the sticky player column. The two role labels now
 identify the local and opposing player separately. The offensive gesture
 text changed without changing recognition.
+
+## P04 closure staging
+
+0.2.67-prototype is the isolated staging candidate. Both browser and Android target the staging Worker and D1. The staging APK has a separate package and link scheme. See [STAGING_PLAYTEST.md](STAGING_PLAYTEST.md) for deployment, paired-device tests and diagnostics.

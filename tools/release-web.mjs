@@ -1,4 +1,4 @@
-import {readFile, writeFile} from 'node:fs/promises';
+import {readFile, writeFile, rm} from 'node:fs/promises';
 
 export async function disableDevelopmentTools(root) {
   await writeFile(new URL('js/dev-tools.js', root),
@@ -12,8 +12,13 @@ export async function disableDevelopmentTools(root) {
   await writeFile(main, source
     .replace(/^const SIM = DEVELOPMENT_TOOLS.*$/m, 'const SIM = false;')
     .replace('{ HandCam, SimCam }', '{ HandCam }')
+    .replace("import { createDebugPanel } from './debug.js';", 'const createDebugPanel = () => null;')
     .replaceAll(/SIM\s*\?\s*new SimCam\(\)\s*:\s*/g, ''));
 
+  await rm(new URL('js/debug.js',root));
+  const sw=new URL('sw.js',root);
+  const serviceWorker=await readFile(sw,'utf8').catch(error=>{if(error.code!=='ENOENT')throw error;return null;});
+  if(serviceWorker)await writeFile(sw,serviceWorker.replace(" 'js/debug.js',", ''));
   const hands = new URL('js/hands.js', root);
   const tracker = await readFile(hands, 'utf8');
   const simulator = tracker.indexOf('/** Stand-in for the camera:');

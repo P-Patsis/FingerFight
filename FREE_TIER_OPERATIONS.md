@@ -57,3 +57,17 @@ product-specific hard controls in Billing. An alert, a staging Worker cap, or
 a Workers spending limit is no guarantee against Realtime overage. Keep Realtime
 issuance disabled pending the approved account review if zero billable usage is
 required. [Cloudflare Realtime TURN FAQ](https://developers.cloudflare.com/realtime/turn/faq/)
+
+## Staging closure
+
+Owner dashboard confirmed Workers Free, Realtime active with 1,000 GB included
+and zero displayed billable usage at inspection, a registered payment method,
+and no exposed hard Realtime spending limit. Staging sets
+`TURN_MAX_CREDENTIALS=160000` and retains the 700 GB admission ceiling, 20
+active credential slots, per-account safeguards and fail-closed analytics.
+Staging deploys with issuance and random matchmaking off. This change neither
+modifies the production cap nor permits stage relay charges. An approved relay
+test should use a much lower temporary issue/slot cap, separate key and a live
+minute monitor. Analytics in the current implementation read TURN usage
+account-wide; separately watch shared SFU consumption in billing because it
+draws from the same allowance.

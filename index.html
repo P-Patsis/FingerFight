@@ -94,8 +94,9 @@
       <div id="profileNotifySlot" hidden></div>
       <div id="profileAccountSlot" hidden></div>
       <details id="aboutFingerFight"><summary>About Finger Fight</summary>
+        <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.66-prototype</p>
+        <p>Version: 0.2.67-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
@@ -315,7 +316,7 @@
       <span id="roundLabel">ROUND 1</span>
       <div id="matchCameraSlot"></div>
     </header>
-    <div id="gameMenu" class="game-menu card" hidden><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="copyMatchDiagnostics" class="btn small ghost" type="button" hidden>Copy diagnostics</button><label class="emote-mute"><input id="muteEmotes" type="checkbox"> Mute opponent emotes</label><button id="gameReport" class="btn ghost" type="button" hidden>Report or block player</button><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><button id="gameReconnect" class="btn ghost" type="button" hidden>Check connection / Reconnect</button><div class="set" id="gamePhotoSettings" hidden><button id="gameStopSharing">Stop sharing snapshots</button><button id="gameStopReceiving">Stop receiving snapshots</button></div><p class="fine">The round timer keeps running.</p></div>
+    <div id="gameMenu" class="game-menu card" hidden><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="copyMatchDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button><label class="emote-mute"><input id="muteEmotes" type="checkbox"> Mute opponent emotes</label><button id="gameReport" class="btn ghost" type="button" hidden>Report or block player</button><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><button id="gameReconnect" class="btn ghost" type="button" hidden>Check connection / Reconnect</button><div class="set" id="gamePhotoSettings" hidden><button id="gameStopSharing">Stop sharing snapshots</button><button id="gameStopReceiving">Stop receiving snapshots</button></div><p class="fine">The round timer keeps running.</p></div>
     <div id="top" class="panel opp">
       <div class="match-context" id="opponentContext"></div>
       <div class="content" id="topContent"></div>
@@ -365,6 +366,7 @@
     <div id="adSlot" class="ad-slot" hidden data-slot="end-banner" aria-label="Advertisement space">Advertisement</div>
     <div id="overStyleSlot" hidden></div>
     <div id="overActions">
+      <button id="copyResultsDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
       <button id="againBtn" class="btn big">Play again</button>
       <button id="settingsBtn" class="btn">Back to lobby</button>
       <button id="overAddFriend" class="btn ghost" hidden>Add friend</button>

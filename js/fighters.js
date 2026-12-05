@@ -18,7 +18,7 @@ const headband=c=>`<g class="stock-hat"><rect x="35" y="24" width="50" height="7
 const eyeTiles=c=>`<g class="stock-eyes"><rect x="45" y="34" width="30" height="11" rx="4" fill="#111827"/><path d="M49 39h7m8 0h7" stroke="${c.eyes}" stroke-width="4" stroke-linecap="round"/></g>`;
 
 const HEADS = {
-  runner:{label:'Long-haired code runner',draw:c=>`
+  runner:{label:'Circuit runner',draw:c=>`
     <path d="M36 46q-5-17 0-29Q44 4 60 5q16-1 24 12 5 15 0 31l-6-4 3-17-13-7-8-7-8 7-13 7 2 17Z" fill="#231e28"/>
     <path d="M45 46q4 9 15 12 12-3 15-12l-6 1-3 6H54l-3-6Z" fill="#33232b"/>
     ${faceEyes(c)}<path class="stock-mouth" d="M55 50h10" stroke="#ba6859" stroke-width="2" stroke-linecap="round"/>`},
@@ -353,7 +353,7 @@ const OUTFITS = {
   legion:{label:'Roman legionary',top:'#8d302d',bottom:'#743c33',trim:'#d5a356',shoes:'#6b4634',draw:roman,sandals:true},
   hoplite:{label:'White Greek robe',top:'#f3ecdb',bottom:'#dfd5c1',trim:'#d3ab65',shoes:'#754b38',draw:greek,sandals:true},
   mech:{label:'Industrial mech',top:'#596c84',bottom:'#414e62',trim:'#a3b6c8',shoes:'#283749',draw:mech,effect:'robot'},
-  digital:{label:'Matrix code runner',top:'#29323d',bottom:'#202934',trim:'#4d8a72',shoes:'#191d28',draw:suit},
+  digital:{label:'Circuit runner',top:'#573e69',bottom:'#303857',trim:'#f7bd68',shoes:'#191d28',draw:suit},
   duck:{label:'Duck costume',top:'#e9ae38',bottom:'#d5a231',trim:'#fff1b1',shoes:'#e5843c',draw:duckSuit},
   boxer:{label:'Prizefighter',top:'#a33d5b',bottom:'#2c3c8e',trim:'#ead4a7',shoes:'#e6d7cf',draw:boxer},
   ninja:{label:'Shadow ninja',top:'#42365b',bottom:'#302644',trim:'#ac778d',shoes:'#1d1a35',draw:ninja},
@@ -382,7 +382,7 @@ export const FIGHTER_PRESETS = {
   'duck':{label:'Duck',headStyle:'duck',outfit:'duck',shape:'circle'},
   'frog':{label:'Frog',headStyle:'frog',outfit:'ninja',shape:'oval'},
   'dragon':{label:'Dragon',headStyle:'dragon',outfit:'legion',shape:'hexagon'},
-  'digital':{label:'Matrix code runner',headStyle:'runner',outfit:'digital',glasses:'sun',shape:'oval'},
+  'digital':{label:'Circuit runner',headStyle:'visor',outfit:'digital',shape:'oval'},
   'space':{label:'Orbital pilot',headStyle:'visor',outfit:'astronaut',shape:'circle'},
   'bone':{label:'Bone ninja',headStyle:'skull',outfit:'ninja',shape:'diamond'},
   'box':{label:'Prizefighter',outfit:'boxer',shape:'oval'},
