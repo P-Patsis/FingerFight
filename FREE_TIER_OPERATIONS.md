@@ -27,3 +27,33 @@ Target £0/month. The actual Cloudflare, Firebase and hosting subscriptions were
 - Public web may fetch model/CDN assets. Android packages the model locally. No Durable Objects, paid storage or other new infrastructure were added. Google OAuth and passkeys use the existing providers. Check account billing and OAuth quotas separately if changed.
 
 Sources: [Workers](https://developers.cloudflare.com/workers/platform/pricing/), [D1](https://developers.cloudflare.com/d1/platform/pricing/), [TURN FAQ](https://developers.cloudflare.com/realtime/turn/faq/), [TURN credential revocation](https://developers.cloudflare.com/realtime/turn/generate-credentials/), [Cloudflare Pages limits](https://developers.cloudflare.com/pages/platform/limits/), [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits), [Firebase pricing](https://firebase.google.com/pricing), [PeerJS Cloud](https://peerjs.com/server/getting-started).
+
+## P04 credential-cap follow-up
+
+The 1,000-per-window cap is application configuration (`TURN_MAX_CREDENTIALS`),
+distinct from Cloudflare's 1,000-GB combined Realtime allowance. Both private
+relay and random relay admissions use the same atomic D1 counter. A committed
+reservation consumes one count even if the provider mint fails. The cap counts
+reserved issuance attempts, rather than players, packets or completed matches.
+There is also an independent 700-GB cutoff on analytics plus conservative
+concurrency reservations. Either condition can close admission.
+
+The ten-minute credential is cached by account and match scope in the app
+until one minute before expiry. Retry or reconnect on the same live peer
+usually reuses the ICE configuration. In-room rematches can reuse credentials
+while scope and validity are unchanged. A new admitted match ID, expired
+credentials or app restart can require new issuance. A rematch does not
+inherently require renewal. Extending TTL or relaxing renewal can increase the
+amount of unauthorised usage a credential permits. No cap or TTL was changed.
+
+In **Billing → Subscriptions**, confirm the account plan and any active paid
+Realtime or Workers subscriptions. In **Realtime → TURN**, inspect issued keys,
+per-key metrics, and the connected account's usage. Compare combined SFU and
+TURN egress with **Billing → Usage** and **Billing → Invoices**. Under the
+Worker's **Settings → Variables and Secrets**, confirm the deployed values of
+`TURN_RELAY_ENABLED`, `TURN_MAX_CREDENTIALS`, and `TURN_BUDGET_BYTES` without
+copying any secret. Confirm the actual supported usage notifications and any
+product-specific hard controls in Billing. An alert, a staging Worker cap, or
+a Workers spending limit is no guarantee against Realtime overage. Keep Realtime
+issuance disabled pending the approved account review if zero billable usage is
+required. [Cloudflare Realtime TURN FAQ](https://developers.cloudflare.com/realtime/turn/faq/)

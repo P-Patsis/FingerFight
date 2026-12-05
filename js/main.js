@@ -290,6 +290,7 @@ globalThis.addEventListener?.('popstate', () => {
   if (ignorePop > 0) { ignorePop--; return; }
   if (!navPushed) return;
   navPushed = false;                                      // the browser has already taken our entry away
+  if($('playerReport').open){closePlayerReport();navPush();return;}
   if(quickEmotes.close(true)){navPush();return;}
   if(handEditorActive){navPush();closeHandEditor();return;}
   if(lobbyPanel){navPush();closeLobbyPanel();return;}
@@ -302,6 +303,7 @@ globalThis.addEventListener?.('popstate', () => {
 function show(id) {
   const changed=id!==currentScreen;
   if(changed){
+    closePlayerReport();
     quickEmotes.clear();
     if(handEditorActive)closeHandEditor(false);
     if(lobbyPanel)closeLobbyPanel(false);
@@ -510,6 +512,19 @@ $('countryInput').oninput = e => {
 };
 $('profileBtn').onclick = () => { editingMatch=false; if (!inGame) setGen({ sd: newSeed() }); buildStyleCard(); renderProfile(); show('profile'); };
 $('profileBack').onclick = () => show('menu');
+$('openSourceLicences').addEventListener('toggle', async () => {
+  const details = $('openSourceLicences');
+  const notices = $('licenceNoticeText');
+  if (!details.open || notices.dataset.loaded) return;
+  try {
+    const response = await fetch(new URL('../THIRD_PARTY_NOTICES.txt', import.meta.url));
+    if (!response.ok) throw new Error('Notices unavailable');
+    notices.textContent = await response.text();
+    notices.dataset.loaded = 'true';
+  } catch {
+    notices.textContent = 'Could not open the notices. Reopen this section to retry.';
+  }
+});
 $('profileFighter').onclick=()=>openLobbyPanel('fighter','profileFighter');
 $('profileArena').onclick=()=>openLobbyPanel('arena','profileArena');
 $('profileMusic').onclick=()=>openLobbyPanel('music','profileMusic');
@@ -710,7 +725,7 @@ const notifications=new InviteNotifications(service,{onInvite:(id,{opened,kind='
   else if(inGame)showBanner('FRIEND INVITE','Open Friends after this match.',3500);
 }});
 let peerContactCard=null,myContactCard=null;
-function syncIdentity(user){updateRejoin();if(privacy.session&&privacy.session.account!==user?.id)privacy.close();if(!user?.name)return;$('nameInput').value=user.name;store.set('ff-name',user.name);renderWho();}
+function syncIdentity(user){updateRejoin();if(reportContext&&reportContext.actor!==user?.id)closePlayerReport();if(privacy.session&&privacy.session.account!==user?.id)privacy.close();if(!user?.name)return;$('nameInput').value=user.name;store.set('ff-name',user.name);renderWho();}
 function refreshMatchFriends(){const name=me&&matchKind!=='computer'?names[other(me)]:null;matchFriends.set(name?{name,...(matchKind==='random'?{match:serverMatchId}:{room:roomCodeRaw,card:peerContactCard})}:null);$('inviteFriendsBtn').hidden=matchKind!=='private'||me!=='host'||!!names.guest||!!pendingGuest;}
 function rememberFriendFighter(id){
   const owner=service.user?.id;
@@ -2310,36 +2325,60 @@ $('gameStopSharing').onclick=()=>updatePhotoPreferences('share',false);
 $('gameStopReceiving').onclick=()=>updatePhotoPreferences('receive',false);
 $('resultsStopSharing').onclick=$('gameStopSharing').onclick;
 $('resultsStopReceiving').onclick=$('gameStopReceiving').onclick;
-const reportAvailable=()=>matchKind!=='computer'&&MATCH_ID.test(serverMatchId||'')&&!!service.user?.id;
-function openPlayerReport(){
-  if(!reportAvailable())return;
+const reportAvailable=()=>['private','random'].includes(matchKind)&&!!me&&!!names[other(me)]&&
+  MATCH_ID.test(serverMatchId||'')&&!!service.user?.id;
+let reportContext=null;
+function resetPlayerReport(){
+  reportContext=null;
+  $('reportReason').selectedIndex=0;
   $('reportStatus').textContent='';
-  $('playerReport').showModal?.();
+  $('reportSend').disabled=false;
+  $('reportBlock').disabled=false;
+}
+function closePlayerReport(){
+  const dialog=$('playerReport');
+  if(dialog.open)dialog.close();
+  resetPlayerReport();
+}
+function openPlayerReport(){
+  const dialog=$('playerReport');
+  if(!reportAvailable()||!['game','over'].includes(currentScreen)||dialog.open)return;
+  resetPlayerReport();
+  reportContext={id:serverMatchId,actor:service.user.id};
+  quickEmotes.close();
+  dialog.showModal();
+}
+function currentReport(context){
+  return !!context&&reportContext===context&&$('playerReport').open&&reportAvailable()&&
+    serverMatchId===context.id&&service.user.id===context.actor;
 }
 $('gameReport').onclick=openPlayerReport;
 $('overReport').onclick=openPlayerReport;
-$('reportClose').onclick=()=>$('playerReport').close?.();
+$('reportClose').onclick=closePlayerReport;
+$('playerReport').addEventListener('cancel',event=>{event.preventDefault();closePlayerReport();});
 $('reportSend').onclick=async()=>{
-  if(!reportAvailable()||$('reportSend').disabled)return;
-  $('reportSend').disabled=true;
+  const context=reportContext,button=$('reportSend');
+  if(!currentReport(context)||button.disabled)return;
+  button.disabled=true;
   try{
-    const result=await service.request('/reports','POST',{match:serverMatchId,reason:$('reportReason').value});
-    $('reportStatus').textContent=result.status==='already-received'?'You already reported this match.':'Report sent for review.';
-  }catch(error){$('reportStatus').textContent=error.message;}
-  finally{$('reportSend').disabled=false;}
+    const result=await service.request('/reports','POST',{match:context.id,reason:$('reportReason').value});
+    if(currentReport(context))$('reportStatus').textContent=result.status==='already-received'?'You already reported this match.':'Report sent for review.';
+  }catch(error){if(currentReport(context))$('reportStatus').textContent=error.message;}
+  finally{if(currentReport(context))button.disabled=false;}
 };
 $('reportBlock').onclick=async()=>{
-  if(!reportAvailable()||$('reportBlock').disabled)return;
-  $('reportBlock').disabled=true;
-  const id=serverMatchId,actor=service.user.id;
+  const context=reportContext,button=$('reportBlock');
+  if(!currentReport(context)||button.disabled)return;
+  button.disabled=true;
   try{
-    const {match}=await service.request('/matches/'+id);
-    if(serverMatchId!==id||service.user?.id!==actor)return;
-    const target=match.host===actor?match.guest:match.host;
+    const {match}=await service.request('/matches/'+context.id);
+    if(!currentReport(context))return;
+    const target=match.host===context.actor?match.guest:match.guest===context.actor?match.host:null;
+    if(!target)throw new Error('There is no eligible player to block.');
     await service.request('/blocks','POST',{target});
-    $('reportStatus').textContent='Player blocked. Future matchmaking and invitations are restricted.';
-  }catch(error){$('reportStatus').textContent=error.message;}
-  finally{$('reportBlock').disabled=false;}
+    if(currentReport(context))$('reportStatus').textContent='Player blocked. Future matchmaking and invitations are restricted.';
+  }catch(error){if(currentReport(context))$('reportStatus').textContent=error.message;}
+  finally{if(currentReport(context))button.disabled=false;}
 };
 $('gameMenuBtn').onclick=()=>{quickEmotes.close();$('gameReport').hidden=!reportAvailable();$('gamePhotoSettings').hidden=matchKind!=='private'||!service.user?.registered;$('gameReconnect').hidden=!link||link.closed;$('gameMenu').hidden=!$('gameMenu').hidden;};
 $('gameReconnect').onclick=()=>{
@@ -3606,6 +3645,7 @@ function adoptTrackedMatch(id){
   }).catch(()=>{});
 }
 function startGame(restored=null) {
+  closePlayerReport();
   for(const id of ['localResultArt','remoteResultArt'])delete $(id).dataset.look;
   setGen({ sd: newSeed() });                          // a new painting for every match: my seed, sent with each picture, so the opponent draws the same one
   serverMatchUsed=true;if(!restored)saveSession();
@@ -3814,7 +3854,7 @@ function beginRound(n,clock={}){
   $('roleLabel').replaceChildren(
     el('b','',n<=2?(pointing?'YOUR TURN TO CHOOSE':'YOUR TURN TO GUESS'):(pointing?'CHOOSE':'GUESS')));
   if(n<=2)$('roleLabel').append(el('span','','Show it with your fingers.'));
-  $('opponentContext').replaceChildren(el('b','',pointing?'GUESSING':'CHOOSING'));
+  $('opponentContext').replaceChildren(el('b','',pointing?'OPPONENT GUESSING':'OPPONENT CHOOSING'));
   $('fingerRangeLabel').textContent=min+'–'+max+' fingers';
   const pips=$('fingerPips');
   pips.replaceChildren();
@@ -5001,11 +5041,12 @@ function resultFighter(side){
   const anchor=$((local?'local':'remote')+'ResultEmote');
   const art=$((local?'local':'remote')+'ResultArt');
   const look=local?fighterLook:opponentFighter;
-  const mood=side===game?.winner?'victory':'defeat';
+  const mood=game?.winner?(side===game.winner?'victory':'defeat'):null;
   const svg=fighterSVG(side,look,{effects:false,grounded:true,mood});
   if(art.dataset.look!==svg){
     art.dataset.look=svg;art.innerHTML=svg;
-    playFighterOutcome(art,mood,mood==='victory'?look.victory:(game?.round%3===0?'stomp':game?.round%2?'slump':'hands'));
+    if(mood)playFighterOutcome(art,mood,mood==='victory'?look.victory:(game?.round%3===0?'stomp':game?.round%2?'slump':'hands'));
+    else art.classList.remove('outcome-motion');
   }
   const label=el('div','cg-name');
   label.append(el('span','',names[side]+(local?' (you)':'')),anchor);
@@ -5131,6 +5172,7 @@ $('againBtn').onclick = () => {
 // Reset
 // ---------------------------------------------------------------------------------------------
 function resetAll() {
+  closePlayerReport();
   privacy.close();photoViews.clear();
   quickEmotes.reset();
   clearLightningUi();

@@ -24,3 +24,20 @@ The 0.2.63 P02 candidate adds optional camera snapshots for signed-in, accepted 
 The 0.2.64 candidate adds an opt-in Worker/D1 live authority endpoint for isolated staging, bounds the PeerJS receive parser, and gates development features in release exports. The shipped game controller still uses the legacy live protocol. The new service and the release exports have not been deployed. See [PHASE_3_REPORT.md](PHASE_3_REPORT.md) and [SECURITY_THREAT_MODEL.md](SECURITY_THREAT_MODEL.md).
 
 P03B retains peer-driven live play and the £0/month Cloudflare target. The 0.2.65 candidate adds negotiated peer commitments, match-bound reports and relay leases, and stops post-pair queue polling. P03 authority remains dormant. See [PHASE_3B_REPORT.md](PHASE_3B_REPORT.md) and [FREE_TIER_OPERATIONS.md](FREE_TIER_OPERATIONS.md).
+
+### P04 distribution audit
+
+Candidate 0.2.66-prototype, Android version code 77. Profile App settings now
+contains About and offline third-party notices. See PHASE_4_REPORT.md,
+PERSONAL_INFORMATION_AUDIT.md, SECRETS_AUDIT.md, THIRD_PARTY_INVENTORY.md,
+ASSET_PROVENANCE.md and DATA_INVENTORY.md. The staged web export and Android
+release bundle are separate from the existing hosted site. Live gameplay
+continues to use the accepted peer architecture.
+
+### Android playtest regression fixes
+
+0.2.66 separates native report-dialog display from generic layout CSS, clears
+the dialog on lifecycle and account changes, and makes the results fighter
+viewport explicit inside the sticky player column. The two role labels now
+identify the local and opposing player separately. The offensive gesture
+text changed without changing recognition.

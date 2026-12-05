@@ -1,3 +1,4 @@
+import { disableDevelopmentTools } from './release-web.mjs';
 // Assemble only the public game shell, never the backend or repository files.
 import { mkdir, copyFile, readFile, writeFile, cp, rm, access } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -24,8 +25,9 @@ await writeFile(hands, (await readFile(hands, 'utf8'))
   .replace("'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'", "new URL('../vendor/vision/hand_landmarker.task', import.meta.url).href"));
 // Developer controls are available in the prototype, disabled in Play bundles.
 const release=process.env.FF_ANDROID_RELEASE==='1';
-await writeFile(new URL('js/dev-tools.js',out),
-  'export const DEVELOPMENT_TOOLS = '+!release+';\nexport const PLAYTEST_UNLOCKS = '+!release+';\n');
+if (release) await disableDevelopmentTools(out);
+else await writeFile(new URL('js/dev-tools.js',out),
+  'export const DEVELOPMENT_TOOLS = true;\nexport const PLAYTEST_UNLOCKS = true;\n');
 const main = new URL('js/main.js', out);
 await writeFile(main, (await readFile(main, 'utf8')).replace("if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator", "if (false && typeof navigator !== 'undefined' && 'serviceWorker' in navigator"));
 console.log('Android web shell assembled; local hand model; no service worker.');

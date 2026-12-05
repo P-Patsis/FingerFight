@@ -530,3 +530,12 @@ This supersedes the P03 live client authority migration. WebRTC owns live input,
 Random play requires relay and stays synthetic-only. A room-code private match can start directly without account or relay services. Tracked invitations and resumes may request match-bound relay credentials. Keep production photos off. Snapshot v2 separates sender-direction keys using HKDF and falls back to synthetic hand rendering with older snapshot peers.
 
 Zero recurring cost takes precedence over admission volume. Keep billable TURN disabled until the owner accepts the residual financial risk. The protective Worker budget is not a provider spending cap. Use free quotas and graceful rejection rather than paid provisioning. Existing switches, report moderation and the operator CLI require a separately approved staging configuration.
+
+## P04 — Distribution identity and third-party notices
+
+Use Phoenix Padzler Labs, Finger Fight, and the approved support address in
+distributed About/notice surfaces. Keep package ID, existing hosting and passkey
+origin pending separate approved migration. Stage only the game-shell export
+for a future site deployment. Preserve diagnostic tooling in debug builds and
+strip the gesture simulator from release exports. The notice file covers
+third-party work and establishes no new licence for Finger Fight itself.

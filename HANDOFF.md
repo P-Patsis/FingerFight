@@ -151,3 +151,24 @@ Version 0.2.64-prototype. See [PHASE_3_REPORT.md](PHASE_3_REPORT.md), [SECURITY_
 ## P03B — Peer multiplayer and zero-cost operations
 
 The P03 recommendation to migrate live clients to server authority is superseded. Keep the authority and production photo switches off. Use [FREE_TIER_OPERATIONS.md](FREE_TIER_OPERATIONS.md), [MODERATION_OPERATIONS.md](MODERATION_OPERATIONS.md) and [PHASE_3B_REPORT.md](PHASE_3B_REPORT.md). The signed debug candidate is 0.2.65-prototype. Match-bound relay requests and snapshot v2 need coordinated client/Worker deployment, with the additive `backend/p03b.sql` migration applied first. Code-only private rooms now connect directly. Validate tracked private relay, random relay, recovery and photography on isolated staging before enabling anything in production.
+
+## P04 handoff
+
+Use `PHASE_4_REPORT.md` for candidate build and verification evidence. The public
+Pages site currently serves source outside the allowlisted export and enables
+the dev-tools module. Approved deployment of `dist/public-web` remains a
+separate owner action. Keep protocol/deployment and physical-device checks for
+P01–P03 open, production photo sharing disabled, and ensure P05/P08 review
+uses the data inventory. Review native/WASM transitive notices, named likeness
+references and public site publishing scope before release.
+
+The owner reported physical passes on 0.2.65 for CPU gameplay, Lightning,
+camera startup and switching, missing-hand behaviour, Chameleon and Ghost,
+Quick Emotes, victory animations, backgrounding and reopening, and offline CPU
+play in airplane mode. These observations are limited to that candidate and
+those paths. Multiplayer, remote camera privacy, production TURN, and physical
+validation of the 0.2.66 fixes remain open.
+
+Run `node tools/p04-rendered-check.mjs` with a local headless Firefox
+Marionette session and `FF_MARIONETTE_PORT` as needed. The harness uses
+synthetic camera frames and local fixture identities.

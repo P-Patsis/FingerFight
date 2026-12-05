@@ -1,7 +1,7 @@
 // Fighter artwork and animation joints share the same SVG coordinate system.
 import { panoramaHTML } from './arena-art.js';
 export { BACKGROUNDS } from './arena-catalog.js';
-export const GESTURE_NAMES = {middle:'MIDDLE FINGER',sideways:'SIDEWAYS BIRD'};
+export const GESTURE_NAMES = {middle:'Offensive gesture detected',sideways:'SIDEWAYS BIRD'};
 
 export const FIGHTER_PARTS = {
   skin:'Skin tone · head, hands and feet', headMaterial:'Head material', hat:'Headgear',

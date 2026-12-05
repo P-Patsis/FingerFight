@@ -61,13 +61,14 @@ See [PLAYSTORE.md](PLAYSTORE.md) for the release AAB build, private upload signi
 
 ## Build on this ARM64 phone
 
-Node 22+, Java 21, Android SDK 36 and build-tools 35.0.0 (AGP default; 36.0.0 is also installed locally) are required. Do not replace the shared SDK or remove the ARM aapt2 override in `android/gradle.properties`. The old shared ARM binary cannot read SDK 36 resources. The build script verifies/downloads a newer project-local ARM aapt2 from lzhiyong/android-sdk-tools 35.0.2, pinned by SHA-256; the original shared binary is untouched. Gradle is project-local, one worker, with a 1 GB heap. No emulator, NDK or Android Studio is required for this command-line build.
+Node 22+, Java 21, Android SDK 36 and build-tools 35.0.0 (AGP default; 36.0.0 is also installed locally) are required. The build wrapper passes the project-local ARM aapt2 override to Gradle on ARM64. The old shared ARM binary cannot read SDK 36 resources. The build script verifies/downloads a newer project-local ARM aapt2 from lzhiyong/android-sdk-tools 35.0.2, pinned by SHA-256; the original shared binary is untouched. Gradle is project-local, one worker, with a 1 GB heap. No emulator, NDK or Android Studio is required for this command-line build.
 
 ```
 npm ci --cache .git/npm-cache
 mkdir -p .android-tools/sdk/licenses .android-tools/home .android-tools/tmp
-cp /root/projects/android-sdk/licenses/* .android-tools/sdk/licenses/
-ANDROID_USER_HOME="$PWD/.android-tools/home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.android-tools/home" /root/projects/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root="$PWD/.android-tools/sdk" 'platforms;android-36' 'build-tools;35.0.0'
+# Point FF_SHARED_ANDROID_SDK at an installed Android SDK.
+cp "$FF_SHARED_ANDROID_SDK"/licenses/* .android-tools/sdk/licenses/
+ANDROID_USER_HOME="$PWD/.android-tools/home" JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.android-tools/home" "$FF_SHARED_ANDROID_SDK"/cmdline-tools/latest/bin/sdkmanager --sdk_root="$PWD/.android-tools/sdk" 'platforms;android-36' 'build-tools;35.0.0'
 printf 'sdk.dir=%s/.android-tools/sdk\n' "$PWD" > android/local.properties
 npm --cache .git/npm-cache run build:android
 ```

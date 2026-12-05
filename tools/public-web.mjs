@@ -1,3 +1,4 @@
+import { disableDevelopmentTools } from './release-web.mjs';
 // Local staging export. Hosting and deployment are separate operator actions.
 import {cp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {shellFiles,versionFor} from './stamp.mjs';
@@ -10,8 +11,7 @@ for(const path of new Set([...shellFiles(),'assets/audio/'])){
   await mkdir(new URL('.',destination),{recursive:true});
   await cp(new URL(path,root),destination,{recursive:true});
 }
-await writeFile(new URL('js/dev-tools.js',output),
-  'export const DEVELOPMENT_TOOLS = false;\nexport const PLAYTEST_UNLOCKS = false;\n');
+await disableDevelopmentTools(output);
 const sw=await readFile(new URL('sw.js',root),'utf8');
 await writeFile(new URL('sw.js',output),sw.replace(/const VERSION = '[^']*';/,
   "const VERSION = '"+versionFor(output)+"';"));

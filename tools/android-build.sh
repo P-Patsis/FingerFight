@@ -13,7 +13,11 @@ export ANDROID_USER_HOME="$PWD/.android-tools/home"
 export TMPDIR="$PWD/.android-tools/tmp"
 export JAVA_TOOL_OPTIONS="-Duser.home=$PWD/.android-tools/home"
 mkdir -p "$GRADLE_USER_HOME" "$ANDROID_USER_HOME" "$TMPDIR" artifacts
-if [ "$(uname -m)" = "aarch64" ]; then node tools/android-arm.mjs; fi
+gradle_args=()
+if [ "$(uname -m)" = "aarch64" ]; then
+  node tools/android-arm.mjs
+  gradle_args+=("-Pandroid.aapt2FromMavenOverride=$PWD/.android-tools/arm/aapt2")
+fi
 if [ ! -f .android-tools/debug.keystore ]; then
   keytool -genkeypair -keystore .android-tools/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FingerFight Debug,O=Local Development,C=GR"
 fi
@@ -21,7 +25,7 @@ node tools/android-model.mjs
 npm run sync:android
 node tools/android-check.mjs
 if [ "$variant" = bundle ]; then
-  (cd android && ./gradlew --no-daemon bundleRelease)
+  (cd android && ./gradlew "${gradle_args[@]}" --no-daemon bundleRelease)
   if [ -n "${FF_UPLOAD_KEYSTORE:-}" ]; then
     bundle_output=artifacts/FingerFight-release.aab
   else
@@ -31,7 +35,7 @@ if [ "$variant" = bundle ]; then
   node tools/android-verify-bundle.mjs "$bundle_output"
   printf 'Bundle: %s/%s\n' "$PWD" "$bundle_output"
 else
-  (cd android && ./gradlew --no-daemon assembleDebug)
+  (cd android && ./gradlew "${gradle_args[@]}" --no-daemon assembleDebug)
   cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/FingerFight-debug.apk
   node tools/android-verify-apk.mjs
   printf 'APK: %s/artifacts/FingerFight-debug.apk\n' "$PWD"
