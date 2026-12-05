@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import {stagingOrigin} from './staging-target.mjs';
+import {stagingOrigin,stagingName} from './staging-target.mjs';
 import {authenticator} from '../backend/test/authenticator.mjs';
 import {normalizeSettings} from '../js/logic.js';
+import {cfRequest} from './cf-api.mjs';
+import target from '../backend/deploy-target.json' with {type:'json'};
 
 const url=path=>stagingOrigin+path;
 const host=new URL(stagingOrigin).hostname;
@@ -38,7 +40,17 @@ try{
   await call('/friends/'+friend,'PATCH',{accept:true},b.token);
   const {id:match}=await call('/matches','POST',{opponent:b.user.id,settings:{}},a.token,201);
   await call('/matches/'+match+'/accept','POST',{accept:true},b.token);
-  await call('/matches/'+match+'/photo-permissions','POST',{},a.token,403);
+  const photoPath='/matches/'+match+'/photo-permissions';
+  if(process.argv.includes('--adult-photo-test')){
+    const first={version:2,key:'A'.repeat(87),peer:'B'.repeat(87),revision:crypto.randomUUID(),share:true,receive:false};
+    const second={version:2,key:first.peer,peer:first.key,revision:crypto.randomUUID(),share:false,receive:true};
+    assert.equal((await call(photoPath,'POST',first,a.token)).allowShare,false);
+    assert.equal((await call(photoPath,'POST',second,b.token)).allowReceive,true);
+    assert.equal((await call(photoPath,'POST',first,a.token)).allowShare,true);
+    await call(photoPath,'POST',{...second,receive:false},b.token);
+    assert.equal((await call(photoPath,'POST',first,a.token)).allowShare,false);
+    console.log('Staging adult fixture directional photo grant and revocation passed.');
+  }else await call(photoPath,'POST',{},a.token,403);
   await call('/queue/join','POST',{client:crypto.randomUUID()},a.token,503);
   const result={settings:normalizeSettings({}),rounds:[[1,1],[1,1],[1,1]]};
   assert.equal((await call('/matches/'+match+'/result','POST',result,a.token)).confirmed,false);
@@ -47,7 +59,22 @@ try{
   assert.equal((await call('/reports','POST',{match,reason:'other'},a.token,201)).status,'already-received');
   await call('/blocks','POST',{target:b.user.id},a.token);
   await call('/friends','POST',{code:a.user.code},b.token,403);
-  console.log('Staging HTTPS, runtime allowlist, passkeys, friendship, tracked results, reports, blocking and photo/queue shutdown passed.');
+  if(process.argv.includes('--restrictions')){
+    const endpoint='/accounts/'+target.account_id+'/d1/database';
+    const {result:databases}=await cfRequest(endpoint+'?per_page=100');
+    const db=databases.find(database=>database.name===stagingName);
+    assert.ok(db?.uuid&&db.uuid!==target.database_id);
+    const run=(sql,params)=>cfRequest(endpoint+'/'+db.uuid+'/query',{method:'POST',body:{sql,params}});
+    try{
+      await run("INSERT INTO account_restrictions(user_id,mode,expires,changed) VALUES(?,'suspended',unixepoch()+120,unixepoch())",[b.user.id]);
+      await call('/me','GET',undefined,b.token,403);
+    }finally{
+      await run('DELETE FROM account_restrictions WHERE user_id=?',[b.user.id]);
+    }
+    await call('/me','GET',undefined,b.token);
+    console.log('Staging synthetic account suspension and reversal passed.');
+  }
+  console.log('Staging HTTPS, runtime allowlist, passkeys, friendship, tracked results, reports, blocking and expected photo/queue policy passed.');
 }finally{
   for(const token of tokens)await call('/me','DELETE',{confirm:true},token);
 }
