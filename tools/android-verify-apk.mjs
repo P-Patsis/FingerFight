@@ -10,6 +10,13 @@ for(const file of ARENA_AUDIO)assert.ok(entries.includes('assets/public/assets/a
 assert.ok(!entries.some(path => /(?:^|\/)(?:backend|node_modules|\.git|\.android-tools)\//.test(path)), 'Unexpected private files');
 const main = execFileSync('unzip', ['-p', apk, 'assets/public/js/main.js'], { encoding: 'utf8' });
 assert.match(main, /if \(false && typeof navigator/);
+const config = execFileSync('unzip', ['-p', apk, 'assets/public/js/service-config.js'], { encoding: 'utf8' });
+if (/STAGING = true/.test(config)) {
+  assert.match(config,/fingerfight-stage\.fingerfight-ppatsis\.workers\.dev/);
+  assert.ok(!entries.includes('assets/public/js/debug.js'), 'Staging must exclude the camera debug module');
+  assert.ok(!main.includes('SimCam'), 'Staging must exclude the simulator');
+  assert.match(main,/function traceSelectedTransport/);
+}
 const hands = execFileSync('unzip', ['-p', apk, 'assets/public/js/hands.js'], { encoding: 'utf8' });
 assert.match(hands, /new URL\('\.\.\/vendor\/vision'/);
 const launcherCatalog = readFileSync(new URL('../android/app/src/main/java/io/github/ppatsis/fingerfight/LauncherIconCatalog.java', import.meta.url), 'utf8');
