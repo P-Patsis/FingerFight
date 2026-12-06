@@ -183,6 +183,7 @@ try{
   await shot('corrected-lobby');
   await evaluate(`document.querySelector('[data-step="hits:-1"]').click();startBtn.click()`);
   await wait(`roleLabel.textContent.includes('CHOOSE') && opponentContext.textContent.includes('OPPONENT GUESSING')`);
+  await wait("mid.dataset.phase==='tracking'");
   await evaluate('gameMenuBtn.click(); gameReport.click()');
   assert.equal(await evaluate('gameReport.hidden && ('+hidden+')'),true,'CPU report unavailable');
   await evaluate('practicePause.click()');
