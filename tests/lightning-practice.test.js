@@ -40,7 +40,7 @@ test('practice CPU commits its own gesture, Lightning deals one hit, and normal 
   pick('paper');
   const hit=sfx.hit;
   sfx.hit=()=>{throw Error('test audio failure');};
-  advance(2950);
+  advance(4950);
   assert.equal($('mid').dataset.phase,'result');
   try{advance(1250);advance(1400);}finally{sfx.hit=hit;}
   assert.equal($('topHp').children.filter(i=>i.classList.contains('lost')).length,1);

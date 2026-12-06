@@ -176,3 +176,25 @@ synthetic camera frames and local fixture identities.
 ## Coordinated staging
 
 Use [STAGING_PLAYTEST.md](STAGING_PLAYTEST.md) and [SCHOOL_PILOT.md](SCHOOL_PILOT.md). Staging uses passkeys and guest identities. Start with direct rooms, a small adult cohort and disabled snapshots/relay. The setup records the bounded adult snapshot window and owner approvals needed for a real relay test. Release checks still require physical evidence.
+
+## Owner-reported Android 0.2.66
+
+PASS: clean lobby without the moderation dialog, CPU reporting/blocking hidden,
+regular and Lightning rounds, and an equipped winner animation observed.
+
+FAIL / INTERMITTENT: consistent presence of both results fighters and correct
+local losing posture. UNVERIFIED: sticky fighter placement while manually
+scrolling on Android and physical display of the offensive-gesture wording.
+
+0.2.68 fixes the renderer lifecycle and adds practice pause, role badges,
+and the new local audio mix. The rendered harness covers repeated results,
+but Android visuals, audio focus and speaker balance need device testing.
+
+0.2.68 local evidence: 528 application tests passed. Firefox at 500 × 786
+validated 20 alternating terminal-render fixtures (normal and Lightning),
+both customisation routes and practice pause. One live-code CPU match also
+completed in that harness. A separate local-only Web Audio run decoded and
+started the Dojo and Lightning loops and five voice previews. Native WebRTC
+completed a normal and fault-injected Lightning campaign match in the same
+room. Staging HTTP smoke passed and the signed APK archive was checked for
+all 135 voice clips. There was no physical 0.2.68 test.

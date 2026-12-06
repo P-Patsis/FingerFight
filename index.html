@@ -96,7 +96,7 @@
       <details id="aboutFingerFight"><summary>About Finger Fight</summary>
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.67-prototype</p>
+        <p>Version: 0.2.68-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
@@ -237,7 +237,13 @@
     </div></div>
         <h3 class="lobby-group-title">App Settings</h3>
     <div id="appSlot"><div class="card" id="appCard">
-      <div class="sound-row"><span>Sound</span><button id="muteBtn" class="toggle on">On</button><label class="vol">Volume <input id="volSlider" type="range" min="0" max="100" step="5" value="45" aria-label="Volume"></label></div>
+      <div class="audio-levels">
+        <label>Music <input id="mixMusic" type="range" min="0" max="100" step="5"></label>
+        <label>Sound effects <input id="mixEffects" type="range" min="0" max="100" step="5"></label>
+        <label>Announcer <input id="mixAnnouncer" type="range" min="0" max="100" step="5"></label>
+        <label>Voice <select id="voiceStyle"></select></label>
+        <button id="voicePreview" class="btn small ghost" type="button">Preview voice</button>
+      </div><div class="sound-row"><span>Sound</span><button id="muteBtn" class="toggle on">On</button><label class="vol">Volume <input id="volSlider" type="range" min="0" max="100" step="5" value="45" aria-label="Volume"></label></div>
       <div class="set"><span>Sound effects</span><button id="effectsMuteBtn" class="toggle" type="button" role="switch">On</button></div>
       <div class="set"><span>Arena music</span><button id="musicMuteBtn" class="toggle" type="button" role="switch">On</button></div>
       <div class="set"><span>Hide rude gestures</span><button id="rudeBtn" class="toggle on">On</button></div>
@@ -316,7 +322,7 @@
       <span id="roundLabel">ROUND 1</span>
       <div id="matchCameraSlot"></div>
     </header>
-    <div id="gameMenu" class="game-menu card" hidden><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="copyMatchDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button><label class="emote-mute"><input id="muteEmotes" type="checkbox"> Mute opponent emotes</label><button id="gameReport" class="btn ghost" type="button" hidden>Report or block player</button><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><button id="gameReconnect" class="btn ghost" type="button" hidden>Check connection / Reconnect</button><div class="set" id="gamePhotoSettings" hidden><button id="gameStopSharing">Stop sharing snapshots</button><button id="gameStopReceiving">Stop receiving snapshots</button></div><p class="fine">The round timer keeps running.</p></div>
+    <div id="gameMenuShade" hidden></div><div id="gameMenu" class="game-menu card" hidden><button id="practicePause" class="btn ghost" type="button" hidden>Pause practice</button><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="copyMatchDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button><label class="emote-mute"><input id="muteEmotes" type="checkbox"> Mute opponent emotes</label><button id="gameReport" class="btn ghost" type="button" hidden>Report or block player</button><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><button id="gameReconnect" class="btn ghost" type="button" hidden>Check connection / Reconnect</button><div class="set" id="gamePhotoSettings" hidden><button id="gameStopSharing">Stop sharing snapshots</button><button id="gameStopReceiving">Stop receiving snapshots</button></div><p id="gameMenuHint" class="fine">The round timer keeps running.</p></div>
     <div id="top" class="panel opp">
       <div class="match-context" id="opponentContext"></div>
       <div class="content" id="topContent"></div>
@@ -326,8 +332,8 @@
       <div id="timerWrap"><div id="timerNum">5</div><div id="timerBar" role="presentation"><i></i></div></div>
       <div id="handWarning" role="status" hidden></div>
       <div class="match-hud">
-        <div class="hud local-hud"><div class="emote-name"><span class="pname" id="botName"></span></div><div class="hp" id="botHp"></div></div>
-        <div class="hud opponent-hud"><span class="pname" id="topName"></span><div class="hp" id="topHp"></div></div>
+        <div class="hud local-hud"><div class="emote-name"><span class="pname" id="botName"></span></div><div class="hp" id="botHp"></div><small class="combat-role" id="botCombatRole"></small></div>
+        <div class="hud opponent-hud"><span class="pname" id="topName"></span><div class="hp" id="topHp"></div><small class="combat-role" id="topCombatRole"></small></div>
       </div>
       <div id="rangeChange" role="status" aria-live="polite" hidden><b>FINGER LIMIT REDUCED</b><span id="rangeChangeNumbers"></span></div>
       <div class="rps-weather" aria-hidden="true">
@@ -370,7 +376,10 @@
       <button id="againBtn" class="btn big">Play again</button>
       <button id="settingsBtn" class="btn">Back to lobby</button>
       <button id="overAddFriend" class="btn ghost" hidden>Add friend</button>
-      <button id="overCustomise" class="btn ghost">Customise puppet</button>
+      <div class="result-customisation">
+        <button id="overFighter" class="btn small ghost" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="3"/><path d="M8 10h8l5 6-3 2-3-4v8H9v-8l-3 4-3-2z"/></svg>Customise fighter</button>
+        <button id="overCustomise" class="btn small ghost" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12V6a1 1 0 0 1 2 0v5h1V3a1 1 0 0 1 2 0v8h1V2a1 1 0 0 1 2 0v9h1V5a1 1 0 0 1 2 0v9l2-2 2 1-4 7-2 2H9l-6-7 1-2z"/></svg>Customise puppet</button>
+      </div>
     </div>
     <p id="overFriendMsg" class="msg" role="status"></p>
     <p id="overMsg" class="msg"></p>

@@ -45,3 +45,17 @@ text changed without changing recognition.
 ## P04 closure staging
 
 0.2.67-prototype is the isolated staging candidate. Both browser and Android target the staging Worker and D1. The staging APK has a separate package and link scheme. See [STAGING_PLAYTEST.md](STAGING_PLAYTEST.md) for deployment, paired-device tests and diagnostics.
+
+## Android feedback and staging 0.2.68
+
+Results retain stable references to both fighter rigs while replacing round
+cards. Victory and defeat have independent animation state and loser arms
+settle down. Results link to the real fighter and puppet editors. CPU pause
+uses the existing deadline queue and freezes input timing. Online play
+continues on the peer clock. Combat roles follow the scoring rule: the
+guesser attacks and the pointer defends. Lightning offers five seconds with
+CPU and mutually capable peers, with three seconds for legacy peers.
+
+Sound settings keep master volume and add separate local music, effects and
+announcer levels. The app includes a new Lightning loop and 135 locally
+generated Ogg voice clips. See assets/audio/CREDITS.md.

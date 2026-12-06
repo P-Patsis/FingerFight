@@ -543,3 +543,13 @@ third-party work and establishes no new licence for Finger Fight itself.
 ## P04 closure decisions
 
 Keep the existing GitHub repository, identifiers, Workers account and subdomain. Use Phoenix Padzler Labs and its approved support address on public surfaces. Keep live authority and production photos disabled. Isolate stage browser, API, D1, private room namespace and Android package. Workers Free and the Realtime allowance were confirmed by the owner. The absence of a Realtime hard spending limit means staged relay activation requires separate approval. P05 school pilot will use a separate review before enrolment.
+
+## 0.2.68 presentation and audio
+
+Keep scoring and peer commitments unchanged. The host offers a five-second
+Lightning window only when the peer advertised support, and includes the
+selected duration in the round message. Old peers retain the three-second
+window. CPU pause shifts local deadlines and does not affect online match
+timing. Use packaged offline voice clips and original procedural music
+with independent local audio buses. Results editors do not send rematch
+messages.

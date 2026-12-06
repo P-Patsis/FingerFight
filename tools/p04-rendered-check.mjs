@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=resolve(process.env.FF_SCREENSHOTS||'artifacts/p04');
 const pause=ms=>new Promise(done=>setTimeout(done,ms));
-const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.wasm':'application/wasm'};
+const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.wasm':'application/wasm','.ogg':'audio/ogg'};
 const server=createServer(async(req,res)=>{
   try{
     const path=new URL(req.url,'http://127.0.0.1').pathname;
@@ -28,6 +28,56 @@ const server=createServer(async(req,res)=>{
         accountChanged(){service.user={id:'replacement'};syncIdentity(service.user);},
         lobby(){backToLobby('');},
         menu(){show('menu');},
+        finish(won,lightning){
+          token++;deadlines.clear();
+          matchKind='computer';me='host';names={host:'Playtest',guest:'Computer'};
+          opponentFighter={outfit:'santa',victory:'respect'};
+          show('game');
+          const winner=won?'host':'guest';
+          game={...newGame(settings),round:1,health:{host:won?1:0,guest:won?0:1},over:true,winner};
+          const x={noHand:true,count:0},y={guess:null};
+          fightLog=[{n:1,pointer:'host',reveal:x,guessMsg:y},{n:2,pointer:'guest',reveal:x,guessMsg:y}];
+          if(lightning)fightLog.push({n:3,lightning:true,players:{host:{value:'rock'},guest:{value:'scissors'}},result:{winner,move:'Ground Breaker',damage:1}});
+          knockout();
+          // Advance only the terminal presentation deadline through the production queue.
+          for(const job of [...deadlines.jobs])deadlines.run(job);
+        },
+        pauseTimer(){return {deadline:round.endsAt,phase:round.phase,paused:practicePaused};},
+        async offlineAudio(){
+          const audio=window.testAudio;
+          audio.sfx.setBackground(false);
+          audio.sfx.setMuted(false);
+          audio.sfx.unlock();
+          const loads=[],starts=[];
+          const request=window.fetch;
+          const start=AudioBufferSourceNode.prototype.start;
+          window.fetch=(url,options)=>{
+            if(!String(url).startsWith('assets/audio/'))return Promise.reject(Error('Offline fixture'));
+            loads.push(String(url));
+            return request(url,options);
+          };
+          AudioBufferSourceNode.prototype.start=function(...args){
+            starts.push({seconds:this.buffer?.duration||0,loop:this.loop});
+            return start.apply(this,args);
+          };
+          try{
+            await audio.music.setArena(0);
+            audio.music.setLightning(true);
+            await audio.music.setArena(0);
+            for(const style of Object.keys(audio.VOICES).filter(id=>id!=='off')){
+              audio.announcer.setStyle(style);
+              await audio.announcer.play('lightning');
+              audio.announcer.stop();
+            }
+            audio.announcer.setStyle('off');
+            await audio.announcer.play('lightning');
+            audio.music.setLightning(false);
+            return {loads,starts};
+          }finally{
+            window.fetch=request;
+            AudioBufferSourceNode.prototype.start=start;
+          }
+        },
       };
       function nextRoundForFixture(){beginLightning(3,{ticket:'p04-fixture',sent:Date.now()});}
     `;
@@ -37,7 +87,8 @@ const server=createServer(async(req,res)=>{
   }catch{
     if(req.url==='/fixture.js'){
       res.setHeader('Content-Type','application/javascript');
-      res.end(`import {HandCam} from '/js/hands.js';
+      res.end(`import * as audio from '/js/audio.js'; window.testAudio=audio;
+        import {HandCam} from '/js/hands.js';
         import {Computer} from '/js/computer.js';
         import {makeHand} from '/tests/helpers.js';
         localStorage.clear();
@@ -107,7 +158,19 @@ try{
   await mkdir(output,{recursive:true});
   await command('WebDriver:SetWindowRect',{width:412,height:940});
   await command('WebDriver:Navigate',{url:'http://127.0.0.1:'+server.address().port});
-  await wait('Boolean(window.fixture)');
+  await wait('Boolean(window.fixture && document.getElementById("playerReport"))');
+  async function checkLocalAudio(){
+    await evaluate('void window.fixture.offlineAudio().then(value=>window.audioProof=value,error=>window.audioProof={error:String(error)})');
+    await wait('Boolean(window.audioProof)');
+    const proof=await evaluate('window.audioProof');
+    assert.ok(proof.starts,JSON.stringify(proof));
+    assert.equal(proof.loads.filter(path=>path.includes('/announcer/')).length,5);
+    assert.equal(proof.starts.filter(clip=>!clip.loop).length,5);
+    assert.ok(proof.starts.some(clip=>clip.loop&&Math.abs(clip.seconds-12.8)<.05));
+    console.log('Local-only Web Audio decoded and started five announcer styles and the Lightning loop.');
+  }
+  if(process.env.FF_AUDIO_ONLY==='1')await checkLocalAudio();
+  else{
   assert.equal(await evaluate(hidden),true,'initial menu');
   await evaluate('profileBtn.click()');
   await wait('!profile.hidden');
@@ -122,7 +185,14 @@ try{
   await wait(`roleLabel.textContent.includes('CHOOSE') && opponentContext.textContent.includes('OPPONENT GUESSING')`);
   await evaluate('gameMenuBtn.click(); gameReport.click()');
   assert.equal(await evaluate('gameReport.hidden && ('+hidden+')'),true,'CPU report unavailable');
-  await evaluate('gameResume.click()');
+  await evaluate('practicePause.click()');
+  const paused=await evaluate('window.fixture.pauseTimer()');
+  await pause(1200);
+  assert.deepEqual(await evaluate('window.fixture.pauseTimer()'),paused);
+  await evaluate('gameMenuShade.click()');
+  assert.equal(await evaluate('gameMenu.hidden && gameMenuShade.hidden'),true);
+  await evaluate('gameMenuBtn.click();practicePause.click()');
+  assert.equal(await evaluate('window.fixture.pauseTimer().paused'),false);
   await wait(`roleLabel.textContent.includes('GUESS') && opponentContext.textContent.includes('OPPONENT CHOOSING')`);
   await wait('!over.hidden');
   assert.equal(await evaluate(hidden),true,'CPU results');
@@ -132,6 +202,31 @@ try{
   assert(cast.scroll>0);
   assert.equal(cast.x,cast.after,'cast remains fixed during horizontal scrolling');
   await shot('corrected-results');
+  await evaluate('overFighter.click()');
+  assert.equal(await evaluate('!fighterOverlay.hidden'),true);
+  await evaluate('closeFighter.click()');
+  await evaluate('overCustomise.click()');
+  assert.equal(await evaluate('!handEditor.hidden'),true);
+  await evaluate('handEditorDone.click()');
+  for(let i=0;i<20;i++){
+    const won=i%2===0,lightning=i%4>=2;
+    await evaluate('againBtn.click();window.fixture.finish('+won+','+lightning+')');
+    const result=await evaluate(`(()=>[...document.querySelectorAll('.cg-name .result-emote-art')].map(art=>{
+      const svg=art.querySelector('svg'), box=svg.getBoundingClientRect();
+      return {visible:box.width>35&&box.height>35&&getComputedStyle(svg).visibility==='visible',
+        mood:art.dataset.fighterMood,move:art.dataset.victory||null,
+        arms:[...art.querySelectorAll('.arm-l,.arm-r')].map(node=>getComputedStyle(node).animationName)};
+    }))()`);
+    assert.equal(result.length,2);
+    assert.ok(result.every(fighter=>fighter.visible),'both rendered on result '+i);
+    assert.equal(result[0].mood,won?'victory':'defeat');
+    assert.equal(result[1].mood,won?'defeat':'victory');
+    assert.equal(result.find(fighter=>fighter.mood==='defeat').move,null);
+    assert.ok(result.find(fighter=>fighter.mood==='defeat').arms.every(name=>name==='none'));
+    assert.equal(await evaluate('document.querySelectorAll(".rps-history").length'),lightning?1:0);
+  }
+  console.log('20 alternating normal/Lightning terminal renders passed.');
+
   await evaluate('window.fixture.lobby()');
   assert.equal(await evaluate(hidden),true,'return to lobby');
   await wait('!startBtn.disabled');
@@ -152,6 +247,7 @@ try{
   await evaluate('gameReport.click(); window.fixture.lobby()');
   assert.equal(await evaluate(hidden),true,'lobby navigation closes moderation');
   console.log('Rendered Firefox checks passed at '+await evaluate('innerWidth + " × " + innerHeight')+'.');
+  }
 }finally{
   await deleteSession?.().catch(()=>{});
   socket?.end();server.closeAllConnections();server.close();

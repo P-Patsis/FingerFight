@@ -274,7 +274,7 @@ async function campaign(){
             const preReveal=await all('state');
             assert.ok(preReveal.every(x=>x.lightning&&!x.lightning.revealed));
             if(process.env.FF_RPS_MESSAGE_FAULT==='1')await guest('rps-fault');
-            await tick(3000);
+            await tick(5000);
             if(process.env.FF_RPS_MESSAGE_FAULT==='1'){
               await wait(s=>s.every(x=>x.phase==='waiting'),'before commitment retry');
               await tick(1100);

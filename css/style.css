@@ -2373,3 +2373,23 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 #playerReport p:empty {display:none;}
 #playerReport label {display:grid; gap:4px; font-size:13px; font-weight:700;}
 #playerReport select {padding:9px; border:1px solid #8c6246; border-radius:8px; color:inherit; background:#302239; font:inherit;}
+
+#gameMenuShade {position:fixed;inset:0;z-index:39;background:#120c1744;touch-action:none;}
+#gameMenu {z-index:40;}
+#game.practice-paused :is(.match-stage,.match-stage *,#banner,#banner *) {animation-play-state:paused!important;}
+.result-customisation {display:flex;justify-content:center;gap:7px;flex-wrap:wrap;flex-basis:100%;}
+#overActions .result-customisation .btn {display:inline-flex;align-items:center;gap:5px;font-size:clamp(11px,3vw,14px);padding-inline:9px;}
+.result-customisation svg {width:16px;height:16px;fill:currentColor;}
+.cg-name .result-emote-player {display:block;}
+.cg-name .result-emote-art svg {position:absolute;inset:0;}
+.outcome-motion[data-fighter-mood="defeat"] .body {animation:defeat-slump 1.55s ease-out both;}
+.outcome-motion[data-defeat="stomp"] .leg-l {animation:defeat-stomp 1.4s ease both;}
+.outcome-motion[data-fighter-mood="defeat"] :is(.arm-l,.arm-r) {animation:none;rotate:0deg;}
+.combat-role {color:#ffc68f;font:900 clamp(8px,2.4vw,12px)/1.1 system-ui;letter-spacing:.06em;text-shadow:0 1px 4px #000;}
+.combat-role[data-role="defend"] {color:#a5d9ff;}
+.combat-role[data-role="attack"] {animation:role-emphasis .7s ease-out;}
+.combat-role[data-role="lightning"] {color:#e4bdff;}
+@keyframes role-emphasis {from{opacity:.6;transform:translateX(-3px);}to{opacity:1;transform:none;}}
+.audio-levels {display:grid;gap:6px;}
+.audio-levels label {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.audio-levels select {background:#302239;color:#fff2d9;}

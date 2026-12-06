@@ -232,7 +232,7 @@ test('a scissors lock survives image capture crossing the acquisition deadline',
     advance(2010);
     await until(()=>phase()==='tracking','lightning tracking');
     const openBefore=opens;
-    advance(7350);
+    advance(9350);
     const snap=camera.snap;
     camera.snap=()=>{clock+=100;throw Error('synthetic image capture failure');};
     try{

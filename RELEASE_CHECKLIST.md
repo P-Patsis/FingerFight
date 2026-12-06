@@ -15,3 +15,9 @@ Publisher: Phoenix Padzler Labs. Initial release: free, with no ads or in-app pu
 | P09 — Store listing, screenshots, icon and feature graphic | NOT STARTED | Requires release-candidate assets and approved public metadata. |
 | P10 — Internal testing, closed testing and Google Play publication | BLOCKED | Depends on account verification and preceding release gates. |
 | P11 — Post-launch monitoring and maintenance | NOT STARTED | Define diagnostics, support ownership, and response thresholds before publication. |
+
+0.2.68 records mixed evidence from physical 0.2.66 in HANDOFF.md. The owner
+reported clean moderation visibility and working CPU/Lightning play, but
+intermittent results fighters and loser pose. Keep Android result rendering,
+manual replay scroll, audio balance/focus, offensive-gesture copy and the
+P01–P04 device and release checks open until witnessed on-device.

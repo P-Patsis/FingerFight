@@ -37,3 +37,24 @@ test('default round timers retain the WebView timer receiver', () => {
   globalThis.clearTimeout=originalCancel;
  }
 });
+
+test('paused deadlines keep their remaining delay and run only once after resume',()=>{
+ let now=0, calls=0;
+ const callbacks=[];
+ const queue=new DeadlineQueue({now:()=>now,schedule:fn=>callbacks.push(fn),cancel(){}});
+ queue.after(1000,()=>calls++);
+ now=400;
+ queue.pause();
+ now=4000;
+ queue.flush();
+ callbacks[0]();
+ assert.equal(calls,0);
+ assert.equal(queue.resume(),3600);
+ now=4599;
+ queue.flush();
+ assert.equal(calls,0);
+ now=4600;
+ queue.flush();
+ callbacks[1]();
+ assert.equal(calls,1);
+});

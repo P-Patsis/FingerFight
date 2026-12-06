@@ -2,7 +2,7 @@
 //  - this site's files: network first (so an update arrives at once), the cached copy when offline
 //  - the hand-tracking library and model (big, versioned URLs): cache first, so they download only once
 // Match traffic is WebRTC, which a service worker never sees.
-const VERSION = 'ff-d5b550a5';
+const VERSION = 'ff-49900328';
 const HEAVY_CACHE = 'ff-heavy';           // the 17 MB hand model lives in its own cache, so a site update never makes it download again
 const SHELL = ['THIRD_PARTY_NOTICES.txt', 'assets/title.svg', 'assets/arenas/dojo.webp','assets/arenas/neon.webp','assets/arenas/rooftops.webp','assets/arenas/volcano.webp','assets/arenas/orbit.webp','assets/arenas/train.webp','assets/arenas/snow.webp','assets/arenas/desert.webp','assets/arenas/forest.webp','assets/arenas/toys.webp','assets/arenas/ocean.webp','assets/arenas/stairs.webp','assets/arenas/factory.webp','js/arena-art.js','js/arena-terrain.js','js/arena-catalog.js','js/match-friends.js','js/friend-invites.js','account.html','js/account-page.js','js/passkey.js','js/native-auth.js','js/notifications.js','js/match-results.js','js/special-skins.js', 'js/vanish-bg.js', 'js/vanish-engine.js', 'js/cloak.js', 'js/handfx.js', 'assets/skins/comic.json', 'assets/skins/elemental.json', 'assets/skins/chameleon.json', 'assets/skins/ghost.json', 'assets/items/knuckleclaws.json', './', 'index.html', 'css/style.css', 'vendor/peerjs.min.js', 'manifest.webmanifest', 'icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png',
   'js/main.js', 'js/quick-emotes.js', 'js/results-replay.js', 'js/preview-motion.js', 'js/dev-tools.js', 'js/round-clock.js', 'js/preferences.js', 'js/panel-scroll.js', 'js/logic.js', 'js/match-privacy.js', 'js/peer-commit.js', 'js/lightning-round.js', 'js/net.js', 'js/relay-renewal.js', 'js/hands.js', 'js/hand-pose.js', 'js/puppet-depth.js', 'js/hand-surfaces.js', 'js/avatars.js', 'js/fighters.js',
@@ -10,11 +10,14 @@ const SHELL = ['THIRD_PARTY_NOTICES.txt', 'assets/title.svg', 'assets/arenas/doj
   'js/wake.js', 'js/stats.js', 'js/looks.js', 'js/colorpick.js', 'js/generated.js', 'js/puppet.js', 'js/skins.js', 'js/layers.js', 'js/particles.js', 'js/element-motion.js', 'js/charge.js', 'js/element-body.js', 'js/fit.js', 'js/computer.js', 'js/service-config.js', 'js/service.js', 'js/matchmaking.js', 'js/social.js', 'js/cosmetics.js',
   'js/inventory.js', 'js/unlock.js', 'js/sand.js', 'js/dynamics.js', 'assets/skins/manifest.json', 'assets/skins/cartoon.json', 'assets/skins/robot.json', 'assets/skins/neon.json',
   'assets/skins/paw.json', 'assets/skins/dragon.json', 'assets/skins/gauntlet.json', 'assets/skins/goldhand.json', 'assets/items/manifest.json', 'assets/items/bubbles.json', 'assets/items/electric.json', 'assets/items/embers.json', 'assets/items/fingerless.json', 'assets/items/glow.json', 'assets/items/goldring.json', 'assets/items/knight.json', 'assets/items/leather.json', 'assets/items/nailpolish.json', 'assets/items/ruby.json', 'assets/items/runes.json', 'assets/items/scar.json', 'assets/items/silverring.json', 'assets/items/sparkles.json', 'assets/items/tribal.json', 'assets/items/whiteglove.json', 'assets/skins/lowpoly.json', 'assets/skins/frog.json', 'assets/skins/duck.json', 'assets/skins/toybrick.json', 'assets/skins/mechanical.json', 'assets/skins/cyberpunk.json', 'assets/skins/flaming.json', 'assets/skins/floppy.json', 'assets/skins/gridmesh.json', 'assets/skins/painting.json', 'assets/skins/bone.json', 'assets/skins/burnbone.json', 'assets/skins/sand.json', 'assets/skins/eyes.json', 'assets/skins/inksketch.json', 'assets/items/longnails.json', 'assets/items/claws.json', 'assets/items/scissors.json', 'assets/items/boxing.json', 'assets/items/rubber.json', 'assets/items/formal.json', 'assets/items/ornate.json', 'assets/items/longfingers.json', 'assets/items/longclaws.json', 'assets/skins/hook.json'];
+const VOICE_STYLES=['classic','thunder','dojo','cyber','champion'];
+const VOICE_CALLS=[...Array.from({length:12},(_,i)=>'round-'+(i+1)),'fight','attack','defend','lightning','rock','paper','scissors','shoot','perfect','knockout','victory','defeat','draw','final','offensive'];
+const EXTRA_AUDIO=['assets/audio/lightning.ogg',...VOICE_STYLES.flatMap(style=>VOICE_CALLS.map(call=>'assets/audio/announcer/'+style+'/'+call+'.ogg'))];
 const HEAVY = ['https://cdn.jsdelivr.net/npm/@mediapipe/', 'https://storage.googleapis.com/mediapipe-models/'];
 
 self.addEventListener('install', e => {
   // 'reload' = fetch from the server, never the browser's HTTP cache, so the precache cannot capture a stale file
-  e.waitUntil(caches.open(VERSION).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' }))))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => Promise.all([...SHELL,...EXTRA_AUDIO].map(u => c.add(new Request(u, { cache: 'reload' }))))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== HEAVY_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -36,7 +39,7 @@ self.addEventListener('fetch', e => {
   const requestUrl=new URL(url);
   if (requestUrl.origin !== self.location.origin) return;
   const appPath=requestUrl.pathname.slice(new URL(self.registration.scope).pathname.length);
-  if (!SHELL.some(path=>path.replace(/^\.\//,'')===appPath) && !/^assets\/audio\/[a-z-]+\.ogg$/.test(appPath)) return;
+  if (!SHELL.some(path=>path.replace(/^\.\//,'')===appPath) && !/^assets\/audio\/(?:[a-z-]+|announcer\/[a-z-]+\/[a-z0-9-]+)\.ogg$/.test(appPath)) return;
   if (url.includes('/assets/audio/')) {                       // music never changes under the same name: cache first, download once
     e.respondWith(caches.open(VERSION).then(async c => {
       const hit = await c.match(req);
