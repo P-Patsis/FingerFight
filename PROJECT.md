@@ -59,3 +59,13 @@ CPU and mutually capable peers, with three seconds for legacy peers.
 Sound settings keep master volume and add separate local music, effects and
 announcer levels. The app includes a new Lightning loop and 135 locally
 generated Ogg voice clips. See assets/audio/CREDITS.md.
+
+## Android staging 0.2.69
+
+Setup separates the mixer, privacy, account and About views. The menu arena is
+chosen once per launch and kept separate from the saved gameplay arena. The
+combat HUD uses prominent role badges, a matching ground light and a round-start
+callout. Lightning's SHOOT announcement clears before the timer is shown.
+Audio diagnostics expose context state, mixer routing, suppression, decode and
+schedule events. The candidate excludes rejected Flite assets. The announcer
+stays off while the separately delivered recorded samples are reviewed.

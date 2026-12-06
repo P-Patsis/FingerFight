@@ -115,3 +115,18 @@ test('the mix persists independently and all five local voice sets have distinct
  announcer.setStyle('off');
  assert.equal(store.get('ff-voice'),'off');
 });
+
+test('trusted interaction repairs stale browser blur while native background remains authoritative', async()=>{
+ const {audioDiagnostics}=await import('../js/audio.js');
+ globalThis.document={hidden:false};
+ sfx.setBackground(true);
+ sfx.unlock(true);
+ assert.equal(sfx.background,false);
+ sfx.setNativeBackground(true);
+ sfx.unlock(true);
+ assert.equal(sfx.background,true);
+ sfx.setNativeBackground(false);
+ assert.equal(sfx.background,false);
+ assert.ok(audioDiagnostics().some(entry=>entry.event==='requested'&&entry.cue==='foreground'));
+ delete globalThis.document;
+});

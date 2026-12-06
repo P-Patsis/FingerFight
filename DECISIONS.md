@@ -553,3 +553,13 @@ window. CPU pause shifts local deadlines and does not affect online match
 timing. Use packaged offline voice clips and original procedural music
 with independent local audio buses. Results editors do not send rematch
 messages.
+
+## 0.2.69 setup and audio
+
+Keep the launch arena separate from the explicit gameplay setting. Random
+gameplay is the first-run preference. Preserve old selections, including an
+explicit silent soundtrack. Remove the rejected Flite recordings from staged
+packages. Keep the Off control and provide recorded audition clips separately.
+Use native lifecycle as the Android background signal, and let trusted browser
+interaction recover a stale focus state. Record audio graph events without
+recording audio or claiming that a scheduled node is audible.

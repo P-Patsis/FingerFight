@@ -63,7 +63,7 @@ test('joining again; accepted; settings shown and locked; guest reports ready', 
   await until(() => hello, 'second hello');
   hostConn.send({ t: 'welcome', v: 2, kind: 'private', name: 'Hank<b>', settings: SETTINGS, ready: true });
   await until(() => $('nameHost').textContent === 'Hankb', 'welcome processed');
-  assert.equal($('stage').className, 'bg-2');
+  assert.equal($('stage').className, 'bg-'+localStorage.getItem('ff-last-menu-arena'));
   assert.equal($('startBtn').hidden, false, 'guest has an explicit Ready control');
   assert.ok($('settingsCard').classList.contains('locked'));
   $('settingsCard').fire('click', { target: { closest: () => ({ dataset: { step: 'hits:1' } }) } });
@@ -90,7 +90,7 @@ test('game 1: a valid legacy private submission scores with a puppet and discard
   hostConn.send({ t: 'round', n: 5 });                                      // out of order: ignored
   hostConn.send({ t: 'round', n: 1 });
   await until(() => simButton('[data-count]', '4'), 'the guesser also gets camera controls (no number pad)');
-  assert.match($('roleLabel').children[0].textContent,/YOUR TURN TO GUESS/);
+  assert.match($('roleLabel').children[0].textContent,/GUESS TO HIT/);
   assert.match($('opponentContext').children[0].textContent,/CHOOSING/);
   assert.equal($('bottomContent').querySelectorAll('[data-g]').length, 0, 'the guesser has no gesture controls');
   simButton('[data-count]', '4').onclick();

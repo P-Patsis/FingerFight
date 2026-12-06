@@ -2393,3 +2393,37 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 .audio-levels {display:grid;gap:6px;}
 .audio-levels label {display:flex;align-items:center;justify-content:space-between;gap:8px;}
 .audio-levels select {background:#302239;color:#fff2d9;}
+
+.setup-links {width:min(100%,470px);display:grid;gap:7px;}
+.setup-links .btn {display:flex;justify-content:space-between;text-align:left;border:1px solid #98623f;color:#ffe7bc;background:#2b2035;}
+#profile {justify-content:flex-start;scroll-padding-block:16px;}
+#profile > :first-child,#profile > :last-child {margin-block:0;}
+#setupOptions .lobby-panel-body {overflow:auto;overscroll-behavior:contain;}
+#setupOptions :is(.card,#profileNotifySlot) {width:100%;max-width:none;}
+#setupOptions .lobby-panel {max-height:calc(100dvh - 24px);}
+:is(#profile,#setupOptions,#rulesOverlay,#social) input:not([type=range]),:is(#setupOptions,#rulesOverlay) select {
+  color:#fff1d6;background:#281d31;border:1px solid #ac7951;border-radius:9px;color-scheme:dark;
+  font-size:16px;
+}
+:is(#setupOptions,#rulesOverlay) input[type=range] {accent-color:#ffc36a;max-width:100%;}
+.audio-levels {grid-template-columns:minmax(0,1fr) auto;align-items:center;}
+.audio-levels label:nth-of-type(n+3),.audio-levels #voicePreview {grid-column:1/-1;}
+.audio-levels input {min-width:55px;width:min(42%,145px);}
+.results-tools {color:#d9bd9a;text-align:center;font-size:12px;}
+.results-tools summary {cursor:pointer;}
+.combat-role {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:3px 7px;
+  color:#fff0dc;background:#612517;border:1px solid #f38c51;border-radius:7px;
+  font-size:clamp(10px,3vw,15px);line-height:1.05;white-space:nowrap;
+}
+.combat-role svg {width:1em;height:1em;fill:currentColor;}
+.combat-role[data-role="defend"] {color:#eefbff;background:#153350;border-color:#84c8ff;}
+.combat-role[data-role="lightning"] {background:#38275d;border-color:#ad9bf0;}
+.match-actor[data-combat-role="attack"]::before {background:radial-gradient(ellipse,#ff7f396f,transparent 75%);}
+.match-actor[data-combat-role="defend"]::before {background:radial-gradient(ellipse,#55b7ff73,transparent 75%);}
+#game #banner.round-role b {font-size:clamp(30px,9vw,54px);color:#ffd79d;}
+#game #banner.round-role.defend b {color:#ade0ff;}
+#game #matchStage:has(#banner.shoot-call:not(:empty)) #timerWrap {visibility:hidden;}
+.fsvg .arm-l {--shoulder-x:30px;}
+.fsvg .arm-r {--shoulder-x:90px;}
+.fsvg :is(.arm-l,.arm-r) {transform-box:view-box!important;transform-origin:var(--shoulder-x) 66px!important;}

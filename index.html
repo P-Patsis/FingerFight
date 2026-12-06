@@ -89,22 +89,33 @@
     <div id="fighterSlotProfile" hidden><details id="fighterOptions" class="card"><summary><span id="fighterMini" aria-hidden="true"></span><span>Customise Fighter</span></summary><div class="fighter-preview-layout"><div id="fighterPreview" aria-label="Fighter preview"></div><div class="fighter-controls"><button id="randomFighter" class="btn small ghost" type="button">Randomise fighter</button><div id="fighterTabs" class="fighter-tabs" aria-label="Fighter categories"></div></div></div><div id="fighterPalettes"></div></details></div>
     <button id="profileHand" class="lobby-summary hand-summary" type="button" aria-haspopup="dialog"><canvas id="profileHandMini" width="80" height="60" aria-hidden="true"></canvas><strong>Hand Appearance</strong><span id="profileHandMode"></span><span class="lobby-chevron" aria-hidden="true">›</span></button>
     <div id="styleSlotProfile" hidden></div>
-    <details class="card" id="profileAppSettings"><summary>App settings</summary>
-      <div id="appSlotProfile"></div><button id="firstCamera" class="btn small ghost" hidden>Allow camera</button><p id="firstStatus" class="msg" role="status" hidden></p>
-      <div id="profileNotifySlot" hidden></div>
-      <div id="profileAccountSlot" hidden></div>
-      <details id="aboutFingerFight"><summary>About Finger Fight</summary>
+    <nav class="setup-links" aria-label="Setup settings">
+      <button id="profileAppSettings" class="btn ghost" type="button">App settings <span>›</span></button>
+      <button id="profilePrivacy" class="btn ghost" type="button">Privacy and safety <span>›</span></button>
+      <button id="profileAccount" class="btn ghost" type="button">Account and sync <span>›</span></button>
+      <button id="profileAbout" class="btn ghost" type="button">About Finger Fight <span>›</span></button>
+    </nav>
+    <div id="profileAccountSlot" hidden></div>
+    <div id="profileNotifySlot" hidden></div>
+    <button id="profileStore" class="btn ghost">Open the Store</button>
+  </section>
+
+  <section id="setupOptions" class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="setupOptionsTitle" hidden>
+    <div class="lobby-panel"><header><h2 id="setupOptionsTitle">App settings</h2><button id="setupOptionsDone" class="btn small ghost">Done</button></header>
+      <div class="lobby-panel-body">
+        <div id="setupAudio"><div id="appSlotProfile"></div></div>
+        <div id="setupPrivacy"><div id="setupPrivacySlot"></div><button id="firstCamera" class="btn small ghost" type="button">Allow camera</button><p id="firstStatus" class="msg" role="status"></p></div>
+        <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.68-prototype</p>
+        <p>Version: 0.2.69-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
           <a href="THIRD_PARTY_NOTICES.txt" download>Download licence notices</a>
         </details>
-      </details>
-    </details>
-    <button id="profileStore" class="btn ghost">Open the Store</button>
+        </div>
+      </div></div>
   </section>
 
   <section id="social" class="screen" hidden>
@@ -237,18 +248,17 @@
     </div></div>
         <h3 class="lobby-group-title">App Settings</h3>
     <div id="appSlot"><div class="card" id="appCard">
+      <div class="sound-row"><span>Master sound</span><button id="muteBtn" class="toggle on">On</button><label class="vol">Volume <input id="volSlider" type="range" min="0" max="100" step="5" value="45" aria-label="Master volume"></label></div>
       <div class="audio-levels">
-        <label>Music <input id="mixMusic" type="range" min="0" max="100" step="5"></label>
-        <label>Sound effects <input id="mixEffects" type="range" min="0" max="100" step="5"></label>
+        <label>Music <input id="mixMusic" type="range" min="0" max="100" step="5"></label><button id="musicMuteBtn" class="toggle" type="button" role="switch" aria-label="Music enabled">On</button>
+        <label>Effects <input id="mixEffects" type="range" min="0" max="100" step="5"></label><button id="effectsMuteBtn" class="toggle" type="button" role="switch" aria-label="Effects enabled">On</button>
         <label>Announcer <input id="mixAnnouncer" type="range" min="0" max="100" step="5"></label>
         <label>Voice <select id="voiceStyle"></select></label>
         <button id="voicePreview" class="btn small ghost" type="button">Preview voice</button>
-      </div><div class="sound-row"><span>Sound</span><button id="muteBtn" class="toggle on">On</button><label class="vol">Volume <input id="volSlider" type="range" min="0" max="100" step="5" value="45" aria-label="Volume"></label></div>
-      <div class="set"><span>Sound effects</span><button id="effectsMuteBtn" class="toggle" type="button" role="switch">On</button></div>
-      <div class="set"><span>Arena music</span><button id="musicMuteBtn" class="toggle" type="button" role="switch">On</button></div>
-      <div class="set"><span>Hide rude gestures</span><button id="rudeBtn" class="toggle on">On</button></div>
+      </div>
+      <div id="privacyControls"><div class="set"><span>Hide rude gestures</span><button id="rudeBtn" class="toggle on">On</button></div>
       <div class="set" id="photoRow"><span>Receive camera snapshots from friends</span><button id="photoBtn" class="toggle">Off</button></div>
-      <div class="set" id="photoShareRow" hidden><span>Share my camera snapshots with friends</span><button id="photoShareBtn" class="toggle">Off</button></div>
+      <div class="set" id="photoShareRow" hidden><span>Share my camera snapshots with friends</span><button id="photoShareBtn" class="toggle">Off</button></div></div>
     </div></div>
       </div></div>
     </section>
@@ -372,7 +382,7 @@
     <div id="adSlot" class="ad-slot" hidden data-slot="end-banner" aria-label="Advertisement space">Advertisement</div>
     <div id="overStyleSlot" hidden></div>
     <div id="overActions">
-      <button id="copyResultsDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
+
       <button id="againBtn" class="btn big">Play again</button>
       <button id="settingsBtn" class="btn">Back to lobby</button>
       <button id="overAddFriend" class="btn ghost" hidden>Add friend</button>
@@ -381,6 +391,7 @@
         <button id="overCustomise" class="btn small ghost" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12V6a1 1 0 0 1 2 0v5h1V3a1 1 0 0 1 2 0v8h1V2a1 1 0 0 1 2 0v9h1V5a1 1 0 0 1 2 0v9l2-2 2 1-4 7-2 2H9l-6-7 1-2z"/></svg>Customise puppet</button>
       </div>
     </div>
+    <details class="results-tools"><summary>Diagnostics</summary><button id="copyResultsDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button></details>
     <p id="overFriendMsg" class="msg" role="status"></p>
     <p id="overMsg" class="msg"></p>
   </section>

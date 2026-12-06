@@ -61,3 +61,30 @@ toward a roughly −20 dBFS bed while protecting peak headroom. This is an
 engineering reference, with perceived balance still subject to listening on
 device speakers. The mixer has independent persisted buses, master control
 and output compression.
+
+## 0.2.69 voice auditions and mix
+
+The staging export removes the rejected Flite audio files. The historical
+0.2.68 assets stay in source for regression fixtures. Replacement auditions
+are delivered separately and have not been approved or integrated.
+
+- Arcade: Kenney, Voiceover Pack: Fighter, CC0 1.0.
+  https://opengameart.org/content/voiceover-pack-fighter-40-taunts
+- Female: performed by Aimee Smith, posted by WinterWalrus, CC BY 4.0.
+  https://opengameart.org/content/announcer-voice-pack-fighting-female
+- Cinematic candidate: Wolfgang Wozniak (Ouren), Male Fighting Announcer, CC BY 3.0.
+  https://opengameart.org/content/male-fighting-announcer
+- Bonus round reference: Tim Rockk, game voice, CC0 1.0.
+  https://opengameart.org/content/game-voice
+
+The sample archive preserves unmodified recordings and attribution. Exact
+Attack, Defend and Lightning Round recordings and additional casting for Heavy
+Warlord and Futuristic Cyber remain open. No sample is sent to a speech API.
+
+The existing original Lightning music remains bundled. Arena music has a quieter
+baseline and ducks around main cues. Dojo's per-track trim is now -8 dB. Output
+compression remains active. Physical listening and Android focus still need
+verification.
+
+- Arena candidate: Alba MacKenna, commissioned by BePoGames, CC BY 4.0.
+  https://opengameart.org/content/voice-pack%E2%94%82fighting-game-announcer

@@ -190,7 +190,7 @@ test('a live guest acknowledges only a ready camera and starts on the host deadl
   connection.send({t:'camera-start',n:1,ticket,start:clock+500});
   advance(50);
   assert.equal(connection.received.some(m=>m.t==='camera-armed'),false);
-  assert.match($('roleLabel').children[0].textContent,/YOUR TURN TO GUESS/);
+  assert.match($('roleLabel').children[0].textContent,/GUESS TO HIT/);
   frame(false);
   await until(()=>connection.received.some(m=>m.t==='camera-ready'),'guest announced readiness');
   const start=clock+700;

@@ -21,3 +21,9 @@ reported clean moderation visibility and working CPU/Lightning play, but
 intermittent results fighters and loser pose. Keep Android result rendering,
 manual replay scroll, audio balance/focus, offensive-gesture copy and the
 P01–P04 device and release checks open until witnessed on-device.
+
+The owner physically verified results fighters, loser posture, sticky scrolling,
+CPU pause, outside-tap dismissal, role switching, five-second Lightning
+acquisition, wording and exit audio stop on Android 0.2.68. Role clarity and
+audio quality failed. 0.2.69 still needs physical setup, mix and audio recovery
+verification. Multiplayer, crossplay and privacy gates remain open.

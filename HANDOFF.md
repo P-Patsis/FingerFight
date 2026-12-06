@@ -198,3 +198,21 @@ started the Dojo and Lightning loops and five voice previews. Native WebRTC
 completed a normal and fault-injected Lightning campaign match in the same
 room. Staging HTTP smoke passed and the signed APK archive was checked for
 all 135 voice clips. There was no physical 0.2.68 test.
+
+## Owner-reported Android 0.2.68
+
+PASS: both results fighters after wins, losses and consecutive rematches,
+correct losing posture, fixed fighter placement during replay scrolling,
+CPU pause/resume, outside-tap closing, role switching, five-second Lightning
+acquisition, offensive-gesture wording and sound stopping on match exit.
+
+FAIL: role badge clarity, Dojo balance, audible ticks and synchronised impacts,
+distinct Lightning music and electrical/special effects, and announcer quality.
+Audio effects and speech were inaudible on a subsequent launch. Staging 0.2.69
+addresses stale browser focus and suspended-context recovery. The reported
+Android failure has not been reproduced on its original device.
+
+PENDING: fighter and puppet navigation, independent sliders, offline Android
+playback, physical multiplayer/crossplay and camera privacy. Audition sources
+and limitations are in assets/audio/CREDITS.md. Export diagnostics from About
+or the results Diagnostics foldout after any silent launch.

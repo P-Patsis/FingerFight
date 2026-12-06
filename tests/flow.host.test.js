@@ -78,11 +78,11 @@ test('a friend joins and is accepted; both get ready; the host configures the fi
   const played = []; const origArena = music.setArena.bind(music); music.setArena = i => { played.push(i); return origArena(i); };
   $('bgPicker').children[3].onclick();
   assert.deepEqual(sentOf(conn, 'settings').at(-1).settings, { seconds: 3, hits: 1, maxFingers: 5, background: 3, music: 3, shrink: true }, 'the arena selects its soundtrack');
-  assert.equal($('stage').className, 'bg-3');
+  assert.equal($('stage').className, 'bg-'+localStorage.getItem('ff-last-menu-arena'));
   // the music is its own choice: Sci-fi background with Dojo music, then Neon music with the same background
   $('musicPicker').children[1].onclick();
   assert.deepEqual(sentOf(conn, 'settings').at(-1).settings, { seconds: 3, hits: 1, maxFingers: 5, background: 3, music: 1, shrink: true });
-  assert.equal($('stage').className, 'bg-3', 'changing the music leaves the background'); assert.equal(played.at(-1), 1, 'and plays that track');
+  assert.equal($('stage').className, 'bg-'+localStorage.getItem('ff-last-menu-arena'), 'changing the music leaves the background'); assert.equal(played.at(-1), 1, 'and plays that track');
   $('bgPicker').children[4].onclick();
   assert.equal(sentOf(conn, 'settings').at(-1).settings.music, 4, 'selecting an arena replaces the manual soundtrack'); assert.equal(sentOf(conn, 'settings').at(-1).settings.background, 4);
   assert.equal(globalThis.localStorage.getItem('ff-favbg'), '0', 'a lobby change is for this match only: the favourites are set in the Profile');

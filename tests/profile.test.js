@@ -9,9 +9,12 @@ import { installBrowser, peers, network, FakePeer, until, Conn } from './harness
 
 const b = installBrowser('?sim=1');
 globalThis.localStorage.setItem('ff-favbg','1');
+localStorage.setItem('ff-last-menu-arena','4');
+const originalRandom=Math.random;Math.random=()=>0;
 const $ = id => b.byId.get(id);
 const html = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../index.html'), 'utf8');
 await import('../js/main.js');
+Math.random=originalRandom;
 const visibleModes = () => $('modePicker').children.filter(x => !x.hidden).map(x => x.dataset.mode);
 const section = id => {
   const start=html.indexOf('<section id="'+id+'"');
@@ -36,7 +39,7 @@ test('Profile opens the shared Arena and Music panels using only favourite contr
 
 test('Profile: Player card, then how the opponent sees my hand, then App settings with the sound controls inside', () => {
   const profile = section('profile');
-  assert.ok(profile.indexOf('Your name') < profile.indexOf('id="styleSlotProfile"') && profile.indexOf('id="styleSlotProfile"') < profile.indexOf('id="appSlotProfile"'));
+  assert.ok(profile.indexOf('Your name') < profile.indexOf('id="profileHand"') && profile.indexOf('id="profileHand"') < profile.indexOf('id="profileAppSettings"'));
   const app = html.slice(html.indexOf('id="appCard"'), html.indexOf('</div></div>', html.indexOf('id="appCard"')));
   for (const id of ['muteBtn', 'volSlider', 'rudeBtn', 'photoBtn']) assert.ok(app.includes('id="' + id + '"'), id + ' is in the App settings card');
   const style = html.slice(html.indexOf('id="styleCard"'), html.indexOf('id="appSlot"'));

@@ -22,8 +22,38 @@ function load(k) { try { return localStorage.getItem(k); } catch { return null; 
 function save(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } }
 function clamp01(v) { return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.45; }
 
+// Diagnostics contain fixed cue names, graph state and gain only.
+const audioEvents=[];
+let nativeFocus=false,duckUntil=0;
+function audioTrace(channel,cue,event){
+  audioEvents.push({at:Date.now(),channel,cue,event,context:ctx?.state||'uninitialised',
+    gain:Math.round((channel==='effects'?sfxBus:channel==='announcer'?voiceBus:channel==='music'?musicBus:master)?.gain.value*1000)||0});
+  if(audioEvents.length>160)audioEvents.shift();
+}
+export const audioDiagnostics=()=>audioEvents.slice();
+function allowed(channel,cue){
+  const disabled=muted||volume===0||(channel!=='music'&&(background||practicePaused))||
+    (channel==='music'?(musicMuted||!levels.music):channel==='effects'?(effectsMuted||!levels.effects):voice==='off'||!levels.announcer);
+  if(disabled){audioTrace(channel,cue,'suppressed');return false;}
+  if(!ctx||channel!=='music'&&ctx.state!=='running'){
+    audioTrace(channel,cue,'context-not-running');return false;
+  }
+  return true;
+}
+function duckMusic(seconds=.30){
+  if(!musicBus||musicMuted||!ctx||ctx.state!=='running')return;
+  const now=ctx.currentTime;
+  duckUntil=Math.max(duckUntil,now+seconds);
+  const gain=musicBus.gain,base=musicLevel();
+  gain.cancelScheduledValues(now);
+  gain.setValueAtTime(Math.min(gain.value,base),now);
+  gain.linearRampToValueAtTime(base*.42,now+.022);
+  gain.setValueAtTime(base*.42,duckUntil);
+  gain.linearRampToValueAtTime(base,duckUntil+.17);
+}
+function musicLevel(){return (lightningMix?.44:.26)*levels.music*(practicePaused?.45:1);}
 function audioTask(action, pending) {
-  pending?.catch?.(error => console.warn('[FingerFight] audio '+action, error?.name || 'Error'));
+  pending?.then?.(()=>audioTrace('engine',action,'resolved'),()=>audioTrace('engine',action,'failed'));
 }
 
 export const VOICES=Object.freeze({off:'Off',classic:'Arcade Classic',thunder:'Thunder',dojo:'Dojo Master',cyber:'Cyber',champion:'Arena Champion'});
@@ -33,7 +63,7 @@ const levels=Object.fromEntries(Object.entries({music:1,effects:1,announcer:.82}
   const saved=load('ff-mix-'+key);
   return [key,saved===null?value:clamp01(Number(saved))];
 }));
-let voice=Object.hasOwn(VOICES,load('ff-voice'))?load('ff-voice'):'classic';
+let voice='off';
 let voiceSource=null,voiceSerial=0,practicePaused=false;
 const voiceCache=new Map();
 const playing=new Set();
@@ -43,7 +73,7 @@ function stopEffects(){
 }
 function applyMix(){
   if(sfxBus)sfxBus.gain.value=effectsMuted||practicePaused?0:levels.effects;
-  if(musicBus)musicBus.gain.value=musicMuted?0:.35*levels.music*(practicePaused?.45:1);
+  if(musicBus){musicBus.gain.cancelScheduledValues?.(ctx.currentTime);musicBus.gain.value=musicMuted?0:musicLevel();}
   if(voiceBus)voiceBus.gain.value=practicePaused?0:levels.announcer;
 }
 export const announcer={
@@ -51,15 +81,16 @@ export const announcer={
   setStyle(value){if(Object.hasOwn(VOICES,value)){this.stop();voice=value;save('ff-voice',voice);}},
   stop(){voiceSerial++;try{voiceSource?.stop();}catch{/* already ended */}voiceSource=null;},
   async play(call){
-    if(!ctx||muted||background||practicePaused||voice==='off'||!levels.announcer||!VOICE_CALLS.includes(call))return;
+    if(!VOICE_CALLS.includes(call)||!allowed('announcer',call))return;
     this.stop();
     const version=voiceSerial,key=voice+'/'+call;
     try{
       let buf=voiceCache.get(key);
       if(!buf){
         const response=await fetch('assets/audio/announcer/'+key+'.ogg');
-        if(!response.ok)return;
+        if(!response.ok){audioTrace('announcer',call,'asset-failed');return;}
         buf=await ctx.decodeAudioData(await response.arrayBuffer());
+        audioTrace('announcer',call,'decoded');
         if(voiceCache.size>=16)voiceCache.delete(voiceCache.keys().next().value);
         voiceCache.set(key,buf);
       }
@@ -68,13 +99,13 @@ export const announcer={
       source.buffer=buf;source.connect(voiceBus);
       voiceSource=source;
       source.onended=()=>{if(voiceSource===source)voiceSource=null;source.disconnect();};
-      source.start();
-    }catch(error){console.warn('[FingerFight] announcer',error?.name||'Error');}
+      duckMusic(buf.duration);source.start();audioTrace('announcer',call,'scheduled-on-bus');
+    }catch{audioTrace('announcer',call,'failed');}
   },
 };
 
 function applyVolume() {
-  if (master) master.gain.value = muted ? 0 : volume * volume;     // squared: the slider feels even to the ear
+  if (master) master.gain.value = muted ? 0 : volume * (.55+.45*volume);     // squared: the slider feels even to the ear
 }
 
 export const sfx = {
@@ -92,8 +123,10 @@ export const sfx = {
   setPracticePaused(value){practicePaused=!!value;if(value)this.stopMatch();applyMix();},
   setMuted(m) { muted = !!m; save('ff-muted', muted ? '1' : '0'); applyVolume(); if (muted) {this.stopMatch();music.pauseSoon();} else music.resume(); },
   setVolume(v) { volume = clamp01(v); save('ff-vol', String(volume)); applyVolume(); },
-  unlock() {
+  unlock(interaction=false) {
+    if(interaction&&!nativeFocus&&!globalThis.document?.hidden)background=false;
     try {
+      if(ctx?.state==='closed'){music.pauseSoon();ctx=null;noiseBuf=null;}
       if (!ctx) {
         ctx = new (window.AudioContext || window.webkitAudioContext)();
         master = ctx.createGain(); sfxBus = ctx.createGain(); musicBus = ctx.createGain(); voiceBus=ctx.createGain();
@@ -106,41 +139,46 @@ export const sfx = {
           master.connect(limit);limit.connect(ctx.destination);
         }else master.connect(ctx.destination);
         applyVolume();
+        audioTrace('engine','create','connected');
+        ctx.onstatechange=()=>audioTrace('engine','state','changed');
         music.onUnlocked();
       }
-      if (ctx.state === 'suspended' && !background) audioTask('resume',ctx.resume());
+      if (ctx.state !== 'running' && !background && !nativeFocus) audioTask('resume',ctx.resume());
       if (background && ctx.state === 'running') audioTask('suspend',ctx.suspend());
-    } catch { /* no audio */ }
+    } catch { audioTrace('engine','context','failed'); }
   },
   /** The page went to the background (hidden tab, app switched away, window blurred) or came back. Suspending the audio context pauses EVERYTHING
    *  at once, music position included; mute and volume are untouched, so coming back restores exactly what was playing. */
   setBackground(on) {
-    background = !!on;
+    background = !!on||nativeFocus;
+    audioTrace('engine',background?'background':'foreground','requested');
     if(background)this.stopMatch();
     try {
       if (!ctx) return;
       if (background) { if (ctx.state === 'running') audioTask('suspend',ctx.suspend()); }
-      else if (ctx.state === 'suspended') audioTask('resume',ctx.resume());
-    } catch { /* no audio */ }
+      else if (ctx.state !== 'running' && !nativeFocus) audioTask('resume',ctx.resume());
+    } catch { audioTrace('engine','context','failed'); }
   },
+  setNativeBackground(value){nativeFocus=!!value;this.setBackground(nativeFocus||!!globalThis.document?.hidden);},
   get background() { return background; },
   get ready() { return !!ctx && !muted; },
 
   /** One oscillator blip. Each note disconnects itself when it ends, so nothing piles up. */
   tone(freq, dur = 0.12, type = 'square', vol = 0.12, slideTo = null, delay = 0, musical = false) {
-    if (muted || !ctx || background || practicePaused || (musical?musicMuted:effectsMuted)) return;
+    const channel=musical?'music':'effects';
+    if(!allowed(channel,'tone'))return;
     const t = ctx.currentTime + delay;
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(musical?musicBus:sfxBus); o.start(t); o.stop(t + dur + 0.02);
-    playing.add(o);
+    playing.add(o);audioTrace(channel,'tone','scheduled-on-bus');
     o.onended = () => { playing.delete(o);try { o.disconnect(); g.disconnect(); } catch { /* already gone */ } };
   },
   /** A burst of filtered noise (impacts, whooshes). */
   noise(dur = 0.12, vol = 0.15, freq = 1200, q = 0.8, type = 'bandpass', sweepTo = null, delay = 0) {
-    if (muted || effectsMuted || !ctx || background || practicePaused) return;
+    if(!allowed('effects','noise'))return;
     if (!noiseBuf) {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0);
@@ -153,28 +191,29 @@ export const sfx = {
     if (sweepTo) f.frequency.exponentialRampToValueAtTime(Math.max(20, sweepTo), t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f).connect(g).connect(sfxBus); s.start(t); s.stop(t + dur + 0.02);
-    playing.add(s);
+    playing.add(s);audioTrace('effects','noise','scheduled-on-bus');
     s.onended = () => { playing.delete(s);try { s.disconnect(); f.disconnect(); g.disconnect(); } catch { /* already gone */ } };
   },
 
   // ---- the effects the game uses
   ui() { this.tone(660, 0.05, 'square', 0.07); this.tone(990, 0.06, 'square', 0.05, null, 0.04); },       // menu / button tap
-  tick(seconds=4) {this.tone(seconds<=3?920+(3-seconds)*185:540,.055,'triangle',seconds<=3?.16:.08);if(seconds===1)this.noise(.09,.065,2400); },
+  tick(seconds=4) {duckMusic(.15);this.tone(seconds<=3?920+(3-seconds)*185:650,.095,'triangle',seconds<=3?.29:.22);this.noise(.055,.12,2400); },
   timeUp(){this.tone(840,.15,'triangle',.20,300);},                                                          // countdown
   fight() { this.tone(220, 0.25, 'sawtooth', 0.12, 660); },                                                  // round start
   roundStart() { this.tone(330, 0.12, 'square', 0.09); this.tone(494, 0.12, 'square', 0.09, null, 0.12); this.tone(660, 0.2, 'square', 0.1, null, 0.24); },
   roundEnd() { this.tone(660, 0.12, 'triangle', 0.09); this.tone(440, 0.22, 'triangle', 0.09, 330, 0.12); },
-  whoosh() { this.noise(0.2, 0.1, 400, 0.7, 'bandpass', 3000); },                                            // the punch flying in
+  whoosh() { this.noise(.22,.24,500,.7,'bandpass',4500); },                                            // the punch flying in
   hit(strength = 1, kind='punch') {                                                                                        // a landed punch
+    duckMusic(.34);
     const s = Math.min(2, Math.max(0.6, strength));
     const pitch=(kind==='kick'?200:kind==='slam'?98:153)+Math.random()*22;
-    this.noise(kind==='slam'?.24:.12,0.16*s,kind==='kick'?1450:900,.6,'lowpass',120);
-    this.tone(pitch,.2,'square',.12*s,50);
+    this.noise(kind==='slam'?.24:.12,0.26*s,kind==='kick'?1450:900,.6,'lowpass',120);
+    this.tone(pitch,.2,'square',.20*s,50);
     this.tone(90, 0.25, 'sawtooth', 0.1 * s, 40, 0.02);
   },
-  block() { this.noise(0.07, 0.12, 2400, 4, 'bandpass'); this.tone(520, 0.1, 'square', 0.06, 380); this.tone(780, 0.08, 'triangle', 0.05, null, 0.03); },
+  block() {duckMusic(.25); this.noise(0.07, 0.12, 2400, 4, 'bandpass'); this.tone(520, 0.1, 'square', 0.06, 380); this.tone(780, 0.08, 'triangle', 0.05, null, 0.03); },
   miss() { this.tone(300, 0.25, 'triangle', 0.08, 120); },
-  ko() { this.tone(400, 0.9, 'sawtooth', 0.15, 40); this.noise(0.6, 0.12, 600, 0.5, 'lowpass', 60); },
+  ko() {duckMusic(.65); this.tone(400, 0.9, 'sawtooth', 0.15, 40); this.noise(0.6, 0.12, 600, 0.5, 'lowpass', 60); },
   win() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.18, 'square', 0.1, null, i * 0.14)); this.tone(1047, 0.5, 'triangle', 0.08, null, 0.6); },
   lose() { [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.1, f * 0.9, i * 0.22)); },
 };
@@ -188,7 +227,7 @@ export const TRACKS = ARENA_AUDIO.map(file=>'assets/audio/'+file+'.ogg');
 export const TRACK_NAMES = BACKGROUNDS;
 const FADE_S = .65;
 const LIGHTNING='lightning';
-const TRACK_DB=[-5,-3.4,-1.5,1,0,-.4,-.6,0,-.4,-.3,-.7,-1,-.2,0];
+const TRACK_DB=[-8,-3.4,-1.5,1,0,-.4,-.6,0,-.4,-.3,-.7,-1,-.2,0];
 
 const cache = new Map();         // index -> decoded AudioBuffer, or null for an unknown track (network/decode failures retry)
 let wantIndex = null;            // the arena whose music we should be playing
@@ -207,10 +246,10 @@ async function fetchBuffer(index) {
     if (!url) missing = true;
     else {
       const r = await fetch(url);
-      if (r.ok) buf = await ctx.decodeAudioData(await r.arrayBuffer());
-      else failedAt.set(index, Date.now());
+      if (r.ok) {buf = await ctx.decodeAudioData(await r.arrayBuffer());audioTrace('music',index,'decoded');}
+      else {failedAt.set(index, Date.now());audioTrace('music',index,'asset-failed');}
     }
-  } catch { buf = null; failedAt.set(index, Date.now()); }        // offline, the service worker was swapping, a bad decode: try again later
+  } catch { buf = null; failedAt.set(index, Date.now());audioTrace('music',index,'decode-failed'); }        // offline, the service worker was swapping, a bad decode: try again later
   // keep only the buffers we may need again soon (a decoded track is a lot of memory)
   for (const k of [...cache.keys()]) if (k !== index && k !== wantIndex && k !== current?.index && cache.get(k)) cache.delete(k);
   if (buf || missing) cache.set(index, buf);
@@ -235,6 +274,7 @@ export const music = {
     wantIndex = Number.isInteger(index) ? index : null;
     if (!ctx || muted) return;                      // before the first tap (onUnlocked picks it up) or while muted (resume picks it up)
     const desired=lightningMix?LIGHTNING:wantIndex;
+    if(desired!==null)audioTrace('music',desired,!levels.music||musicMuted?'suppressed':'requested');
     if (current && current.index === desired) { loading++; return; }
     const my = ++loading;
     if (desired === null) { stopTrack(current, FADE_S); current = null; return; }
@@ -246,7 +286,7 @@ export const music = {
     gain.gain.setValueAtTime(0, ctx.currentTime);
     gain.gain.linearRampToValueAtTime(10**((TRACK_DB[desired]??0)/20), ctx.currentTime + FADE_S);
     src.connect(gain).connect(musicBus);
-    src.start();
+    src.start();audioTrace('music',desired,'scheduled-on-bus');
     stopTrack(current, FADE_S);
     current = { index: desired, src, gain };
   },
@@ -258,7 +298,7 @@ export const music = {
   },
   setLightning(active) {
     if(lightningMix===!!active)return;
-    lightningMix=!!active;
+    lightningMix=!!active;applyMix();
     audioTask('lightning mix',this.setArena(wantIndex));
   },
   preloadLightning(){if(ctx)void fetchBuffer(LIGHTNING);},
@@ -278,9 +318,9 @@ export const music = {
  * or being put away (pagehide); resumes on visible + focused. [doc] and [win] are the document and window (injectable for tests).
  */
 export function bindPageFocus(doc, win) {
-  const away = () => sfx.setBackground(!!doc?.hidden || doc?.hasFocus?.() === false);
+  const away = () => sfx.setBackground(!!doc?.hidden || (!globalThis.Capacitor?.isNativePlatform?.()&&doc?.hasFocus?.()===false));
   doc?.addEventListener?.('visibilitychange', away);
-  win?.addEventListener?.('blur', () => sfx.setBackground(true));
+  win?.addEventListener?.('blur', () => {if(!globalThis.Capacitor?.isNativePlatform?.())sfx.setBackground(true);});
   win?.addEventListener?.('focus', away);
   win?.addEventListener?.('pagehide', () => sfx.setBackground(true));
   win?.addEventListener?.('pageshow', away);

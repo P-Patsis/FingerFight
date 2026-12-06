@@ -29,7 +29,7 @@ test('only a fresh Android install offers setup, and the offer can be skipped',a
  $('firstProfile').onclick();
  assert.deepEqual(browser.visible(),['profile']);
  assert.equal($('profileTitle').textContent,'SET UP');
- assert.equal($('profileAppSettings').open,true);
+ assert.equal($('setupOptions').hidden,true);
  $('setupDone').onclick();
  assert.deepEqual(browser.visible(),['menu']);
  assert.equal($('profileTitle').textContent,'PROFILE');

@@ -570,7 +570,7 @@ export function fighterSVG(side,value,{effects=true,part=null,grounded=false,moo
   const sleeve=x=>`<rect x="${x-8.5}" y="61" width="17" height="43" rx="8" fill="${top.sleeve==='short'||top.sleeve==='none'?c.body:c.top}" stroke="#0004"/>
     ${top.sleeve==='short'?`<rect x="${x-8.5}" y="61" width="17" height="19" rx="6" fill="${c.top}"/>`:''}
     <rect x="${x-8.5}" y="95" width="17" height="7" rx="2" fill="${c.trim}"/>`;
-  const arm=(x,name)=>`<g class="${name}">${sleeve(x)}
+  const arm=(x,name)=>`<g class="${name}"><circle cx="${x<60?30:90}" cy="66" r="7" fill="${top.sleeve==='none'?c.body:c.top}"/>${sleeve(x)}
     <g class="fist"><circle cx="${x}" cy="110" r="12" fill="${c.body}" stroke="#0005"/>
     <path d="M${x-5} 105v4m5-6v4m5-3v4" stroke="#0004" stroke-width="1.5" stroke-linecap="round"/></g>
   </g>`;

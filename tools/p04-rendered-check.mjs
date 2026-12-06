@@ -43,6 +43,19 @@ const server=createServer(async(req,res)=>{
           for(const job of [...deadlines.jobs])deadlines.run(job);
         },
         pauseTimer(){return {deadline:round.endsAt,phase:round.phase,paused:practicePaused};},
+        async renderedAudio(){
+          const peaks={};
+          for(const file of ['dojo.ogg','lightning.ogg']){
+            const context=new OfflineAudioContext(1,48000,48000);
+            const response=await fetch('assets/audio/'+file);
+            const source=context.createBufferSource();
+            source.buffer=await context.decodeAudioData(await response.arrayBuffer());
+            source.connect(context.destination);source.start();
+            const rendered=await context.startRendering();
+            peaks[file]=rendered.getChannelData(0).reduce((peak,sample)=>Math.max(peak,Math.abs(sample)),0);
+          }
+          return peaks;
+        },
         async offlineAudio(){
           const audio=window.testAudio;
           audio.sfx.setBackground(false);
@@ -64,11 +77,6 @@ const server=createServer(async(req,res)=>{
             await audio.music.setArena(0);
             audio.music.setLightning(true);
             await audio.music.setArena(0);
-            for(const style of Object.keys(audio.VOICES).filter(id=>id!=='off')){
-              audio.announcer.setStyle(style);
-              await audio.announcer.play('lightning');
-              audio.announcer.stop();
-            }
             audio.announcer.setStyle('off');
             await audio.announcer.play('lightning');
             audio.music.setLightning(false);
@@ -91,7 +99,7 @@ const server=createServer(async(req,res)=>{
         import {HandCam} from '/js/hands.js';
         import {Computer} from '/js/computer.js';
         import {makeHand} from '/tests/helpers.js';
-        localStorage.clear();
+        if(!sessionStorage.getItem('ff-fixture-started')){localStorage.clear();sessionStorage.setItem('ff-fixture-started','1');}
         localStorage.setItem('ff-name','Playtest');
         localStorage.setItem('ff-fighter-look',JSON.stringify({outfit:'karate',victory:'disco'}));
         const canvas=document.createElement('canvas');canvas.width=480;canvas.height=360;
@@ -164,17 +172,32 @@ try{
     await wait('Boolean(window.audioProof)');
     const proof=await evaluate('window.audioProof');
     assert.ok(proof.starts,JSON.stringify(proof));
-    assert.equal(proof.loads.filter(path=>path.includes('/announcer/')).length,5);
-    assert.equal(proof.starts.filter(clip=>!clip.loop).length,5);
+    assert.equal(proof.loads.filter(path=>path.includes('/announcer/')).length,0);
+    assert.ok(proof.starts.some(clip=>clip.loop&&clip.seconds>15));
     assert.ok(proof.starts.some(clip=>clip.loop&&Math.abs(clip.seconds-12.8)<.05));
-    console.log('Local-only Web Audio decoded and started five announcer styles and the Lightning loop.');
+    await evaluate('void window.fixture.renderedAudio().then(value=>window.audioPeaks=value,error=>window.audioPeaks={error:String(error)})');
+    await wait('Boolean(window.audioPeaks)');
+    const peaks=await evaluate('window.audioPeaks');
+    assert.ok(peaks['dojo.ogg']>.01&&peaks['lightning.ogg']>.01,JSON.stringify(peaks));
+    console.log('Offline-rendered signal peaks',peaks);
+    console.log('Local-only Web Audio decoded and started the arena and Lightning loops, with the announcer off.');
   }
   if(process.env.FF_AUDIO_ONLY==='1')await checkLocalAudio();
   else{
   assert.equal(await evaluate(hidden),true,'initial menu');
+  const firstArena=await evaluate('stage.className');
   await evaluate('profileBtn.click()');
+  assert.equal(await evaluate('document.activeElement===nameInput'),false);
+  await evaluate('profileAppSettings.click()');
+  assert.equal(await evaluate('!setupOptions.hidden && !setupAudio.hidden && setupPrivacy.hidden'),true);
+  assert.equal(await evaluate('getComputedStyle(mixMusic).accentColor'),'rgb(255, 195, 106)');
+  await evaluate('setupOptionsDone.click();profilePrivacy.click()');
+  assert.equal(await evaluate('!setupOptions.hidden && setupAudio.hidden && !setupPrivacy.hidden'),true);
+  assert.equal(await evaluate('privacyControls.parentElement===setupPrivacySlot'),true);
+  await evaluate('setupOptionsDone.click()');
+  assert.equal(await evaluate('stage.className'),firstArena);
   await wait('!profile.hidden');
-  await evaluate('profileAppSettings.open=true;openSourceLicences.open=true');
+  await evaluate('profileAbout.click();openSourceLicences.open=true');
   await wait(`document.getElementById('licenceNoticeText').textContent.includes('Apache License')`);
   await evaluate('window.fixture.menu()');
   await evaluate('computerBtn.click()');
@@ -247,6 +270,9 @@ try{
   assert.equal(await evaluate(hidden),true,'account changes close moderation');
   await evaluate('gameReport.click(); window.fixture.lobby()');
   assert.equal(await evaluate(hidden),true,'lobby navigation closes moderation');
+  await command('WebDriver:Navigate',{url:'http://127.0.0.1:'+server.address().port+'/?cold=2'});
+  await wait('Boolean(window.fixture && document.getElementById("playerReport"))');
+  assert.notEqual(await evaluate('stage.className'),firstArena,'new page launch excludes the previous arena');
   console.log('Rendered Firefox checks passed at '+await evaluate('innerWidth + " × " + innerHeight')+'.');
   }
 }finally{

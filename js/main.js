@@ -26,7 +26,7 @@ import { ELEMENTS } from './special-skins.js';
 // A round: the POINTER holds up fingers while the GUESSER guesses the total. When the timer ends the pointer's phone
 // snaps a photo + the count + any gesture and sends it; the guesser's phone sends the guess. Each side then runs
 // resolveRound() on the same inputs, so both screens show the same result. The host starts every round.
-import { sfx, music, announcer, VOICES, bindPageFocus, TRACK_NAMES } from './audio.js';
+import { sfx, music, announcer, VOICES, audioDiagnostics, bindPageFocus, TRACK_NAMES } from './audio.js';
 import * as fx from './fx.js';
 import { Link, RECONNECT_GRACE_MS, newCode, cleanCode, formatCode, privateId, randomId, CODE_LEN, newToken, validToken } from './net.js';
 import { HandCam, SimCam } from './hands.js';
@@ -217,6 +217,7 @@ const lobbyPanels={
   fighter:['fighterOverlay','openFighter','closeFighter'],
   arena:['lobbyArena','openArena','closeArena'],
   music:['lobbyMusic','openMusic','closeMusic'],
+  setup:['setupOptions','profileAppSettings','setupOptionsDone'],
   invite:['friendInvitePicker','inviteFriendsBtn','friendInviteClose'],
 };
 function placeJoinPrompt(){
@@ -227,7 +228,7 @@ function placeJoinPrompt(){
   else if(prompt.parentElement!==$('lobbyJoinSlot'))$('lobbyJoinSlot').append(prompt);
 }
 function openLobbyPanel(name,trigger){
-  if(lobbyPanel||handEditorActive||!(currentScreen==='lobby'||currentScreen==='profile'&&['fighter','arena','music'].includes(name)||currentScreen==='over'&&name==='fighter'))return;
+  if(lobbyPanel||handEditorActive||!(currentScreen==='lobby'||currentScreen==='profile'&&['fighter','arena','music','setup'].includes(name)||currentScreen==='over'&&name==='fighter'))return;
   quickEmotes.clear();
   lobbyPanel=name;
   const [id,opener,close]=lobbyPanels[name];
@@ -333,18 +334,15 @@ function show(id) {
   $('custOnly').hidden = !['profile','lobby'].includes(id);                // customise / try-on lives in the Profile only (the lobby shares the opponent-view part)
   if (id === 'store') { $('wearSlotStore').append($('wearCard')); layoutWear('store'); }
   if (id === 'profile') { $('fighterSlotProfile').append($('fighterOptions'));$('styleSlotProfile').append($('styleCard')); $('appSlotProfile').append($('appCard')); layoutWear('profile'); renderProfileItems(); }
-  else if (id === 'lobby') { $('fighterSlotLobby').append($('fighterOptions'));$('fighterOptions').open=lobbyPanel==='fighter';if(!handEditorActive)$('styleSlot').append($('styleCard')); $('appSlot').append($('appCard'));layoutWear('profile');renderProfileItems(); }
+  else if (id === 'lobby') { $('fighterSlotLobby').append($('fighterOptions'));$('fighterOptions').open=lobbyPanel==='fighter';if(!handEditorActive)$('styleSlot').append($('styleCard')); $('appSlot').append($('appCard'));$('appCard').append($('privacyControls'));layoutWear('profile');renderProfileItems(); }
   else if(id==='over'&&!$('overStyleSlot').hidden){$('overStyleSlot').append($('styleCard'));layoutWear('profile');}
   if (id === 'menu') {paintMenuFighters();void recoverContinuation();updateRejoin();void refreshMenuInvites();}
+  if(id==='lobby')setBackground(menuArena);
   if (id === 'lobby' || id === 'game' || id === 'over') { if (currentMusic >= 0) playArenaMusic(currentMusic); }   // a match: the arena's loop (lazy, silent if the file is missing)
   else appScene();                                               // everywhere else: my favourite background and song
   if (id === 'profile') {
     renderFav();
-    if (!$('profileAccountSlot').hidden) {
-      $('profileAccountSlot').append($('accountOptions'));
-      $('profileNotifySlot').append($('pushPreferences'));
-      void socialController.open({friends:false,ensure:!!service.token||$('accountOptions').open});
-    }
+
   }
   navSync(id);
 }
@@ -364,28 +362,31 @@ function setBackground(index) {
 // ---- favourite background + song (Profile): the menus wear the background and play the song; a new room starts with both (the host can still change them in the lobby)
 const fav=initialFavourites(store_get,BACKGROUNDS.length,TRACK_NAMES.length,
   Math.random,PLAYABLE_ARENAS);
-fav.bg=playableArena(fav.bg);
+const savedArena=store_get('ff-favbg')??store_get('ff-bg');
+fav.bg=savedArena===null||savedArena==='-1'?-1:playableArena(fav.bg);
+const menuArena=pickDifferent(PLAYABLE_ARENAS,Number(store_get('ff-last-menu-arena')));
+store.set('ff-last-menu-arena',String(menuArena));
 if(fav.music>=0)fav.music=arenaTrack(fav.music);
-if(store_get('ff-favbg')!==String(fav.bg))store.set('ff-favbg',String(fav.bg));
 if(store_get('ff-favsong')!==String(fav.music))store.set('ff-favsong',String(fav.music));
 /** The scene outside a match (menu, Profile, Store, Stats...): the favourite background, and the favourite song if there is one. */
 function appScene() {
-  setBackground(fav.bg);
+  setBackground(menuArena);
   if (fav.music >= 0) playArenaMusic(fav.music); else playArenaMusic(null);
 }
 /** Picking in the Profile takes effect at once (live preview) and is remembered on this phone. */
 function setFav(change) {
-  if ('bg' in change) { fav.bg = playableArena(change.bg); store.set('ff-favbg', String(fav.bg)); }
+  if ('bg' in change) { fav.bg = change.bg===-1?-1:playableArena(change.bg); store.set('ff-favbg', String(fav.bg)); }
   if ('music' in change) { fav.music = Number.isInteger(change.music) && change.music >= 0 && change.music < TRACK_NAMES.length ? arenaTrack(change.music) : -1; store.set('ff-favsong', String(fav.music)); }
   appScene(); renderFav();
 }
 function renderFav() {
   const bgBox = $('favBgPicker'), songBox = $('favSongPicker');
-  $('profileArenaMini').innerHTML=arenaThumbnail(fav.bg);
-  $('profileArenaLabel').textContent=BACKGROUNDS[fav.bg];
+  $('profileArenaMini').innerHTML=arenaThumbnail(fav.bg<0?menuArena:fav.bg);
+  $('profileArenaLabel').textContent=BACKGROUNDS[fav.bg]||'Random';
   $('profileMusicLabel').textContent=TRACK_NAMES[fav.music]||'No song';
   const scroll=bgBox.scrollTop, trackScroll=songBox.scrollTop;
   bgBox.replaceChildren(); songBox.replaceChildren();
+  const random=el('button',fav.bg===-1?'sel':'','Random');random.type='button';random.dataset.value='-1';random.onclick=()=>setFav({bg:-1});bgBox.append(random);
   PLAYABLE_ARENAS.forEach(i => {
     const name=BACKGROUNDS[i];
     const b=arenaPreviewButton(name,i);
@@ -417,7 +418,7 @@ function setMusic(i) {
   if ($('menu').hidden&&!(currentScreen==='lobby'&&lobbyPanel==='music'&&lobbyMusicPreview!==null))playArenaMusic(i);
 }
 /** Shows the match's background and plays its music: two separate settings. */
-function setScene() { setBackground(settings.background); setMusic(settings.music); }
+function setScene() { setBackground(inGame?settings.background:menuArena); setMusic(settings.music); }
 
 const deadlines=new DeadlineQueue();
 function later(ms,fn){const t=token;deadlines.after(ms,fn,()=>t===token);}
@@ -463,7 +464,7 @@ function detectCountry() {
   return '';                                                                            // unknown: no flag is shown
 }
 const myFlag = () => (profile.flag ? countryCode(profile.country) || undefined : undefined);
-const freshSettings = () => normalizeSettings({ ...DEFAULTS, ...(!SIM?{quickRounds:true,adaptiveTimer:true}:{}), background: fav.bg, music: fav.music >= 0 ? fav.music : arenaTrack(fav.bg) });   // a new room starts with my favourite background and song (no song: the arena's own track); the lobby can still change them
+const freshSettings = () => {const arena=fav.bg<0?pickDifferent(PLAYABLE_ARENAS):fav.bg;return normalizeSettings({ ...DEFAULTS, ...(!SIM?{quickRounds:true,adaptiveTimer:true}:{}), background: arena, music: fav.music >= 0 ? fav.music : arenaTrack(arena) });};   // a new room starts with my favourite background and song (no song: the arena's own track); the lobby can still change them
 const invitationParams=new URLSearchParams((location.hash||'').slice(1));
 const sharedRoom=invitationParams.get('room'), sharedTurn=invitationParams.get('turn');
 const cleanTurnCode=value=>{const code=String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return /^T[A-HJ-NP-Z2-9]{16}$/.test(code)?code:null;};
@@ -487,7 +488,7 @@ for(const [key,id] of Object.entries({music:'mixMusic',effects:'mixEffects',anno
   $(id).value=String(Math.round(sfx.level(key)*100));
   $(id).oninput=event=>{sfx.unlock();sfx.setLevel(key,Number(event.target.value)/100);};
 }
-for(const [id,name] of Object.entries(VOICES)){
+for(const [id,name] of Object.entries({off:VOICES.off})){
   const option=el('option','',name);option.value=id;$('voiceStyle').append(option);
 }
 $('voiceStyle').value=announcer.style;
@@ -497,9 +498,9 @@ $('voicePreview').onclick=()=>{sfx.unlock();void announcer.play('lightning');};
 renderSound();
 // every button gets a small tap sound (capture phase, so it also covers buttons built later)
 // A regular browser may still require the first interaction; it can be anywhere on the menu.
-document.addEventListener?.('pointerdown', () => sfx.unlock(), {capture:true,once:true});
-document.addEventListener?.('keydown', () => sfx.unlock(), {capture:true,once:true});
-document.addEventListener?.('click', e => { if (e.target?.closest?.('button')) { sfx.unlock(); sfx.ui(); } }, true);
+document.addEventListener?.('pointerdown', () => sfx.unlock(true), true);
+document.addEventListener?.('keydown', () => sfx.unlock(true), true);
+document.addEventListener?.('click', e => { if (e.target?.closest?.('button')) { sfx.unlock(true); sfx.ui(); } }, true);
 fx.initFx($('matchStage'));
 
 
@@ -792,7 +793,8 @@ document.addEventListener?.('keydown',event=>{
     if(handEditorActive)closeHandEditor();else closeLobbyPanel();
   }
 });
-const social=initSocial(service,{getName:()=>myName(),fighterArt:socialFighter,onIdentity:syncIdentity,onBack:()=>{cancelNativeSignIn();show('menu');},invite:target=>inviteFriend(target),onJoinInvite:invite=>showJoinPanel({id:invite.id,name:invite.name}),leaderboards:true,notifications,onInvites:updateInviteBadges,inviteAsync:target=>startAsyncMatch(target),onPendingFriends:count=>{pendingFriends=count;renderInviteBadges(menuInvites);}});socialController=social;
+let accountFromProfile=false;
+const social=initSocial(service,{getName:()=>myName(),fighterArt:socialFighter,onIdentity:syncIdentity,onBack:()=>{cancelNativeSignIn();show(accountFromProfile?'profile':'menu');accountFromProfile=false;},invite:target=>inviteFriend(target),onJoinInvite:invite=>showJoinPanel({id:invite.id,name:invite.name}),leaderboards:true,notifications,onInvites:updateInviteBadges,inviteAsync:target=>startAsyncMatch(target),onPendingFriends:count=>{pendingFriends=count;renderInviteBadges(menuInvites);}});socialController=social;
 globalThis.addEventListener?.('online',()=>{void notifications.sync().catch(()=>{});});
 const refreshInviteDevice=()=>{if(notifications.state().pendingDisable||notifications.enabled)void notifications.sync().catch(()=>{});};
 globalThis.addEventListener?.('ff-native-ready',refreshInviteDevice,{once:true});
@@ -819,11 +821,9 @@ $('firstProfile').onclick=()=>{
   $('profileTitle').textContent='SET UP';
   $('profileBack').hidden=true;
   $('setupDone').hidden=false;
-  $('firstCamera').hidden=false;
-  $('firstStatus').hidden=false;
+
   $('profileBtn').onclick();
-  $('profileAppSettings').open=true;
-  $('nameInput').focus?.();
+
 };
 function finishInstallSetup(){
   if(!setupProfile)return;
@@ -831,13 +831,21 @@ function finishInstallSetup(){
   $('profileTitle').textContent='PROFILE';
   $('profileBack').hidden=false;
   $('setupDone').hidden=true;
-  $('firstCamera').hidden=true;
-  $('firstStatus').hidden=true;
+
 }
 $('setupDone').onclick=()=>show('menu');
-$('profileAppSettings').ontoggle=()=>{
-  if(currentScreen==='profile'&&$('profileAppSettings').open&&accountsAvailable&&!service.token)void social.open({friends:false});
-};
+function openSetupOptions(section,trigger){
+  const titles={Audio:'App settings',Privacy:'Privacy and safety',About:'About Finger Fight'};
+  for(const name of Object.keys(titles))$('setup'+name).hidden=name!==section;
+  $('setupOptionsTitle').textContent=titles[section];
+  $('setupPrivacySlot').append($('privacyControls'));
+  openLobbyPanel('setup',trigger);
+}
+$('profileAppSettings').onclick=()=>openSetupOptions('Audio','profileAppSettings');
+$('profilePrivacy').onclick=()=>openSetupOptions('Privacy','profilePrivacy');
+$('profileAbout').onclick=()=>openSetupOptions('About','profileAbout');
+$('profileAccount').hidden=!accountsAvailable;
+$('profileAccount').onclick=()=>openSocial(false);
 $('firstCamera').onclick=async()=>{
   try{
     const stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
@@ -854,13 +862,14 @@ globalThis.addEventListener?.('offline',()=>{
 });
 $('menuInviteReview').onclick=()=>menuInvites.length===1?showJoinPanel({id:menuInvites[0].id,name:menuInvites[0].name}):openSocial(true,true);
 function openSocial(friends=true,revealInvites=false,pushFocus=null){
+  accountFromProfile=!friends&&currentScreen==='profile';
   if(pushFocus?.kind==='friend-request')$('friendsListSection').open=true;
   if(friends&&(revealInvites||!$('invitationBadge').hidden))$('invitationSection').open=true;
   show('social');
   $('socialTitle').textContent=friends?'Friends':'Account';
   $('friendsContent').hidden=!friends;
   $('socialAccountSlot').append($('accountOptions'));
-  $('profileNotifySlot').append($('pushPreferences'));
+  (friends?$('profileNotifySlot'):$('socialAccountSlot')).append($('pushPreferences'));
   $('accountOptions').open=!friends;
   return social.open({friends,pushFocus}).then(()=>{if(friends&&$('savedTurns').open)void refreshAsyncMatches();});
 }
@@ -3017,9 +3026,9 @@ function animateMenu(now){
   const scene=$('menuDuel');
   const width=scene.clientWidth;
   if(width){
-    const surface=TERRAIN[fav.bg];
+    const surface=TERRAIN[menuArena];
     if(surface)scene.style.setProperty('--scroll-ground',-(menuTravel*surface.speed%surface.width)+'px');
-    if(fav.bg===4)driftInSpace(now,dt,width,scene.clientHeight);
+    if(menuArena===4)driftInSpace(now,dt,width,scene.clientHeight);
     else moveGroundFighters(now,dt,width);
   }
   menuFrame=requestAnimationFrame(animateMenu);
@@ -3029,9 +3038,9 @@ function moveGroundFighters(now,dt,width){
   const home=width*.23;
   groundFight??={player:home,foe:width+66,contact:0};
   const position=groundFight;
-  const reach=Math.min(fav.bg===2?52:66,width*.17);
-  const terrain=TERRAIN[fav.bg];
-  const trainRoof=fav.bg===5?paintedTrainHeight(scene,now):null;
+  const reach=Math.min(menuArena===2?52:66,width*.17);
+  const terrain=TERRAIN[menuArena];
+  const trainRoof=menuArena===5?paintedTrainHeight(scene,now):null;
   const surfaceAt=x=>{
     if(trainRoof!==null)return {height:trainRoof,lift:0,airborne:false};
     return terrain?stageSurface(terrain,x+menuTravel*terrain.speed):{height:0,lift:0,airborne:false};
@@ -3054,8 +3063,8 @@ function moveGroundFighters(now,dt,width){
   const playerX=position.player+(home-position.player)*returning;
   const foeX=position.foe-knocked*112;
   const playerSurface=surfaceAt(playerX),foeSurface=surfaceAt(foeX);
-  const deck=rideHeight[fav.bg]||0;
-  scene.classList.toggle('ground-walk',FOOT_ARENAS.has(fav.bg)&&!fight&&!playerSurface.airborne);
+  const deck=rideHeight[menuArena]||0;
+  scene.classList.toggle('ground-walk',FOOT_ARENAS.has(menuArena)&&!fight&&!playerSurface.airborne);
   scene.classList.toggle('terrain-jump',playerSurface.airborne);
   const player=$('menuFighter'),foe=$('menuFoe');
   const y=surface=>-surface.height-surface.lift-deck;
@@ -3129,12 +3138,12 @@ function paintMenuHand(id,skin,count){
 }
 function nextMenuOpponent(){
   if(currentScreen!=='menu')return;
-  const roster=arenaFoes[fav.bg].filter(id=>id!==menuFoePreset);
-  menuFoePreset=roster.length?roster[Math.floor(Math.random()*roster.length)]:arenaFoes[fav.bg][0];
+  const roster=arenaFoes[menuArena].filter(id=>id!==menuFoePreset);
+  menuFoePreset=roster.length?roster[Math.floor(Math.random()*roster.length)]:arenaFoes[menuArena][0];
   const foe=$('menuFoe');
   foe.classList.toggle('ufo',menuFoePreset==='ufo');
   foe.classList.remove('deck-ko');
-  $('menuFoeArt').innerHTML=fighterSVG('guest',FIGHTER_PRESETS[menuFoePreset==='ufo'?'alien':menuFoePreset],{effects:false,grounded:fav.bg!==4});
+  $('menuFoeArt').innerHTML=fighterSVG('guest',FIGHTER_PRESETS[menuFoePreset==='ufo'?'alien':menuFoePreset],{effects:false,grounded:menuArena!==4});
   const scene=$('menuDuel');
   setFighterMoves(scene);
   menuFoeFingers=pickDifferent([1,2,3,4,5],menuFoeFingers);
@@ -3151,15 +3160,15 @@ function paintMenuFighters(){
     menuFrame=requestAnimationFrame(animateMenu);
   }
   const player=$('menuFighterArt');
-  const art=fighterSVG('host',fighterLook,{effects:false,grounded:fav.bg!==4});
+  const art=fighterSVG('host',fighterLook,{effects:false,grounded:menuArena!==4});
   if(player.innerHTML!==art)player.innerHTML=art;
-  if(currentScreen==='menu'&&(scene.dataset.arena!==String(fav.bg)||!$('menuFoeArt').innerHTML)){
-    scene.dataset.arena=fav.bg;
-    if(fav.bg!==4)scene.style.setProperty?.('--ride-height',(rideHeight[fav.bg]||0)+'px');
-    const terrain=TERRAIN[fav.bg];
+  if(currentScreen==='menu'&&(scene.dataset.arena!==String(menuArena)||!$('menuFoeArt').innerHTML)){
+    scene.dataset.arena=menuArena;
+    if(menuArena!==4)scene.style.setProperty?.('--ride-height',(rideHeight[menuArena]||0)+'px');
+    const terrain=TERRAIN[menuArena];
     scene.classList.toggle('menu-terrain',!!terrain);
     if(terrain){
-      scene.style.setProperty?.('--rest-floor',(stageSurface(terrain,0).height+(rideHeight[fav.bg]||0))+'px');
+      scene.style.setProperty?.('--rest-floor',(stageSurface(terrain,0).height+(rideHeight[menuArena]||0))+'px');
       const ground=scene.querySelector('.menu-ground');
       ground?.style.setProperty('--terrain-image',`url("${terrainImage(terrain)}")`);
       ground?.style.setProperty('--terrain-height',terrain.height+'px');
@@ -3761,6 +3770,7 @@ function startGame(restored=null) {
   $('timerNum').textContent = settings.seconds;
   setGameMenu(false);
   $('matchCameraSlot').append($('camLive'));
+  setBackground(settings.background);
   composeMatchArena(settings.background);
   setMatchPhase('ready');
   show('game');
@@ -3928,7 +3938,7 @@ function beginRound(n,clock={}){
   $('localContext').className='match-context '+(pointing?'point':'guess');
   const min=curMin(),max=curMax();
   $('roleLabel').replaceChildren(
-    el('b','',n<=2?(pointing?'YOUR TURN TO CHOOSE':'YOUR TURN TO GUESS'):(pointing?'CHOOSE':'GUESS')));
+    el('b','',pointing?'CHOOSE TO DEFEND':'GUESS TO HIT'));
   if(n<=2)$('roleLabel').append(el('span','','Show it with your fingers.'));
   $('opponentContext').replaceChildren(el('b','',pointing?'OPPONENT GUESSING':'OPPONENT CHOOSING'));
   $('fingerRangeLabel').textContent=min+'–'+max+' fingers';
@@ -3959,7 +3969,7 @@ function beginRound(n,clock={}){
     fighter.style.setProperty?.('--spar-delay',(-index*1.2)+'s');
   }
   fx.wipe();
-  showBanner('ROUND START','ROUND '+n,1050,'round-start');
+  showBanner(pointing?'YOU DEFEND':'YOU ATTACK','ROUND '+n,1000,'round-role '+(pointing?'defend':'attack'));
   const finalRound=game.health.host===1&&game.health.guest===1;
   void announcer.play(finalRound?'final':n<=12?'round-'+n:pointing?'defend':'attack');
   if(n<=12&&!finalRound)later(550,()=>{if(round?.phase==='intro'||round?.phase==='armed')void announcer.play(pointing?'defend':'attack');});
@@ -4035,7 +4045,7 @@ function beginLightning(n,message){
   later(650,()=>{
     showBanner('LIGHTNING ROUND','ROCK PAPER SCISSORS',1350,'lightning-title');
     void announcer.play('lightning');
-    try{sfx.noise(.62,.29,220,.7,'lowpass',62);sfx.tone(75,.35,'triangle',.20,34);}
+    try{sfx.noise(.65,.36,540,.7,'lowpass',82);sfx.noise(.28,.23,3400,1.8);sfx.tone(125,.45,'triangle',.27,48);}
     catch(error){matchTrace('lightning-thunder',error);}
   });
   try{music.setLightning(true);sfx.tone(126,.65,'triangle',.17,335);}
@@ -4083,7 +4093,7 @@ function lightningCue(active,left){
     return;
   }
   const cue=['ROCK!','PAPER!','SCISSORS!','SHOOT!'][index];
-  showBanner(cue,'',800,'lightning-cue');
+  showBanner(cue,'',index===3?420:800,index===3?'lightning-cue shoot-call':'lightning-cue');
   void announcer.play(['rock','paper','scissors','shoot'][index]);
   $('roleLabel').firstElementChild.textContent=index===3?'SHOW YOUR HAND':'WAIT FOR SHOOT';
   try{
@@ -4525,7 +4535,7 @@ function runTimer(seconds){
     progress.style.transform='scaleX('+remaining.toFixed(3)+')';
     progress.style.backgroundPosition=(1-remaining)*100+'% 0';
     $('timerWrap').classList.toggle('urgent',whole<=2&&left>0);
-    if(whole!==lastWhole){lastWhole=whole;if(whole>0&&(!round.rps||left<windowMs-150))try{sfx.tick(whole);}catch(error){matchTrace('countdown-sound-failure',error);}}
+    if(whole!==lastWhole){lastWhole=whole;if(whole>0&&(!round.rps||left<=windowMs))try{sfx.tick(whole);}catch(error){matchTrace('countdown-sound-failure',error);}}
     if(left<=0){clearInterval(id);if(roundTick===tick)roundTick=null;endGuessPhase();}
   };
   roundTick=tick;id=setInterval(tick,100);id?.unref?.();tick();
@@ -4724,7 +4734,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.68-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics},null,2);
+    const report=JSON.stringify({application:'0.2.69-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';
@@ -5039,7 +5049,11 @@ function setCombatRoles(pointer){
     const defending=side===pointer;
     const badge=$(side===me?'botCombatRole':'topCombatRole');
     badge.dataset.role=pointer?(defending?'defend':'attack'):'lightning';
-    badge.textContent=pointer?(defending?'DEFENDING':'ATTACKING ›'):'LIGHTNING';
+    const icon=pointer?(defending?'M12 2 21 6v6c0 5-5 9-9 10-4-1-9-5-9-10V6z':'M20 3v6L9 20l-4-4L16 5zm-9 14 3 3-2 2-3-3-4 4-2-2 4-4-3-3 2-2 3 3z'):'M13 1 4 13h7l-1 10 10-14h-7z';
+    badge.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg>';
+    badge.append(el('span','',pointer?(defending?'DEFENDING':'ATTACKING'):'LIGHTNING'));
+    const actor=fighterEl(side).parentElement;
+    if(actor)actor.dataset.combatRole=badge.dataset.role;
   }
 }
 function matchContext(side){
@@ -5340,10 +5354,10 @@ function resetAll() {
   if (searching) { searchId++; setSearching(false); }
   $('camStatus').textContent = '';
   $('banner').replaceChildren();
-  setBackground(fav.bg);
+  setBackground(menuArena);
 }
 
-setBackground(fav.bg);
+setBackground(menuArena);
 show('menu');
 if(isNative()&&!document.hidden)sfx.unlock();
 updateRejoin();
@@ -5431,13 +5445,13 @@ globalThis.addEventListener?.('pagehide',()=>{saveSession();camOff();});
 globalThis.addEventListener?.('pageshow',resumeMatchView);
 globalThis.addEventListener?.('ff-native-background',()=>{
   nativeBackground=true;
-  sfx.setBackground(true);
+  sfx.setNativeBackground(true);
   saveSession();
   camOff();
 });
 globalThis.addEventListener?.('ff-native-foreground',()=>{
   nativeBackground=false;
-  sfx.setBackground(!!document.hidden);
+  sfx.setNativeBackground(false);
   sfx.unlock();
   resumeMatchView();
 });

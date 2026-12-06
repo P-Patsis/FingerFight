@@ -1,5 +1,4 @@
 import {configureStagingClient} from './staging-target.mjs';
-import {EXTRA_AUDIO} from '../js/audio.js';
 import {ARENA_AUDIO,PLAYABLE_ARENAS} from '../js/arena-catalog.js';
 import { disableDevelopmentTools } from './release-web.mjs';
 // Local staging export. Hosting and deployment are separate operator actions.
@@ -10,7 +9,7 @@ const root=new URL('../',import.meta.url);
 const staging=process.argv.includes('--staging');
 const output=new URL(staging?'dist/staging-web/':'dist/public-web/',root);
 await rm(output,{recursive:true,force:true});
-for(const path of new Set([...shellFiles(),'sw.js',...EXTRA_AUDIO,...PLAYABLE_ARENAS.map(index=>'assets/audio/'+ARENA_AUDIO[index]+'.ogg')])){
+for(const path of new Set([...shellFiles(),'sw.js','assets/audio/lightning.ogg',...PLAYABLE_ARENAS.map(index=>'assets/audio/'+ARENA_AUDIO[index]+'.ogg')])){
   const destination=new URL(path,output);
   await mkdir(new URL('.',destination),{recursive:true});
   await cp(new URL(path,root),destination,{recursive:true});
