@@ -176,6 +176,7 @@ export class HandCam {
       if (v.readyState >= 2 && v.videoWidth>0 && v.videoHeight>0 && v.currentTime !== this.lastTime) {
         this.lastTime = v.currentTime;
         if (this.canvas.width !== v.videoWidth || this.canvas.height !== v.videoHeight) { this.canvas.width = v.videoWidth; this.canvas.height = v.videoHeight; }
+        const capturedAt = Date.now();
         const t0 = performance.now();
         let res;
         try { res = this.landmarker.detectForVideo(v, t0); } catch (e) {
@@ -197,7 +198,7 @@ export class HandCam {
         const now = performance.now();
         this.frameTimes.push(now); if (this.frameTimes.length > 20) this.frameTimes.shift();
         if (this.frameTimes.length > 1) this.fps = (this.frameTimes.length - 1) * 1000 / (now - this.frameTimes[0]);
-        const s = { at: now, has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
+        const s = { capturedAt, inferenceMs:t1-t0, at: now, has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
         if (this.overlay.skin === 'painting') {
           const dt = this.lastPaint ? (now - this.lastPaint) / 1000 : 0;
           this.lastPaint = now;

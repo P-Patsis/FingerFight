@@ -36,8 +36,8 @@ test('practice CPU commits its own gesture, Lightning deals one hit, and normal 
   const pick=value=>$('bottomContent').querySelectorAll('[data-rps]').find(b=>b.dataset.rps===value)?.onclick();
   pick('paper');
   advance(4450);
+  pick('scissors');
   pick('rock');
-  pick('paper');
   const hit=sfx.hit;
   sfx.hit=()=>{throw Error('test audio failure');};
   advance(4950);

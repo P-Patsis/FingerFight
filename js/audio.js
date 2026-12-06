@@ -206,10 +206,30 @@ export const sfx = {
   hit(strength = 1, kind='punch') {                                                                                        // a landed punch
     duckMusic(.34);
     const s = Math.min(2, Math.max(0.6, strength));
-    const pitch=(kind==='kick'?200:kind==='slam'?98:153)+Math.random()*22;
-    this.noise(kind==='slam'?.24:.12,0.26*s,kind==='kick'?1450:900,.6,'lowpass',120);
+    const variants=kind==='kick'?[[195,1300,.12],[166,1580,.17],[225,1850,.11],[142,1150,.20]]:
+      kind==='slam'?[[97,640,.27]]:[[153,900,.12],[130,710,.16],[171,1050,.10],[142,1210,.13]];
+    const [pitch,cutoff,decay]=variants[Math.floor(Math.random()*variants.length)];
+    this.noise(decay,.26*s,cutoff,.6,'lowpass',120);
     this.tone(pitch,.2,'square',.20*s,50);
     this.tone(90, 0.25, 'sawtooth', 0.1 * s, 40, 0.02);
+  },
+  confirm(hit){this.tone(hit?550:390,.085,'triangle',.12,hit?825:515);},
+  stormWarning(){
+    duckMusic(.6);this.tone(108,.55,'sawtooth',.20,480);
+    this.noise(.28,.17,760,1,'bandpass',3900,.15);
+  },
+  stormTick(seconds){
+    this.tick(seconds);this.noise(.07,.11,4200,2,'bandpass',6500);
+  },
+  stormReveal(){
+    duckMusic(.4);this.tone(139,.27,'triangle',.25,58);
+    this.noise(.11,.19,3200,1.2);
+  },
+  stormStrike(gesture,final){
+    if(gesture==='rock'){this.noise(final?.45:.23,.26,420,.65,'lowpass',65);return;}
+    if(gesture==='scissors'){this.noise(.13,final?.29:.17,5500,2,'bandpass',960);return;}
+    if(gesture==='paper'){this.noise(.11,.22,710,.8,'bandpass',3000);if(!final)this.hit(.65);return;}
+    this.block();
   },
   block() {duckMusic(.25); this.noise(0.07, 0.12, 2400, 4, 'bandpass'); this.tone(520, 0.1, 'square', 0.06, 380); this.tone(780, 0.08, 'triangle', 0.05, null, 0.03); },
   miss() { this.tone(300, 0.25, 'triangle', 0.08, 120); },

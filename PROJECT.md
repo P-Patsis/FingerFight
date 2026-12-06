@@ -69,3 +69,16 @@ callout. Lightning's SHOOT announcement clears before the timer is shown.
 Audio diagnostics expose context state, mixer routing, suppression, decode and
 schedule events. The candidate excludes rejected Flite assets. The announcer
 stays off while the separately delivered recorded samples are reviewed.
+
+## Android staging 0.2.70
+
+The owner confirmed audible countdown ticks and combat impacts on 0.2.69.
+Lightning now shows live recognition and accepts changes throughout its existing
+five-second acquisition. Commitment is chosen at the shared deadline, using
+finger-chain geometry and a short bounded recognition history. The game logs
+aggregate classification diagnostics without retaining landmarks in the export.
+The audio mixer and peer gameplay protocol are unchanged.
+
+The staging-only announcer audition uses existing licensed samples. Selection is
+stored locally in the audition page. Gameplay announcer playback stays off pending
+owner approval.

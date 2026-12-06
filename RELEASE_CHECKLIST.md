@@ -27,3 +27,12 @@ CPU pause, outside-tap dismissal, role switching, five-second Lightning
 acquisition, wording and exit audio stop on Android 0.2.68. Role clarity and
 audio quality failed. 0.2.69 still needs physical setup, mix and audio recovery
 verification. Multiplayer, crossplay and privacy gates remain open.
+
+### 0.2.70 staging checks
+
+- VERIFIED on owner hardware with 0.2.69 — audible countdown and combat effects.
+- IMPLEMENTED — UNVERIFIED on hardware — continuous Lightning recognition with
+  deadline lock and updated Lightning impact effects. Check both cameras, varied
+  hands, orientations and lighting, and late changes with diagnostics.
+- Physical multiplayer, crossplay and remote privacy verification remain open.
+  Announcer selection remains pending audition feedback.

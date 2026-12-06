@@ -1,6 +1,5 @@
 import {statesToLandmarks} from './puppet.js';
 import { effectiveMax, QUICK_SHRINK_AFTER, SHRINK_AFTER } from './logic.js';
-import { fingerStates } from './gestures.js';
 
 export const RPS = Object.freeze(['rock','paper','scissors']);
 export const RPS_MOVES = Object.freeze({ rock:'Ground Breaker', paper:'Palm Storm', scissors:'Cross Strike' });
@@ -22,14 +21,50 @@ export function lightningBefore(settings) {
   return 3;
 }
 
-export function classifyRps(sample,aspect=1) {
-  if(!sample?.has||sample.hands?.length!==1)return null;
-  if(sample.hands[0]?.length!==21)return null;
-  if(Number.isFinite(sample.scores?.[0]?.score)&&sample.scores[0].score<.65)return null;
-  const {thumb,index,middle,ring,pinky}=fingerStates(sample.hands[0],aspect);
-  if(!thumb&&!index&&!middle&&!ring&&!pinky)return 'rock';
-  if(thumb&&index&&middle&&ring&&pinky)return 'paper';
-  if(!thumb&&index&&middle&&!ring&&!pinky)return 'scissors';
+export function readRps(sample,aspect=1) {
+  const reject=reason=>({value:null,confidence:0,reason});
+  if(!sample?.has||!sample.hands?.length)return reject('no-hand');
+  if(sample.hands.length!==1)return reject('multiple-hands');
+  const valid=hand=>hand?.length===21&&hand.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
+  if(!valid(sample.hands[0]))return reject('invalid-landmarks');
+  const world=sample.worlds?.[0];
+  const palm=valid(world)?world:sample.hands[0];
+  const scale=palm===world?1:aspect;
+  const point=p=>[p.x*scale,p.y,Number.isFinite(p.z)?p.z*scale:0];
+  const points=palm.map(point);
+  const delta=(a,b)=>points[b].map((n,i)=>n-points[a][i]);
+  const length=v=>Math.hypot(...v);
+  const dist=(a,b)=>length(delta(a,b));
+  const palmSize=dist(0,9);
+  if(palmSize<1e-6)return reject('degenerate-hand');
+  // The four finger chains identify the gesture. Thumb placement and finger spacing vary naturally.
+  const fingers=[5,9,13,17].map(a=>{
+    const lengthSum=dist(a,a+1)+dist(a+1,a+2)+dist(a+2,a+3);
+    if(lengthSum<palmSize*.13)return NaN;
+    return dist(a,a+3)/lengthSum;
+  });
+  if(fingers.some(n=>!Number.isFinite(n)))return reject('degenerate-hand');
+  for(const [value,wanted] of Object.entries({rock:[0,0,0,0],paper:[1,1,1,1],scissors:[1,1,0,0]})){
+    const margin=Math.min(...fingers.map((n,i)=>wanted[i]?n-.77:.67-n));
+    if(margin>=0)return {value,confidence:Math.min(1,.60+margin*2.6),reason:null};
+  }
+  return reject('ambiguous-fingers');
+}
+export const classifyRps=(sample,aspect)=>readRps(sample,aspect).value;
+
+export const RPS_WINDOW_MS=170;
+export const RPS_FRESH_MS=340;
+export const RPS_SETTLE_MS=70;
+export function pushRpsFrame(history,reading,at,start,end){
+  if(!Number.isFinite(at)||at<start||at>=end||at<(history.at(-1)?.at??-Infinity))return history;
+  return [...history.filter(frame=>frame.at>=at-RPS_FRESH_MS),{...reading,at}];
+}
+export function deadlineGesture(history,end){
+  const frames=history.filter(frame=>frame.at<end&&frame.at>=end-RPS_FRESH_MS&&frame.value);
+  for(let i=frames.length-1;i>=0;i--){
+    const latest=frames[i];
+    if(latest.confidence>=.80||frames.slice(0,i).some(frame=>frame.value===latest.value&&latest.at-frame.at<=RPS_WINDOW_MS))return latest;
+  }
   return null;
 }
 

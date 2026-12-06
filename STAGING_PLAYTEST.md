@@ -2,7 +2,7 @@
 
 Browser and API: https://fingerfight-stage.fingerfight-ppatsis.workers.dev/
 
-Android: `/sdcard/Download/FingerFight-0.2.69-staging.apk`, version code 80, isolated package `io.github.ppatsis.fingerfight.staging`. Look for **Finger Fight Staging**. Both clients advertise gameplay protocol 2 and snapshot protocol 2. Private stage rooms use a different PeerJS prefix. Use staging passkeys and test identities. Google sign-in and push are outside this staging configuration.
+Android: `/sdcard/Download/FingerFight-0.2.70-staging.apk`, version code 81, isolated package `io.github.ppatsis.fingerfight.staging`. Look for **Finger Fight Staging**. Both clients advertise gameplay protocol 2 and snapshot protocol 2. Private stage rooms use a different PeerJS prefix. Use staging passkeys and test identities. Google sign-in and push are outside this staging configuration.
 
 ## Deployment and test switches
 
@@ -33,3 +33,5 @@ TURN egress can become billable, including on Workers Free. The staging default 
 5. During an approved relay window, use random matchmaking and confirm diagnostics report `selected-transport` as relay. Equip Chameleon or Ghost and place a distinctive synthetic card behind the hand. Neither side should see the other's camera or card. Shut off relay admission and confirm random reports unavailability without attempting a direct opponent connection.
 6. In a tracked staging match, report the peer from the match menu or results. Verify the staging D1 `match_reports` record, repeat and check that no duplicate is created. Block the peer and verify invitations fail. In the staging-only operator dashboard or CLI, suspend a synthetic account, verify protected online requests fail and CPU is still available, then reverse the restriction. Confirm guest and passkey profile deletion separately with accounts created for deletion. Never run these mutations on production D1.
 7. Select **Copy diagnostics** in the match menu, on results, or under Profile → App settings → About. The export contains app/protocol markers and bounded lifecycle events. Paste or attach it with device/browser versions, test pairing and observed time. If clipboard access fails, the app offers a JSON download. Avoid including names, account codes or photographs in the accompanying notes.
+
+[Announcer auditions](https://fingerfight-stage.fingerfight-ppatsis.workers.dev/announcer-preview/) run separately from gameplay.

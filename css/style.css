@@ -2427,3 +2427,12 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 .fsvg .arm-l {--shoulder-x:30px;}
 .fsvg .arm-r {--shoulder-x:90px;}
 .fsvg :is(.arm-l,.arm-r) {transform-box:view-box!important;transform-origin:var(--shoulder-x) 66px!important;}
+
+.rps-live-icon {width:38px;height:34px;object-fit:contain;vertical-align:middle;margin-inline-end:4px;}
+.rps-detected {color:#bafcca!important;font-weight:900;}
+.lightning-stage .match-actor::before {box-shadow:0 0 15px 2px #82aaff;opacity:.72;}
+#game[data-lightning] :is(#topContent,#bottomContent) {box-shadow:0 0 9px #9eb7ff8c,inset 0 0 4px #d8edff;}
+.lightning-stage .rps-weather {background:radial-gradient(ellipse at 54% 35%,#7387e72b,transparent 72%);}
+.lightning-stage .rps-weather svg {filter:drop-shadow(0 0 4px #8fb4ff);}
+.match-stage[data-rps="rock"].rps-impact::after {background:repeating-linear-gradient(112deg,transparent 0 20px,#ffb876b8 21px 22px,transparent 23px 32px);clip-path:polygon(9% 90%,44% 81%,68% 88%,98% 96%,68% 94%,47% 88%,32% 97%);}
+@media(prefers-reduced-motion:reduce){.lightning-stage .rps-weather svg {animation:none;opacity:.18;}}

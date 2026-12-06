@@ -216,3 +216,22 @@ PENDING: fighter and puppet navigation, independent sliders, offline Android
 playback, physical multiplayer/crossplay and camera privacy. Audition sources
 and limitations are in assets/audio/CREDITS.md. Export diagnostics from About
 or the results Diagnostics foldout after any silent launch.
+
+## 0.2.70 staging follow-up
+
+The early auto-lock and the handedness confidence gate were removed from the
+Lightning input path. Use `lightning-recognition-summary` from Copy diagnostics to
+compare processed frames, detected hands, rejection categories, classification
+confidence and capture-to-classification delay. Run the physical gesture matrix
+with both cameras, varied palm orientations and lighting, and late changes.
+Fixture tests cannot establish physical recognition accuracy. Normal impact sound
+variation, electrical Lightning cues and gesture-specific finish effects use the
+existing audio and animation lifecycle. The audition page is separate from the
+game and Android package.
+
+Recognition uses a 170 ms corroboration window and expires readings after 340 ms.
+A sufficiently confident single frame can replace the choice just before expiry.
+A 70 ms settlement interval allows pending classification of pre-deadline frames.
+It does not extend the capture deadline. On synthetic fixtures, classifier-only
+execution measured approximately 0.010 ms median and 0.020 ms p95 per frame.
+This timing excludes camera delivery and MediaPipe inference.

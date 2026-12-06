@@ -2,7 +2,7 @@ import {validCommitDigest,roundNonce,lockedValue,peerCommitDigest} from './peer-
 import {MatchPrivacy} from './match-privacy.js';
 import {ResultsReplay} from './results-replay.js';
 import {QuickEmotes} from './quick-emotes.js';
-import {RPS, CHANT_MS, SHOOT_MS, EXPLAIN_MS, WARNING_MS, STABLE_MS, classifyRps, observeRps, stableRps, lightningBefore, resolveRps, rpsDigest, rpsHand, rpsPose} from './lightning-round.js';
+import {RPS, CHANT_MS, SHOOT_MS, EXPLAIN_MS, WARNING_MS, readRps, pushRpsFrame, deadlineGesture, RPS_SETTLE_MS, lightningBefore, resolveRps, rpsDigest, rpsHand, rpsPose} from './lightning-round.js';
 import { TERRAIN, stageSurface, terrainImage, groundedFall } from './arena-terrain.js';
 import { arenaThumbnail, panoramaHTML } from './arena-art.js';
 import { arenaTrack, arenaFrameTheme, playableArena, PLAYABLE_ARENAS } from './arena-catalog.js';
@@ -1539,7 +1539,7 @@ function resumableFight(){
       {...entry,players:Object.fromEntries(['host','guest'].map(side=>[side,{value:entry.players[side].value,picture:withoutRoundPhoto(entry.players[side].picture)}]))}:
       {...entry,reveal:withoutRoundPhoto(reveal),guessMsg:withoutRoundPhoto(guessMsg)}),
     round:{n,pointer,phase,seconds,endsAt,ticket,resolved,nextAt,inputAcknowledged,inputWaitUntil,usedTransportGrace,synced:true,
-      ...(rps?{rps:{...rps,observed:null,local:rps.local?{...rps.local,picture:withoutRoundPhoto(rps.local.picture)}:null,remote:rps.remote?{...rps.remote,picture:withoutRoundPhoto(rps.remote.picture)}:null,capture:rps.capture?{...rps.capture,picture:withoutRoundPhoto(rps.capture.picture)}:null}}:{}),
+      ...(rps?{rps:{...rps,frames:null,latestSample:null,settling:false,local:rps.local?{...rps.local,picture:withoutRoundPhoto(rps.local.picture)}:null,remote:rps.remote?{...rps.remote,picture:withoutRoundPhoto(rps.remote.picture)}:null,capture:rps.capture?{...rps.capture,picture:withoutRoundPhoto(rps.capture.picture)}:null}}:{}),
       normalSeal:round.normalSeal?{...round.normalSeal,pending:false,verifying:false,nextOpen:undefined}:undefined,lockedInput:withoutRoundPhoto(round.lockedInput),reveal:withoutRoundPhoto(round.reveal),guessMsg:withoutRoundPhoto(round.guessMsg)}};
 }
 
@@ -4041,7 +4041,7 @@ function beginLightning(n,message){
   lightningInstructions();
   startCameraPreparation();
   showBanner('WARNING','STORM INCOMING',650,'lightning-warning');
-  try{sfx.tone(118,.48,'sawtooth',.18,530);sfx.noise(.24,.13,2900,2);}catch(error){matchTrace('lightning-warning-audio',error);}
+  try{sfx.stormWarning();}catch(error){matchTrace('lightning-warning-audio',error);}
   later(650,()=>{
     showBanner('LIGHTNING ROUND','ROCK PAPER SCISSORS',1350,'lightning-title');
     void announcer.play('lightning');
@@ -4069,7 +4069,7 @@ function skipLightning(active){
 
 const lightningWindow=active=>Math.round(active.seconds*1000)-EXPLAIN_MS-CHANT_MS;
 function lightningCue(active,left){
-  if(active.rps.capture)return;
+  if(active.rps.local)return;
   const elapsed=active.seconds*1000-left;
   const index=elapsed<EXPLAIN_MS?-1:Math.min(3,Math.floor((elapsed-EXPLAIN_MS)/(CHANT_MS/3)));
   if(active.rps.cue===index)return;
@@ -4106,54 +4106,71 @@ function lightningPuppet(value,skin){
   return {view:'puppet',skin,hands:value?[rpsHand(value)]:[],lm:value?[rpsPose(value)]:null,ar:1.333,photo:''};
 }
 
-function captureLightning(active,value,picture){
-  const at=Date.now();
-  if(practicePaused||round!==active||active.phase!=='guess'||active.rps.capture||at<active.endsAt-lightningWindow(active)||at>=active.endsAt)return;
-  active.rps.capture={value,picture,at};
-  matchTrace('lightning-gesture-locked',null,{value,remainingMs:active.endsAt-at});
-  try{
-    if(typeof picture==='function')active.rps.capture.picture=picture();
-  }catch(error){
-    active.rps.capture.picture=lightningPuppet(value,style.skin);
-    matchTrace('lightning-capture-failure',error);
-  }
-  saveSession();
-  $('roleLabel').replaceChildren(el('b','',value.toUpperCase()),el('span','','LOCKED'));
-  $('roleLabel').classList.add('rps-locked');
-  cameraFrame('local','locked');
-  try{sfx.tone(740,.14,'triangle',.13,1080);}catch(error){matchTrace('lightning-lock-audio',error);}
-}
-
 function selectSyntheticLightning(value){
-  if(round?.rps)captureLightning(round,value,lightningPuppet(value,style.skin));
+  if(!round?.rps||practicePaused||round.phase!=='guess')return;
+  if(SIM&&Date.now()>=round.endsAt-lightningWindow(round)&&Date.now()<round.endsAt)round.rps.simChoice=value;
+  trackLightning({synthetic:value,capturedAt:Date.now()});
 }
 
 function trackLightning(sample){
   const active=round;
-  if(practicePaused||active.phase!=='guess'||active.rps.capture||Date.now()<active.endsAt-lightningWindow(active))return;
-  const value=classifyRps(sample,cam.video?.videoWidth/cam.video?.videoHeight||1);
-  const observation=observeRps(active.rps.observed,value,sample.at??performance.now());
-  active.rps.observed=observation;
-  const label=value?value.toUpperCase():sample.has?'SHOW A GESTURE':'SHOW YOUR HAND';
-  if(active.rps.detected!==value){
-    active.rps.detected=value;
-    matchTrace('lightning-gesture-detected',null,{value,remainingMs:active.endsAt-Date.now()});
+  if(practicePaused||active.phase!=='guess'||active.rps.local||!Number.isFinite(active.endsAt))return;
+  const end=active.endsAt,start=end-lightningWindow(active),at=sample.capturedAt??Date.now();
+  if(Date.now()<start||at<start)return;
+  const rps=active.rps;
+  const stats=rps.metrics??={frames:0,hands:0,recognized:0,rejected:0,maxLatencyMs:0,totalLatencyMs:0,reasons:{}};
+  const read=sample.synthetic?{value:sample.synthetic,confidence:1}:readRps(sample,cam.video?.videoWidth/cam.video?.videoHeight||1);
+  const latency=Math.max(0,Date.now()-at);
+  stats.frames++;
+  if(sample.has||sample.synthetic)stats.hands++;
+  stats.maxLatencyMs=Math.max(stats.maxLatencyMs,latency);
+  stats.totalLatencyMs+=latency;
+  stats.confidence=read.confidence;
+  const reason=at>=end?'after-deadline':read.reason;
+  if(reason){
+    stats.rejected++;stats.reasons[reason]=(stats.reasons[reason]||0)+1;
+  }else if(read.value)stats.recognized++;
+  if(at>=end)return;
+  rps.frames=pushRpsFrame(rps.frames||[],read,at,start,end);
+  if(read.value)rps.latestSample=sample;
+  const recent=deadlineGesture(rps.frames,Math.min(end,at+1));
+  const detected=read.value||recent?.value;
+  if(rps.detected===detected&&rps.lastHint===reason)return;
+  rps.detected=detected;rps.lastHint=reason;
+  const label=detected?detected.toUpperCase():sample.has?'GESTURE UNCLEAR':'SHOW YOUR HAND';
+  const hint=detected?'DETECTED':reason==='multiple-hands'?'Show one hand':sample.has?'Keep all fingers in view':'Hold your hand in frame';
+  const title=el('b','',label);
+  if(detected){
+    const icon=el('canvas','rps-live-icon');
+    icon.width=56;icon.height=48;
+    try{drawFromMessage(icon.getContext('2d'),56,48,lightningPuppet(detected,effectiveStyle().skin),false,{noBg:true});}catch{}
+    title.append(icon);
   }
-  if($('roleLabel').firstElementChild.textContent!==label)$('roleLabel').firstElementChild.textContent=label;
-  cameraFrame('local',value?'detected':'live');
-  const progress=$('roleLabel').children[1];
-  if(progress){
-    const text=value?'DETECTED · '+Math.min(100,Math.floor(100*(observation.last-observation.first)/STABLE_MS))+'%':'Show your gesture to the camera.';
-    if(progress.textContent!==text)progress.textContent=text;
-  }
-  if(!value||!stableRps(observation))return;
-  matchTrace('lightning-gesture-stable',null,{value,frames:observation.frames,spanMs:Math.round(observation.last-observation.first)});
-  captureLightning(active,value,()=>pictureOf(snapshotWithPolicy({sample,withNumbers:false})));
+  $('roleLabel').replaceChildren(title,el('span',detected?'rps-detected':'',hint));
+  cameraFrame('local',detected?'detected':'live');
 }
 
 function lockLightning(active){
+  if(active.rps.local||round!==active)return;
+  const event=active.rps;
+  const chosen=SIM&&event.simChoice?{value:event.simChoice}:deadlineGesture(event.frames||[],active.endsAt);
   active.phase='waiting';
-  active.rps.local={...(active.rps.capture||{value:null,picture:null}),salt:crypto.randomUUID()};
+  const selected=effectiveStyle();
+  let picture=chosen?{...lightningPuppet(chosen.value,selected.skin),
+    lay:stackToWire(selected.stack),bc:cleanColor(selected.baseColor),...genWire(selected.skin)}:null;
+  if(chosen&&event.latestSample&&!event.latestSample.synthetic&&event.latestSample.capturedAt===chosen.at){
+    try{picture=pictureOf(snapshotWithPolicy({sample:event.latestSample,withNumbers:false}))||picture;}
+    catch(error){matchTrace('lightning-capture-failure',error);}
+  }
+  event.latestSample=null;
+  event.frames=null;
+  if(event.metrics){
+    const {reasons,totalLatencyMs,...metrics}=event.metrics;
+    matchTrace('lightning-recognition-summary',null,{...metrics,value:chosen?.value??'none',
+      elapsedMs:totalLatencyMs/Math.max(1,metrics.frames),...reasons});
+  }
+  active.rps.local={value:chosen?.value??null,picture,salt:crypto.randomUUID()};
+  if(chosen)try{sfx.tone(740,.17,'triangle',.23,1080);}catch(error){matchTrace('lightning-lock-audio',error);}
   setMatchPhase('locked');
   $('roleLabel').replaceChildren(el('b','',active.rps.local.value?.toUpperCase()||'NO GESTURE'),el('small','',active.rps.local.value?'LOCKED':'NO INPUT'));
   cameraFrame('local',active.rps.local.value?'locked':'missed');
@@ -4276,7 +4293,7 @@ function resolveLightning(active){
     const title=!result.winner?'DRAW!':losingValue?result.gesture.toUpperCase()+' BEATS '+losingValue.toUpperCase()+'!':result.gesture.toUpperCase()+' WINS!';
     if(!result.winner)void announcer.play('draw');
     showBanner(title,result.winner?(losingValue?'LIGHTNING HIT':'Opponent missed'): 'NO DAMAGE',1250,'lightning-reveal');
-    try{sfx.tone(590,.28,'triangle',.20,250);}catch(error){matchTrace('lightning-reveal-audio',error);}
+    try{sfx.stormReveal();}catch(error){matchTrace('lightning-reveal-audio',error);}
     later(1250,()=>{
       try{playLightning(result,before);}catch(error){
         matchTrace('lightning-combo-presentation',error);
@@ -4312,8 +4329,9 @@ function playLightning(result,before){
         if(result.target)burstAt(result.target,{color:'#b5d9ff',power:.58});
         if(!fx.reducedMotion())fx.shake(.65);
         sfx.hit(1.4,result.gesture==='rock'?'slam':result.gesture==='paper'||result.gesture==='scissors'?'kick':'punch');
-        sfx.noise(.32,.24,140,.7,'lowpass',90);
-      }else if(a){sfx.hit(.7,result.gesture==='paper'?'punch':result.gesture==='scissors'?'kick':'slam');}else sfx.block();
+        sfx.stormStrike(result.gesture,true);
+        if(result.target&&!fx.reducedMotion())burstAt(result.target,{color:result.gesture==='rock'?'#f5ac64':'#86dcff',power:.8});
+      }else if(a){sfx.stormStrike(result.gesture,false);}else sfx.block();
     }catch(error){matchTrace('lightning-impact-presentation',error);}
   });
 }
@@ -4359,8 +4377,7 @@ function restoreLightning(){
   }else{
     active.phase='guess';
     setMatchPhase('tracking');
-    if(active.rps.capture)contentEl(me).replaceChildren(lightningPicture(active.rps.capture,true));
-    if(!active.rps.capture) $('roleLabel').replaceChildren(el('b','','CAMERA INTERRUPTED'),el('span','','The gesture window will finish normally.'));
+    $('roleLabel').replaceChildren(el('b','','CAMERA INTERRUPTED'),el('span','','The gesture window will finish normally.'));
     runTimer(active.seconds);
   }
 }
@@ -4535,7 +4552,7 @@ function runTimer(seconds){
     progress.style.transform='scaleX('+remaining.toFixed(3)+')';
     progress.style.backgroundPosition=(1-remaining)*100+'% 0';
     $('timerWrap').classList.toggle('urgent',whole<=2&&left>0);
-    if(whole!==lastWhole){lastWhole=whole;if(whole>0&&(!round.rps||left<=windowMs))try{sfx.tick(whole);}catch(error){matchTrace('countdown-sound-failure',error);}}
+    if(whole!==lastWhole){lastWhole=whole;if(whole>0&&(!round.rps||left<=windowMs))try{if(round.rps)sfx.stormTick(whole);else sfx.tick(whole);}catch(error){matchTrace('countdown-sound-failure',error);}}
     if(left<=0){clearInterval(id);if(roundTick===tick)roundTick=null;endGuessPhase();}
   };
   roundTick=tick;id=setInterval(tick,100);id?.unref?.();tick();
@@ -4713,6 +4730,7 @@ function releaseCamera() {
 const MATCH_DIAGNOSTICS_LIMIT=180;
 const matchDiagnostics=[];
 const diagnosticFields={
+  value:['rock','paper','scissors','none'],
   local:['host','srflx','prflx','relay'],remote:['host','srflx','prflx','relay'],
   mode:['direct','relay','unknown'],side:['host','guest'],
   state:['new','checking','connected','completed','disconnected','failed','closed'],
@@ -4720,8 +4738,8 @@ const diagnosticFields={
 };
 function matchTrace(event,error,details){
   const entry={at:Date.now(),kind:matchKind,side:me,round:round?.n,phase:round?.phase,event};
-  for(const key of ['elapsedMs','wallMs','remainingMs','damage']){
-    if(Number.isFinite(details?.[key]))entry[key]=Math.round(details[key]);
+  for(const key of ['elapsedMs','wallMs','remainingMs','damage','frames','hands','recognized','rejected','maxLatencyMs','confidence','no-hand','multiple-hands','invalid-landmarks','degenerate-hand','ambiguous-fingers','after-deadline']){
+    if(Number.isFinite(details?.[key]))entry[key]=key==='confidence'?Math.round(details[key]*100)/100:Math.round(details[key]);
   }
   for(const [key,allowed] of Object.entries(diagnosticFields)){
     if(allowed.includes(details?.[key]))entry[key]=details[key];
@@ -4734,7 +4752,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.69-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.70-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';
@@ -4896,7 +4914,14 @@ function showRevealWait(active){
 function endGuessPhase(forceNoHand=false) {
   if (practicePaused || !round || round.phase !== 'guess') return;
   try{sfx.timeUp();}catch(error){matchTrace('countdown-end-audio',error);}
-  if(round.rps){lockLightning(round);return;}
+  if(round.rps){
+    const active=round;
+    if(active.rps.settling)return;
+    if(forceNoHand||SIM){lockLightning(active);return;}
+    active.rps.settling=true;
+    later(RPS_SETTLE_MS,()=>lockLightning(active));
+    return;
+  }
   round.phase = 'waiting';
   const active=round;
   watchRoundCompletion(active);
@@ -5119,6 +5144,7 @@ function playResult(result, reveal, before) {
       later(500,()=>{fighterEl(other(defender)).classList.add('punch');sfx.whoosh();});
       later(735,()=>{
         fighterEl(defender).classList.add('block');sfx.block();
+        later(200,()=>sfx.confirm(false));
         burstAt(defender,{color:'#93c5fd',power:.38});
         showOutcomeFeedback(defender,false);
         showBanner('BLOCKED','',2000);
@@ -5142,7 +5168,8 @@ function playResult(result, reveal, before) {
     burstAt(target,{color:lethal?'#f43f5e':'#fde047',power:strength*.6});
     fx.shake(strength*.48);fx.flash(strength*.4);
     renderHp(target, before[target]);
-    sfx.hit(strength);
+    sfx.hit(strength,lethal?'slam':'punch');
+    if(!lethal)later(180,()=>sfx.confirm(true));
     void announcer.play('perfect');
     if (navigator.vibrate) navigator.vibrate(lethal ? [60, 40, 90] : 50);
     if (streak.n >= 2) { fx.combo(streak.n, centerOf(attacker).x, centerOf(attacker).y); }

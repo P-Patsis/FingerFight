@@ -15,7 +15,10 @@ for(const path of new Set([...shellFiles(),'sw.js','assets/audio/lightning.ogg',
   await cp(new URL(path,root),destination,{recursive:true});
 }
 await disableDevelopmentTools(output);
-if(staging)await configureStagingClient(output);
+if(staging){
+  await configureStagingClient(output);
+  await cp(new URL('assets/announcer-preview/',root),new URL('announcer-preview/',output),{recursive:true});
+}
 const sw=await readFile(new URL('sw.js',output),'utf8');
 await writeFile(new URL('sw.js',output),sw.replace(/const VERSION = '[^']*';/,
   "const VERSION = '"+versionFor(output)+"';"));

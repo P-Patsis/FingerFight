@@ -241,10 +241,10 @@ test('a scissors lock survives image capture crossing the acquisition deadline',
       camera.onFrame({has:true,hands:[scissors],at:90});
       camera.onFrame({has:true,hands:[scissors],at:180});
       assert.equal($('roleLabel').children[0].textContent,'SCISSORS');
-      assert.equal($('roleLabel').children[1].textContent,'LOCKED');
-      assert.equal($('bottomContent').dataset.frameState,'locked');
+      assert.equal($('roleLabel').children[1].textContent,'DETECTED');
+      assert.equal($('bottomContent').dataset.frameState,'detected');
       assert.equal(camera.cameraOn,true,'camera stays active while the window is actionable');
-      advance(0);
+      advance(51);advance(75);
       assert.equal(phase(),'result');
       assert.equal($('roleLabel').children[0].textContent,'SCISSORS');
       advance(3500);

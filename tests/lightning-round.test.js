@@ -68,3 +68,24 @@ test('one missing gesture loses, both missing do no damage and commitments bind 
   assert.notEqual(await rpsDigest('other/round',lock),digest);
   assert.notEqual(await rpsDigest('match/round',{...lock,value:'paper'}),digest);
 });
+
+test('deadline picks recent changes, rejects late input, and tolerates one missed frame',async()=>{
+  const {pushRpsFrame,deadlineGesture,readRps}=await import('../js/lightning-round.js');
+  const end=5000;
+  for(const [before,after,delta] of [['rock','paper',900],['paper','scissors',450],['scissors','rock',90]]){
+    let frames=[];
+    for(const [value,at] of [[before,end-delta-50],[after,end-delta],[after,4990],[null,4998],[before,5001]]){
+      frames=pushRpsFrame(frames,{value,confidence:.99},at,0,end);
+    }
+    assert.equal(deadlineGesture(frames,end)?.value,after);
+  }
+  assert.equal(deadlineGesture([{value:'paper',confidence:.95,at:4999}],end)?.value,'paper');
+  for(const at of [4300,5000,5001])assert.equal(deadlineGesture([{value:'rock',confidence:1,at}],end),null);
+  assert.equal(deadlineGesture([],end),null);
+  for(const [value,hand] of [['rock',makeHand({thumb:true})],['paper',makeHand({...ALL,thumb:false})],['scissors',makeHand({index:true,middle:true,thumb:true})]]){
+    for(const sign of [-1,1])for(const scale of [.24,1,2]){
+      const rotated=hand.map(({x,y})=>({x:sign*scale*(x*.96-y*.28),y:scale*(x*.28+y*.96)}));
+      assert.equal(readRps({has:true,hands:[rotated],scores:[{score:.45}]}).value,value);
+    }
+  }
+});
