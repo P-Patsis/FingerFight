@@ -563,3 +563,9 @@ packages. Keep the Off control and provide recorded audition clips separately.
 Use native lifecycle as the Android background signal, and let trusted browser
 interaction recover a stale focus state. Record audio graph events without
 recording audio or claiming that a scheduled node is audible.
+
+## Accepted selection
+
+Use one accepted input for live feedback and commitment. An uncertain frame does
+not clear it. A 70 ms settlement interval admits only eligible pre-deadline frames.
+Still-image generation cannot invalidate the gameplay value.

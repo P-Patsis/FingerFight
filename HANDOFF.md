@@ -235,3 +235,15 @@ A 70 ms settlement interval allows pending classification of pre-deadline frames
 It does not extend the capture deadline. On synthetic fixtures, classifier-only
 execution measured approximately 0.010 ms median and 0.020 ms p95 per frame.
 This timing excludes camera delivery and MediaPipe inference.
+
+## 0.2.71 owner-reported regression
+
+0.2.70 normal HUD displayed a raw frame while final snapshot aggregation required
+additional recent matching frames. Lightning could show a candidate rejected at
+commitment or expire the last reliable choice after 340 ms. Both modes now commit
+the last accepted frame; a stale visual capture falls back to a puppet. Practice
+reports inference-start-to-selection time. Physical measurements remain pending.
+
+Staging auditions include original Dragon and Mr. Happy clips from VoiceBosch’s
+itch.io packs. Dragon Fight also has two labelled derivatives under CC BY-SA 4.0.
+The audition files are excluded from the Android package.

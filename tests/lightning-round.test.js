@@ -89,3 +89,21 @@ test('deadline picks recent changes, rejects late input, and tolerates one misse
     }
   }
 });
+
+test('accepted inputs persist and use capture order and deadline for both modes',async()=>{
+  const {acceptInput}=await import('../js/lightning-round.js');
+  for(const values of [[0,1,2,3,4,5],['rock','paper','scissors']]){
+    let accepted=null;
+    assert.equal(acceptInput(accepted,null,{},200,0,5000),null);
+    for(const [i,value] of values.entries()){
+      const at=4900+i*15;
+      const sample={id:i};
+      accepted=acceptInput(accepted,value,sample,at,0,5000);
+      assert.deepEqual(accepted,{value,sample,at});
+      for(const [next,captured] of [[null,4999],[values[0],5000],[values[0],at-1]]){
+        assert.equal(acceptInput(accepted,next,{},captured,0,5000),accepted);
+      }
+    }
+    assert.equal(acceptInput(accepted,values[0],{},4999,0,5000).value,values[0]);
+  }
+});

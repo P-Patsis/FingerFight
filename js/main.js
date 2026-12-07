@@ -2,7 +2,7 @@ import {validCommitDigest,roundNonce,lockedValue,peerCommitDigest} from './peer-
 import {MatchPrivacy} from './match-privacy.js';
 import {ResultsReplay} from './results-replay.js';
 import {QuickEmotes} from './quick-emotes.js';
-import {RPS, CHANT_MS, SHOOT_MS, EXPLAIN_MS, WARNING_MS, readRps, pushRpsFrame, deadlineGesture, RPS_SETTLE_MS, lightningBefore, resolveRps, rpsDigest, rpsHand, rpsPose} from './lightning-round.js';
+import {RPS, CHANT_MS, SHOOT_MS, EXPLAIN_MS, WARNING_MS, readRps, acceptInput, RPS_SETTLE_MS, lightningBefore, resolveRps, rpsDigest, rpsHand, rpsPose} from './lightning-round.js';
 import { TERRAIN, stageSurface, terrainImage, groundedFall } from './arena-terrain.js';
 import { arenaThumbnail, panoramaHTML } from './arena-art.js';
 import { arenaTrack, arenaFrameTheme, playableArena, PLAYABLE_ARENAS } from './arena-catalog.js';
@@ -4130,15 +4130,12 @@ function trackLightning(sample){
   if(reason){
     stats.rejected++;stats.reasons[reason]=(stats.reasons[reason]||0)+1;
   }else if(read.value)stats.recognized++;
-  if(at>=end)return;
-  rps.frames=pushRpsFrame(rps.frames||[],read,at,start,end);
-  if(read.value)rps.latestSample=sample;
-  const recent=deadlineGesture(rps.frames,Math.min(end,at+1));
-  const detected=read.value||recent?.value;
+  active.acceptedInput=acceptRoundInput(active,read.value,sample,start);
+  const detected=active.acceptedInput?.value;
   if(rps.detected===detected&&rps.lastHint===reason)return;
   rps.detected=detected;rps.lastHint=reason;
   const label=detected?detected.toUpperCase():sample.has?'GESTURE UNCLEAR':'SHOW YOUR HAND';
-  const hint=detected?'DETECTED':reason==='multiple-hands'?'Show one hand':sample.has?'Keep all fingers in view':'Hold your hand in frame';
+  const hint=detected?(read.value?'DETECTED':'SELECTED · Adjust your hand to change'):reason==='multiple-hands'?'Show one hand':sample.has?'Keep all fingers in view':'Hold your hand in frame';
   const title=el('b','',label);
   if(detected){
     const icon=el('canvas','rps-live-icon');
@@ -4153,17 +4150,16 @@ function trackLightning(sample){
 function lockLightning(active){
   if(active.rps.local||round!==active)return;
   const event=active.rps;
-  const chosen=SIM&&event.simChoice?{value:event.simChoice}:deadlineGesture(event.frames||[],active.endsAt);
+  const chosen=SIM&&event.simChoice?{value:event.simChoice}:active.acceptedInput;
   active.phase='waiting';
   const selected=effectiveStyle();
   let picture=chosen?{...lightningPuppet(chosen.value,selected.skin),
     lay:stackToWire(selected.stack),bc:cleanColor(selected.baseColor),...genWire(selected.skin)}:null;
-  if(chosen&&event.latestSample&&!event.latestSample.synthetic&&event.latestSample.capturedAt===chosen.at){
-    try{picture=pictureOf(snapshotWithPolicy({sample:event.latestSample,withNumbers:false}))||picture;}
+  if(chosen&&chosen.sample&&!chosen.sample.synthetic){
+    try{picture=pictureOf(snapshotWithPolicy({sample:chosen.sample,withNumbers:false}))||picture;}
     catch(error){matchTrace('lightning-capture-failure',error);}
   }
-  event.latestSample=null;
-  event.frames=null;
+  active.acceptedInput=null;
   if(event.metrics){
     const {reasons,totalLatencyMs,...metrics}=event.metrics;
     matchTrace('lightning-recognition-summary',null,{...metrics,value:chosen?.value??'none',
@@ -4484,8 +4480,10 @@ function armCameraRound(){
 
 function scheduleCameraRound(start){
   round.phase='armed';
+  round.settlingInput=false;
   matchTrace('timer-armed');
   $('cameraPrepLine').textContent='Get ready…';
+  round.acquisitionClock={offset:performance.now()-Date.now()};
   round.startsAt=start;
   round.endsAt=start+(round.practiceRemaining??round.seconds*1000);
   delete round.practiceRemaining;
@@ -4607,7 +4605,13 @@ function setupCameraUI() {
     if(practicePaused)return;
     dbg?.update(s);
     if(round?.rps){trackLightning(s);return;}
-    showDetectedHand(s.has,s.count);
+    if(round?.phase!=='guess')return;
+    const valid=s.has&&Number.isInteger(s.count)&&s.count>=curMin()&&s.count<=10;
+    round.acceptedInput=acceptRoundInput(round,valid?Math.min(s.count,curMax()):null,s);
+    const accepted=round.acceptedInput;
+    showDetectedHand(!!accepted,accepted?.sample===s?s.count:accepted?.value??0);
+    if(accepted&&accepted.sample!==s)$('liveCountLabel').textContent='SELECTED · Adjust your hand to change';
+    else if(accepted)$('liveCountLabel').textContent=s.count>curMax()?'DETECTED · CAPPED':'DETECTED';
     $('liveGesture').textContent = s.gesture && !hideRude ? GESTURE_NAMES[s.gesture] : '';
   };
 }
@@ -4645,7 +4649,7 @@ function hookCamera() {
   if (!cam || SIM) return;
   applyOverlay();
   cam.onError = e => {
-    if(round?.synced&&['intro','armed','guess'].includes(round.phase)&&/tracking stopped/i.test(e)){
+    if(round?.synced&&['intro','armed'].includes(round.phase)&&/tracking stopped/i.test(e)){
       if(peerInputAck&&round.phase==='guess'){void recoverRoundCamera();return;}
       abortCameraRound('Hand tracking stopped. Press Ready to retry.');return;
     }
@@ -4653,12 +4657,12 @@ function hookCamera() {
   };
   cam.onLost = () => {
     camIndicator(false);
-    if(round?.synced&&['intro','armed','guess'].includes(round.phase)){
-      if(peerInputAck&&round.phase==='guess'){void recoverRoundCamera();return;}
+    if(round?.synced&&['intro','armed'].includes(round.phase)){
       abortCameraRound('Camera stopped. Check camera access and press Ready to retry.');return;
     }
     if (round?.phase === 'guess') {
-      showDetectedHand(false,0);
+      if(round.acceptedInput&&!round.rps)$('liveCountLabel').textContent='SELECTED · Camera interrupted';
+      else if(!round.rps)showDetectedHand(false,0);
       $('camCaption').textContent = 'Camera stopped. Check camera permission.';
       showBanner('CAMERA STOPPED', 'Check camera permission.', 2500);
       $('flipBtn').disabled = true;
@@ -4752,7 +4756,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.70-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.71-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';
@@ -4874,11 +4878,26 @@ function snapshotWithPolicy(options){
   if(share&&snap?.photo)privacy.capture(round?.ticket,snap.photo);
   return snap;
 }
+function acceptRoundInput(active,value,sample,start=active.startsAt??active.endsAt-active.seconds*1000){
+  if(!Number.isFinite(active.endsAt))return active.acceptedInput;
+  if(Number.isFinite(sample.capturedMono)){
+    const clock=active.acquisitionClock??={offset:performance.now()-Date.now()};
+    return acceptInput(active.acceptedInput,value,sample,sample.capturedMono,start+clock.offset,active.endsAt+clock.offset);
+  }
+  return acceptInput(active.acceptedInput,value,sample,sample.capturedAt??Date.now(),start,active.endsAt);
+}
+
 function snapshotRoundInput(forceNoHand){
   const missed={count:0,noHand:true,gesture:null,view:'puppet',skin:style.skin,hands:[],lm:null,ar:1.333,photo:''};
-  if(forceNoHand||!cam)return missed;
-  try{return snapshotWithPolicy(peerInputAck?{freshnessMs:800,min:curMin()}:undefined)||missed;}
-  catch(error){matchTrace('snapshot-failure',error);return missed;}
+  if(!cam)return missed;
+  const accepted=round.acceptedInput;
+  if(!SIM&&!accepted)return missed;
+  if(SIM&&forceNoHand)return missed;
+  const fallback=accepted?{...missed,count:accepted.value,noHand:false,gesture:accepted.sample.gesture||null}:missed;
+  try{
+    const snap=snapshotWithPolicy(accepted?{sample:accepted.sample}:undefined);
+    return accepted?{...(snap||fallback),count:accepted.value,noHand:false}:snap||missed;
+  }catch(error){matchTrace('snapshot-failure',error);return fallback;}
 }
 
 function watchRoundCompletion(active){
@@ -4913,15 +4932,22 @@ function showRevealWait(active){
 // ---- the timer ran out
 function endGuessPhase(forceNoHand=false) {
   if (practicePaused || !round || round.phase !== 'guess') return;
+  const closing=round;
+  if(closing.settlingInput)return;
+  closing.settlingInput=true;
+  if(forceNoHand)closing.endsAt=Math.min(closing.endsAt,Date.now());
   try{sfx.timeUp();}catch(error){matchTrace('countdown-end-audio',error);}
-  if(round.rps){
-    const active=round;
-    if(active.rps.settling)return;
-    if(forceNoHand||SIM){lockLightning(active);return;}
-    active.rps.settling=true;
-    later(RPS_SETTLE_MS,()=>lockLightning(active));
-    return;
-  }
+  const commit=()=>{
+    if(round!==closing||closing.phase!=='guess')return;
+    if(practicePaused){closing.settlingInput=false;return;}
+    if(closing.rps)lockLightning(closing);
+    else commitNormalInput(forceNoHand);
+  };
+  if(SIM||forceNoHand)commit();
+  else later(RPS_SETTLE_MS,commit);
+}
+
+function commitNormalInput(forceNoHand){
   round.phase = 'waiting';
   const active=round;
   watchRoundCompletion(active);
@@ -5431,7 +5457,65 @@ function pausePracticeCamera(){
   return true;
 }
 
+let closeGesturePractice;
+$('gesturePractice').onclick=async()=>{
+  if(closeGesturePractice||inGame)return;
+  const dialog=el('dialog','gesture-practice');
+  const video=el('video','');video.muted=true;video.playsInline=true;
+  const overlay=el('canvas','');
+  const preview=el('div','gesture-practice-preview');preview.append(video,overlay);
+  const status=el('p','','Camera starting…'),result=el('p','');
+  const modes=el('select','');
+  for(const [value,label] of [['count','Finger counting'],['rps','Rock Paper Scissors']]){
+    const option=el('option','',label);option.value=value;modes.append(option);
+  }
+  modes.setAttribute('aria-label','Practice mode');
+  const start=el('button','btn','Start five-second test'),close=el('button','btn ghost','Done');
+  start.disabled=true;
+  dialog.append(el('h2','','Gesture practice'),modes,preview,status,result,start,close);
+  document.body.append(dialog);
+  dialog.showModal();
+  const camera=new HandCam(video,overlay);
+  const selected=effectiveStyle();
+  camera.setOverlay('photo-puppet',selected.skin,selected.stack,selected.baseColor,style.skel,style.skelStyle);
+  let accepted=null,deadline=Infinity,opened=performance.now(),timer;
+  const label=value=>value==null?'None':String(value).toUpperCase();
+  closeGesturePractice=()=>{clearInterval(timer);camera.stopCamera();dialog.remove();closeGesturePractice=null;};
+  close.onclick=closeGesturePractice;
+  dialog.oncancel=event=>{event.preventDefault();closeGesturePractice?.();};
+  const reset=()=>{clearInterval(timer);opened=performance.now();accepted=null;deadline=Infinity;result.textContent='';};
+  modes.onchange=reset;
+  start.onclick=()=>{
+    reset();deadline=opened+5000;
+    timer=setInterval(()=>{
+      const remaining=deadline-performance.now();
+      if(remaining<=-RPS_SETTLE_MS){
+        clearInterval(timer);result.textContent='Committed: '+label(accepted?.value);
+      }else result.textContent=Math.max(0,Math.ceil(remaining/1000))+' seconds';
+    },50);
+  };
+  camera.onFrame=sample=>{
+    const candidate=modes.value==='rps'?readRps(sample,video.videoWidth/video.videoHeight||1):
+      {value:sample.has?Math.min(5,sample.count):null};
+    const now=performance.now();
+    if(now<=deadline+RPS_SETTLE_MS)accepted=acceptInput(accepted,candidate.value,sample,sample.capturedMono,opened,deadline);
+    status.textContent=(sample.has?'Hand tracked':'No hand tracked')+' · Candidate: '+label(candidate.value)+
+      ' · Selected: '+label(accepted?.value)+' · Confidence: '+(candidate.confidence==null?'—':Math.round(candidate.confidence*100)+'%')+
+      ' · Processing: '+Math.round(now-sample.capturedMono)+' ms';
+  };
+  camera.onError=()=>{status.textContent='Hand tracking unavailable.';};
+  camera.onLost=()=>{status.textContent='Camera stopped. Reopen practice to retry.';};
+  try{
+    const error=await camera.startCamera();
+    if(!dialog.isConnected){camera.stopCamera();return;}
+    start.disabled=!!error;
+    if(error)status.textContent='Camera unavailable. Check camera permission.';
+    else camera.run();
+  }catch{if(dialog.isConnected)status.textContent='Camera unavailable. Check camera permission.';}
+};
+
 const camOff = () => {
+  closeGesturePractice?.();
   privacy.close();
   if(searching&&queueSearch){resetAll();show('menu');menuMsg('Search paused while the app is in the background.');}
   quickEmotes.clear();

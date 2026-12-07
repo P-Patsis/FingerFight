@@ -177,6 +177,7 @@ export class HandCam {
         this.lastTime = v.currentTime;
         if (this.canvas.width !== v.videoWidth || this.canvas.height !== v.videoHeight) { this.canvas.width = v.videoWidth; this.canvas.height = v.videoHeight; }
         const capturedAt = Date.now();
+        const capturedMono = performance.now();
         const t0 = performance.now();
         let res;
         try { res = this.landmarker.detectForVideo(v, t0); } catch (e) {
@@ -198,7 +199,7 @@ export class HandCam {
         const now = performance.now();
         this.frameTimes.push(now); if (this.frameTimes.length > 20) this.frameTimes.shift();
         if (this.frameTimes.length > 1) this.fps = (this.frameTimes.length - 1) * 1000 / (now - this.frameTimes[0]);
-        const s = { capturedAt, inferenceMs:t1-t0, at: now, has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
+        const s = { capturedAt, capturedMono, inferenceMs:t1-t0, at: now, has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
         if (this.overlay.skin === 'painting') {
           const dt = this.lastPaint ? (now - this.lastPaint) / 1000 : 0;
           this.lastPaint = now;
@@ -409,7 +410,7 @@ export class HandCam {
     const lm=points.length?points.map(hand=>hand.map(p=>[q(mirror?1-p.x/ar:p.x/ar),q(p.y)])):null;
     const photoMode = mode.startsWith('photo-');
     let photo='';
-    if(photoMode&&hands.length&&(freshnessMs===undefined||recent.at(-1)?.has&&now-best.at<=180)){
+    if(photoMode&&hands.length&&(!sample||this.samples.at(-1)===sample&&now-sample.at<=180)&&(freshnessMs===undefined||recent.at(-1)?.has&&now-best.at<=180)){
       try{photo=this.#photo(hands,states,mode,ar,skinIdOf(style.skin),style.stack,style.baseColor,style.skel,backs,style.skelStyle,nails,points,screenNormals,withNumbers);}
       catch(error){console.warn('[FingerFight] round photo unavailable',error?.name||'Error');}
     }

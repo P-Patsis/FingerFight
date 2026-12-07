@@ -87,6 +87,7 @@ test('the first displayed inference gates six usable seconds and the next round 
   assert.equal(phase(),'tracking');
   assert.equal($('timerNum').textContent,'1');
   advance(1);
+  advance(75);
   assert.equal(phase(),'result');
   assert.equal(camera.cameraOn,true,'the camera stays warm after the lock');
   advance(2500);
@@ -109,9 +110,16 @@ test('the first displayed inference gates six usable seconds and the next round 
   await until(()=>phase()==='tracking','practice round restored');
   assert.equal($('timerNum').textContent,'3','same time remains after returning');
   assert.equal($('liveCountLabel').textContent,'SHOW YOUR HAND');
+  frame(true,2);
+  frame(false);
+  assert.equal($('liveCount').textContent,'2');
+  assert.match($('liveCountLabel').textContent,/SELECTED/);
   frame(true,0);
+  frame(false);
+  assert.equal($('liveCount').textContent,'0');
   assert.equal($('handWarning').hidden,true);
   advance(3000);
+  advance(75);
   assert.equal(phase(),'result');
   $('leaveBtn').onclick();
   assert.deepEqual(browser.visible(),['menu']);
@@ -223,6 +231,7 @@ test('a scissors lock survives image capture crossing the acquisition deadline',
       if(n===1)advance(960);
       await until(()=>phase()==='tracking','normal round ready');
       advance(n===1?6001:5001);
+      advance(75);
       assert.equal(phase(),'result');
       advance(2300);
     }
@@ -244,6 +253,8 @@ test('a scissors lock survives image capture crossing the acquisition deadline',
       assert.equal($('roleLabel').children[1].textContent,'DETECTED');
       assert.equal($('bottomContent').dataset.frameState,'detected');
       assert.equal(camera.cameraOn,true,'camera stays active while the window is actionable');
+      camera.onFrame({has:false,hands:[]});
+      assert.match($('roleLabel').children[1].textContent,/SELECTED/);
       advance(51);advance(75);
       assert.equal(phase(),'result');
       assert.equal($('roleLabel').children[0].textContent,'SCISSORS');

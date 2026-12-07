@@ -44,11 +44,16 @@ export function readRps(sample,aspect=1) {
     return dist(a,a+3)/lengthSum;
   });
   if(fingers.some(n=>!Number.isFinite(n)))return reject('degenerate-hand');
-  for(const [value,wanted] of Object.entries({rock:[0,0,0,0],paper:[1,1,1,1],scissors:[1,1,0,0]})){
-    const margin=Math.min(...fingers.map((n,i)=>wanted[i]?n-.77:.67-n));
-    if(margin>=0)return {value,confidence:Math.min(1,.60+margin*2.6),reason:null};
-  }
-  return reject('ambiguous-fingers');
+  const openness=fingers.map(n=>Math.max(0,Math.min(1,(n-.59)/.25)));
+  const [index,middle,ring,pinky]=openness;
+  const mean=openness.reduce((a,b)=>a+b,0)/4;
+  const separation=Math.min(1,dist(8,12)/Math.max(dist(5,9),palmSize*.15));
+  const scores=[['rock',1-mean],['paper',mean],['scissors',
+    .55*Math.min(index,middle)+.40*(1-Math.max(ring,pinky))+.05*separation]];
+  scores.sort((a,b)=>b[1]-a[1]);
+  const [[value,confidence],[,second]]=scores;
+  return confidence>=.67&&confidence-second>=.09?
+    {value,confidence,reason:null}:reject('ambiguous-fingers');
 }
 export const classifyRps=(sample,aspect)=>readRps(sample,aspect).value;
 
@@ -102,4 +107,11 @@ export function rpsPose(value){
       [631,551],[660,471],[684,514],[647,600]];
   }
   return pose.map(([x,y])=>[Math.round(x*1.33+100),y]);
+}
+
+
+// All clocks are in the same domain. The acquisition owner supplies one deadline.
+export function acceptInput(previous, value, sample, at, start, end) {
+  if(value==null||!Number.isFinite(at)||at<start||at>=end||at<(previous?.at??-Infinity))return previous;
+  return {value,sample,at};
 }

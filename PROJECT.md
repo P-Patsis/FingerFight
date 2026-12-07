@@ -82,3 +82,9 @@ The audio mixer and peer gameplay protocol are unchanged.
 The staging-only announcer audition uses existing licensed samples. Selection is
 stored locally in the audition page. Gameplay announcer playback stays off pending
 owner approval.
+
+## 0.2.71 input registration
+
+Normal rounds and Lightning retain the last accepted selection for the current
+acquisition. Camera uncertainty changes the feedback without clearing the selection.
+Setup includes local Gesture practice with both input modes and a five-second test.

@@ -2436,3 +2436,9 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 .lightning-stage .rps-weather svg {filter:drop-shadow(0 0 4px #8fb4ff);}
 .match-stage[data-rps="rock"].rps-impact::after {background:repeating-linear-gradient(112deg,transparent 0 20px,#ffb876b8 21px 22px,transparent 23px 32px);clip-path:polygon(9% 90%,44% 81%,68% 88%,98% 96%,68% 94%,47% 88%,32% 97%);}
 @media(prefers-reduced-motion:reduce){.lightning-stage .rps-weather svg {animation:none;opacity:.18;}}
+
+.gesture-practice{width:min(90vw,27rem);max-height:88dvh;overflow:auto;color:#fff1d6;background:#231b26;border:1px solid #e9b964;border-radius:14px}
+.gesture-practice::backdrop{background:#100b14df}
+.gesture-practice select{background:#231b26;color:#ffe4a7;border:1px solid #e9b964;padding:.55rem}
+.gesture-practice-preview{position:relative;aspect-ratio:4/3;margin-block:.5rem}
+.gesture-practice-preview :is(video,canvas){position:absolute;inset:0;width:100%;height:100%;object-fit:contain}

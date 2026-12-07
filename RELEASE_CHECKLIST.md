@@ -36,3 +36,7 @@ verification. Multiplayer, crossplay and privacy gates remain open.
   hands, orientations and lighting, and late changes with diagnostics.
 - Physical multiplayer, crossplay and remote privacy verification remain open.
   Announcer selection remains pending audition feedback.
+
+- 0.2.71 accepted-input persistence and practice screen — IMPLEMENTED — UNVERIFIED
+  on physical Android. Verify normal zero, late changes, tracking loss and natural
+  Lightning poses. Existing multiplayer, crossplay and privacy gates remain open.
