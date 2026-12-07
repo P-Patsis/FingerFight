@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {comboSequence,validCombo,comboStep,chooseFinisher,FINISHERS} from '../js/final-combo.js';
+import {resolveRps} from '../js/lightning-round.js';
+test('Final Combo sequences include zero and skip adjacent repeats',()=>{
+  assert.deepEqual(comboSequence(()=>0),[0,1,0]);
+  for(let n=0;n<100;n++)assert.ok(validCombo(comboSequence()));
+  for(const move of FINISHERS)assert.notEqual(chooseFinisher(move,()=>0),move);
+});
+test('wrong, absent, repeated and late inputs do not advance or erase progress',()=>{
+  let state={values:[0,5,0],start:100,end:5100,step:0,last:-Infinity};
+  assert.equal(comboStep(state,null,110),state);
+  state=comboStep(state,0,120);
+  assert.equal(state.step,1);
+  assert.equal(comboStep(state,0,130),state);
+  assert.equal(comboStep(state,5,120),state);
+  state=comboStep(state,5,5050);
+  assert.equal(comboStep(state,0,5100),state);
+  assert.equal(comboStep(state,0,5099).step,3);
+});
+test('signature attacks still score one hit; draws score zero',()=>{
+  for(const [a,b,move] of [['rock','scissors','Meteor Crush'],['paper','rock','Mummy Wrap'],['scissors','paper','Phantom Slice']]){
+    assert.equal(resolveRps(a,b).move,move);
+    assert.equal(resolveRps(a,b).damage,1);
+    assert.equal(resolveRps(a,a).damage,0);
+  }
+});

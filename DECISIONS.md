@@ -584,3 +584,9 @@ Only the Worker reads the first submission before resolution. Keep revision CAS
 and the per-device revision outbox. Store resolved rounds in an additive table.
 Use a seven-day turn deadline, a 24-game admission check and bounded cleanup
 of records older than 90 days past the deadline.
+
+## Final Combo isolation
+
+Resolve and record the result before opening the combo. Send only the sequence,
+completed-step count and move name. Never send camera frames or landmarks.
+Render cosmetic props and temporary rig copies without altering fighter data.

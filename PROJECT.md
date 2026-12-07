@@ -102,3 +102,9 @@ from Finger Fight in the staging queue.
 The lobby exposes Game mode and Play mode above Settings. Active Games uses the
 existing authenticated turn-based service. Turn-based RPS uses the same score
 rules as Lightning and stores only hidden gameplay values and resolved outcomes.
+
+## 0.2.75 staging
+
+Lightning and standalone RPS use Mummy Wrap, Meteor Crush and Phantom Slice.
+Final Combo is an optional five-second live victory challenge. Match scoring is
+recorded before it opens. CPU uses the bundled camera pipeline and effects.

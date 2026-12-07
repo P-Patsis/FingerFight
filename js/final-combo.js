@@ -1,0 +1,90 @@
+export const COMBO_MS=5000;
+export const FINISH_MS=2600;
+export const FINISHERS=Object.freeze(['Pancake','Rocket Launch','Deep Freeze','Tornado','Bubble Trouble','Giant Hammer','Alien Abduction','Gift Wrapped','Black Hole','Mini-Me Explosion']);
+
+export function comboSequence(random=Math.random){
+  const values=[];
+  for(let i=0;i<3;i++){
+    const previous=values.at(-1);
+    const roll=Math.floor(random()*(i?5:6));
+    values.push(i&&roll>=previous?roll+1:roll);
+  }
+  return values;
+}
+
+export function validCombo(values){
+  return Array.isArray(values)&&values.length===3&&values.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=5&&n!==values[i-1]);
+}
+
+export function comboStep(state,count,at){
+  if(!Number.isFinite(at)||at<state.start||at>=state.end||at<=state.last||state.step>=3||count!==state.values[state.step])return state;
+  return {...state,step:state.step+1,last:at};
+}
+
+export function chooseFinisher(previous,random=Math.random){
+  const choices=FINISHERS.filter(move=>move!==previous);
+  return choices[Math.floor(random()*choices.length)];
+}
+
+const pose=(transform,opacity=1)=>({transform,opacity});
+const rise=[pose('translateY(0)'),pose('translateY(-12px)'),pose('translateY(-260px)',0),pose('translateY(0)')];
+const squash=[pose('scale(1)'),pose('scale(1)'),pose('scale(1.22,.29)'),pose('scale(1)')];
+const acts={
+  'Mummy Wrap':{prop:'wrap',frames:[pose('scale(1)'),pose('scale(.82,1.08)'),pose('rotate(720deg) scale(.72,1.08)'),pose('scale(1)')],tone:580},
+  'Meteor Crush':{prop:'meteor',frames:squash,tone:66},
+  'Phantom Slice':{prop:'slash',frames:[pose('none'),{...pose('none'),offset:.40},{...pose('none',0),offset:.41},{...pose('none',0),offset:.82},{...pose('none'),offset:.83},pose('none')],tone:980},
+  Pancake:{prop:'press',frames:squash,tone:99},
+  'Rocket Launch':{prop:'rocket',frames:rise,tone:320},
+  'Deep Freeze':{prop:'ice',frames:[pose('none'),pose('scale(.98)'),pose('translateX(7px)'),pose('none')],tone:890},
+  Tornado:{prop:'wind',frames:[pose('none'),pose('rotate(360deg) translateY(-20px)'),pose('rotate(900deg) translateY(-55px)'),pose('none')],tone:380},
+  'Bubble Trouble':{prop:'bubble',frames:[pose('none'),pose('translateY(-55px)'),pose('translateY(-110px) scale(.8)'),pose('none')],tone:710},
+  'Giant Hammer':{prop:'hammer',frames:[pose('none'),pose('none'),pose('skew(-22deg) translateX(30px) scaleY(.55)'),pose('none')],tone:130},
+  'Alien Abduction':{prop:'ufo',frames:rise,tone:510},
+  'Gift Wrapped':{prop:'gift',frames:[pose('none'),pose('scale(.78,.8)'),pose('scale(.55,.38)'),pose('none')],tone:650},
+  'Black Hole':{prop:'portal',frames:[pose('none'),pose('rotate(-90deg) scale(.8)'),pose('rotate(-330deg) scale(.06)',0),pose('none')],tone:82},
+  'Mini-Me Explosion':{prop:'copies',frames:[pose('none'),pose('scale(.8)'),pose('scale(.8)',0),pose('none')],tone:760},
+};
+
+// The real rig remains mounted. Only the temporary layer and its Web Animations
+// are owned here, so cleanup cannot leak transforms into the results rig.
+export function animateFinisher(stage,rig,move,{duration=FINISH_MS,reduced=false,impact=()=>{}}={}){
+  const act=acts[move];
+  if(!act||!stage?.append||!rig?.getBoundingClientRect)return ()=>{};
+  const rect=rig.getBoundingClientRect(), arena=stage.getBoundingClientRect();
+  if(!rect.width||!rect.height)return ()=>{};
+  const layer=document.createElement('div');
+  layer.className='finisher-layer';layer.dataset.prop=act.prop;
+  Object.assign(layer.style,{left:rect.left-arena.left+'px',top:rect.top-arena.top+'px',width:rect.width+'px',height:rect.height+'px'});
+  if(reduced)layer.classList.add('finisher-reduced');
+  const animations=[];
+  const animate=(node,frames,options)=>{const animation=node.animate?.(frames,options);if(animation)animations.push(animation);};
+  const piece=(className)=>{const node=document.createElement('i');node.className=className;layer.append(node);return node;};
+  stage.append(layer);
+  if(!reduced){
+    animate(rig,act.frames,{duration,easing:'ease-in-out',composite:'accumulate'});
+    if(act.prop==='slash'||act.prop==='copies'){
+      const copies=act.prop==='slash'?2:6;
+      for(let i=0;i<copies;i++){
+        const node=piece('finisher-copy');
+        node.innerHTML=rig.innerHTML;
+        for(const item of node.querySelectorAll?.('[id]')||[])item.removeAttribute('id');
+        if(act.prop==='slash'){
+          node.style.clipPath=i?'polygon(0 58%,100% 40%,100% 100%,0 100%)':'polygon(0 0,100% 0,100% 40%,0 58%)';
+          const apart=pose('translate('+((i?1:-1)*24)+'px,'+((i?1:-1)*13)+'px)',1);
+          animate(node,[pose('none',1),{...apart,offset:.24},{...apart,offset:.79},pose('none',1)],
+            {delay:duration*.41,duration:duration*.42});
+        }else animate(node,[pose('scale(.36)'),pose('translate('+((i-2.5)*34)+'px,'+(-30-i%3*29)+'px) scale(.3)',0)],{delay:duration*.36,duration:duration*.52});
+      }
+    }
+  }
+  for(let i=0;i<(reduced?1:8);i++){
+    const particle=piece('finisher-particle');
+    particle.style.setProperty('--i',i);
+  }
+  piece('finisher-prop');
+  const hits=act.prop==='wrap'?[.27,.39,.51,.69]:act.prop==='meteor'?[.24,.38,.54,.66]:act.prop==='slash'?[.31,.71]:[.57];
+  const times=hits.map((fraction,i)=>setTimeout(()=>impact(act.tone,i===hits.length-1),Math.round(duration*fraction)));
+  const cleanup=()=>{times.forEach(clearTimeout);animations.forEach(animation=>animation.cancel());layer.remove();};
+  times.push(setTimeout(cleanup,duration));
+  return cleanup;
+}

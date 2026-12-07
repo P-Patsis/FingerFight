@@ -38,6 +38,7 @@ export function normalizeSettings(s = {}) {
     ...(s.continueByTurn===true?{continueByTurn:true}:{}),
     ...(s.quickRounds===true?{quickRounds:true}:{}),
     ...(s.adaptiveTimer===true?{adaptiveTimer:true}:{}),
+    ...(s.finalCombo===false?{finalCombo:false}:{}),
     ...(s.lightning===false?{lightning:false}:{}),
     shrink: s.shrink === undefined ? DEFAULTS.shrink : s.shrink === true,                                // explicit false disables the default reduction
   };

@@ -277,3 +277,10 @@ the second resolves and records the round. Existing games retain their state;
 new full history starts with the next resolved round. Verify cold-launch push on
 physical hardware. Favourites and presets remain local, and opponent fighter
 previews use the existing cached appearance where available.
+
+## 0.2.75 Final Combo
+
+Validate winning-hit transitions on two physical clients. Final Combo packets
+are optional cosmetic events scoped to the terminal round ticket. Older peers,
+forfeits, camera errors, disconnects and expiry let normal results continue.
+Turn-based matches remain asynchronous and do not open a combo challenge.

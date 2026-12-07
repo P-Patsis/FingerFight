@@ -3,7 +3,7 @@ import {statesToLandmarks} from './puppet.js';
 import { effectiveMax, QUICK_SHRINK_AFTER, SHRINK_AFTER } from './logic.js';
 
 export const RPS = Object.freeze(['rock','paper','scissors']);
-export const RPS_MOVES = Object.freeze({ rock:'Ground Breaker', paper:'Palm Storm', scissors:'Cross Strike' });
+export const RPS_MOVES = Object.freeze({ rock:'Meteor Crush', paper:'Mummy Wrap', scissors:'Phantom Slice' });
 export const CHANT_MS = 2400;
 export const EXPLAIN_MS = 2000;
 export const WARNING_MS = 2000;

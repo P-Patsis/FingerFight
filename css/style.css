@@ -2478,3 +2478,47 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 #viewPreviewBox,#fighterOptions .fighter-preview-layout{position:relative}
 #starHandPreview,#starFighterPreview{position:absolute;z-index:3;inset:.4rem auto auto .4rem;min-width:40px;min-height:40px}
 [aria-pressed="true"][id^="star"],.catalogue-choice button[aria-pressed="true"]{color:#ffd35d}
+
+.finisher-layer{position:absolute;z-index:8;pointer-events:none;overflow:visible;isolation:isolate}
+.finisher-prop,.finisher-particle,.finisher-copy{position:absolute;display:block;pointer-events:none}
+.finisher-copy{inset:0}.finisher-copy svg{width:100%;height:100%}
+.finisher-prop{inset:20% 10%;border-radius:22%;background:#efbe68;box-shadow:0 0 16px #eeb76070;animation:finisher-prop 2.5s both}
+.finisher-particle{left:50%;top:56%;width:9px;height:5px;background:#fbdba0;animation:finisher-debris 1s calc(1.1s + var(--i)*.04s) both;--drift:calc((var(--i) - 3.5)*22px)}
+[data-prop=wrap] .finisher-prop{inset:6% 16%;background:repeating-linear-gradient(176deg,#fff1cc 0 9px,#aa875d 10px 12px);animation:finisher-wrap 2.2s both}
+[data-prop=wrap] .finisher-particle{width:34px;height:6px;background:#fff1cc}
+[data-prop=meteor] .finisher-prop{inset:4% 0 39%;background:radial-gradient(circle at 30% 26%,#d99663,#623d36 64%,#36202b);clip-path:polygon(10% 25%,29% 5%,67% 0,92% 29%,100% 67%,73% 96%,17% 88%,0 59%);animation:finisher-drop 2.2s both}
+[data-prop=meteor] .finisher-particle{background:#af714f;clip-path:polygon(10% 0,90% 0,100% 60%,40% 100%,0 75%)}
+[data-prop=meteor]::after{content:"";position:absolute;inset:auto -20% 0;height:14%;background:#3a181f;clip-path:polygon(0 45%,34% 52%,26% 0,52% 61%,77% 5%,68% 65%,100% 73%,54% 85%,43% 100%,40% 70%);animation:finisher-prop 2.3s both}
+[data-prop=slash] .finisher-prop{inset:45% -35% auto;height:6px;transform:rotate(-18deg);background:#e4fcff;box-shadow:0 0 16px #59dfff;animation:finisher-slash 1.9s both}
+[data-prop=press] .finisher-prop{inset:-3% -10% 65%;border-radius:4px;background:repeating-linear-gradient(135deg,#262d36 0 10px,#f6bd49 10px 21px);animation:finisher-drop 2.55s both}
+[data-prop=rocket] .finisher-prop{inset:10% -8% 10% 62%;border-radius:65% 65% 20% 20%;background:linear-gradient(100deg,#fd5937,#ffe8b9,#b73327);animation:finisher-lift 2.55s both}
+[data-prop=ice] .finisher-prop{inset:0 4%;background:linear-gradient(130deg,#e0fcff50,#45bfffa0);border:3px solid #b8f8ff;border-radius:8px}
+[data-prop=ice] .finisher-particle{background:#9eefff}
+[data-prop=wind] .finisher-prop{inset:0 -20%;border-radius:50%;background:repeating-linear-gradient(-13deg,transparent 0 14px,#e0f8ffad 15px 19px,transparent 22px 32px);animation:finisher-wind 2.55s both}
+[data-prop=bubble] .finisher-prop{inset:-5% -10%;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff9 0 4%,#bd70ff36 14%,#67eaff55 60%,#e8b9ffad 85%);border:2px solid #fff8;animation:finisher-lift 2.55s both}
+[data-prop=hammer] .finisher-prop{inset:-9% -30% 70% 5%;border-radius:12px;background:linear-gradient(#fdad80,#b83154);transform-origin:right center;animation:finisher-hammer 2.5s both}
+[data-prop=ufo] .finisher-prop{inset:-20% -22% auto;height:24%;border-radius:50%;background:linear-gradient(#9dffda,#385b73);animation:finisher-lift 2.55s both}
+[data-prop=ufo]::after{content:"";position:absolute;inset:0 -20%;background:#92ffce65;clip-path:polygon(36% 0,64% 0,100% 100%,0 100%);animation:finisher-prop 2.55s both}
+[data-prop=gift] .finisher-prop{inset:34% 1% 8%;border-radius:4px;background:linear-gradient(90deg,transparent 42%,#ffd97e 42% 58%,transparent 58%),linear-gradient(transparent 38%,#ffd97e 38% 54%,transparent 54%),#e15463}
+[data-prop=portal] .finisher-prop{inset:25% -18%;border-radius:50%;background:radial-gradient(#140b25 38%,#9357f5 60%,#5cfaff 68%,transparent 72%);animation:finisher-wind 2.5s both}
+[data-prop=copies] .finisher-prop{display:none}
+@keyframes finisher-prop{0%,100%{opacity:0}20%,65%{opacity:1}85%{opacity:0}}
+@keyframes finisher-debris{0%{opacity:0}18%{opacity:1}100%{transform:translate(var(--drift),-42px) rotate(200deg);opacity:0}}
+@keyframes finisher-wrap{0%{clip-path:inset(100% 0 0);opacity:0}45%{clip-path:inset(0);opacity:1}70%{transform:rotate(600deg) scaleX(.8);opacity:1}100%{transform:rotate(720deg) scale(1.2);opacity:0}}
+@keyframes finisher-drop{0%{transform:translateY(-180px) scale(.2);opacity:0}35%{opacity:1}59%{transform:translateY(55px) scale(1.05);opacity:1}72%,100%{transform:translateY(55px);opacity:0}}
+@keyframes finisher-slash{0%,20%,95%,100%{opacity:0}34%{opacity:1;transform:translateX(-30%) rotate(-18deg) scaleX(.25)}44%,67%{opacity:1;transform:rotate(-18deg) scaleX(1)}78%{opacity:0}}
+@keyframes finisher-lift{0%,100%{opacity:0}20%,54%{transform:translateY(0);opacity:1}82%{transform:translateY(-165px);opacity:0}}
+@keyframes finisher-wind{0%,100%{opacity:0}25%{opacity:1}75%{opacity:1;transform:rotate(360deg) scale(1.12)}}
+@keyframes finisher-hammer{0%,100%{opacity:0}25%{opacity:1;transform:rotate(-62deg)}56%{opacity:1;transform:rotate(23deg)}72%{opacity:0}}
+.finisher-reduced .finisher-prop{animation:finisher-prop 2.3s both!important;transform:none!important}
+.finisher-reduced .finisher-particle{display:none}
+.final-combo-box{position:absolute;z-index:10;top:22%;left:50%;translate:-50% 0;width:min(84%,325px);padding:.45rem;background:#211625ed;color:#ffdc88;border:1px solid #d3a056;border-radius:.75rem;text-align:center}
+.final-combo-box strong{display:block;font-size:1.15rem}
+.combo-poses{display:flex;justify-content:center;gap:.4rem;margin:.25rem}
+.combo-poses span{min-width:50px;padding:.15rem;border:1px solid #977045;border-radius:.35rem;background:#120e1c}
+.combo-poses span.current{outline:2px solid #ffc666}.combo-poses span.complete{background:#205c43;color:#98ffd0}
+.combo-poses canvas{display:block;width:46px;height:34px;margin:auto}
+.final-combo-box progress{display:block;width:100%;accent-color:#ffc56b}
+[data-prop=meteor]::before{content:"";position:absolute;inset:auto 9% 3%;height:13%;border-radius:50%;background:#1d101ca0;animation:meteor-shadow 2.1s both}
+@keyframes meteor-shadow{0%{transform:translateX(-48px) scale(.25);opacity:0}43%{transform:none;opacity:1}72%,100%{transform:scale(1.2);opacity:0}}
+.finisher-reduced[data-prop=meteor]::before{animation:none;opacity:.35}

@@ -54,3 +54,7 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 
 - 0.2.74 turn-based Finger Fight and RPS — backend fixtures passed; physical
   cross-device account recovery, push delivery and camera privacy remain open.
+
+- 0.2.75 signature attacks and Final Combo — implemented, with desktop fixture
+  rendering. Physical camera completion, live peer spectator sync, disconnect
+  handling and offline Android playback still need device verification.
