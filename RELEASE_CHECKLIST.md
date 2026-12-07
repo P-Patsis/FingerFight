@@ -40,3 +40,8 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.71 accepted-input persistence and practice screen — IMPLEMENTED — UNVERIFIED
   on physical Android. Verify normal zero, late changes, tracking loss and natural
   Lightning poses. Existing multiplayer, crossplay and privacy gates remain open.
+
+- 0.2.71 Gesture Practice — physical Android FAIL. Camera preview opened but no
+  inference, puppet or input appeared in either mode.
+- 0.2.72 Gesture Practice — IMPLEMENTED — pending physical Android retest
+  including offline reopening and camera switching.

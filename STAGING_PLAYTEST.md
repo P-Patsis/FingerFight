@@ -2,7 +2,7 @@
 
 Browser and API: https://fingerfight-stage.fingerfight-ppatsis.workers.dev/
 
-Android: `/sdcard/Download/FingerFight-0.2.71-staging.apk`, version code 82, isolated package `io.github.ppatsis.fingerfight.staging`. Look for **Finger Fight Staging**. Both clients advertise gameplay protocol 2 and snapshot protocol 2. Private stage rooms use a different PeerJS prefix. Use staging passkeys and test identities. Google sign-in and push are outside this staging configuration.
+Android: `/sdcard/Download/FingerFight-0.2.72-staging.apk`, version code 83, isolated package `io.github.ppatsis.fingerfight.staging`. Look for **Finger Fight Staging**. Both clients advertise gameplay protocol 2 and snapshot protocol 2. Private stage rooms use a different PeerJS prefix. Use staging passkeys and test identities. Google sign-in and push are outside this staging configuration.
 
 ## Deployment and test switches
 

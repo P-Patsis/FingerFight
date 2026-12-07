@@ -4606,8 +4606,8 @@ function setupCameraUI() {
     dbg?.update(s);
     if(round?.rps){trackLightning(s);return;}
     if(round?.phase!=='guess')return;
-    const valid=s.has&&Number.isInteger(s.count)&&s.count>=curMin()&&s.count<=10;
-    round.acceptedInput=acceptRoundInput(round,valid?Math.min(s.count,curMax()):null,s);
+    const count=normalCandidate(s,curMin(),curMax());
+    round.acceptedInput=acceptRoundInput(round,count,s);
     const accepted=round.acceptedInput;
     showDetectedHand(!!accepted,accepted?.sample===s?s.count:accepted?.value??0);
     if(accepted&&accepted.sample!==s)$('liveCountLabel').textContent='SELECTED · Adjust your hand to change';
@@ -4756,7 +4756,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.71-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.72-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';
@@ -4878,6 +4878,11 @@ function snapshotWithPolicy(options){
   if(share&&snap?.photo)privacy.capture(round?.ticket,snap.photo);
   return snap;
 }
+function normalCandidate(sample,min,max){
+  return sample.has&&Number.isInteger(sample.count)&&sample.count>=min&&sample.count<=10?
+    Math.min(sample.count,max):null;
+}
+
 function acceptRoundInput(active,value,sample,start=active.startsAt??active.endsAt-active.seconds*1000){
   if(!Number.isFinite(active.endsAt))return active.acceptedInput;
   if(Number.isFinite(sample.capturedMono)){
@@ -5471,22 +5476,41 @@ $('gesturePractice').onclick=async()=>{
   }
   modes.setAttribute('aria-label','Practice mode');
   const start=el('button','btn','Start five-second test'),close=el('button','btn ghost','Done');
-  start.disabled=true;
-  dialog.append(el('h2','','Gesture practice'),modes,preview,status,result,start,close);
+  const flip=el('button','btn ghost','Switch camera'),retry=el('button','btn','Retry');
+  const selection=el('strong','practice-selection','—');
+  const controls=el('div','practice-controls');
+  controls.append(start,flip,retry,close);
+  start.disabled=flip.disabled=true;
+  retry.hidden=true;
+  status.setAttribute('role','status');
+  dialog.append(el('h2','','Gesture practice'),modes,preview,selection,status,result,controls);
   document.body.append(dialog);
   dialog.showModal();
   const camera=new HandCam(video,overlay);
   const selected=effectiveStyle();
   camera.setOverlay('photo-puppet',selected.skin,selected.stack,selected.baseColor,style.skel,style.skelStyle);
-  let accepted=null,deadline=Infinity,opened=performance.now(),timer;
+  let accepted=null,deadline=Infinity,opened=performance.now(),timer,watchdog,attempt=0,ready=false;
   const label=value=>value==null?'None':String(value).toUpperCase();
-  closeGesturePractice=()=>{clearInterval(timer);camera.stopCamera();dialog.remove();closeGesturePractice=null;};
+  const reset=()=>{
+    clearInterval(timer);opened=performance.now();accepted=null;deadline=Infinity;
+    result.textContent='';selection.textContent='—';
+  };
+  function invalidate(){
+    attempt++;clearTimeout(watchdog);ready=false;start.disabled=flip.disabled=true;reset();
+  }
+  function fail(message){
+    invalidate();camera.release();status.textContent=message;retry.hidden=false;
+  }
+  closeGesturePractice=()=>{
+    invalidate();dialog.remove();closeGesturePractice=null;
+    void camera.dispose().catch(error=>matchTrace('practice-camera-dispose',error));
+  };
   close.onclick=closeGesturePractice;
   dialog.oncancel=event=>{event.preventDefault();closeGesturePractice?.();};
-  const reset=()=>{clearInterval(timer);opened=performance.now();accepted=null;deadline=Infinity;result.textContent='';};
   modes.onchange=reset;
   start.onclick=()=>{
-    reset();deadline=opened+5000;
+    if(!ready)return;
+    reset();deadline=opened+5000;result.textContent='5 seconds';
     timer=setInterval(()=>{
       const remaining=deadline-performance.now();
       if(remaining<=-RPS_SETTLE_MS){
@@ -5495,23 +5519,50 @@ $('gesturePractice').onclick=async()=>{
     },50);
   };
   camera.onFrame=sample=>{
+    if(!dialog.isConnected||!camera.cameraOn)return;
+    if(!ready){
+      clearTimeout(watchdog);ready=true;start.disabled=flip.disabled=false;
+    }
     const candidate=modes.value==='rps'?readRps(sample,video.videoWidth/video.videoHeight||1):
-      {value:sample.has?Math.min(5,sample.count):null};
+      {value:normalCandidate(sample,0,5)};
     const now=performance.now();
     if(now<=deadline+RPS_SETTLE_MS)accepted=acceptInput(accepted,candidate.value,sample,sample.capturedMono,opened,deadline);
+    selection.textContent=accepted?'Selected · '+label(accepted.value):'Show your hand';
     status.textContent=(sample.has?'Hand tracked':'No hand tracked')+' · Candidate: '+label(candidate.value)+
-      ' · Selected: '+label(accepted?.value)+' · Confidence: '+(candidate.confidence==null?'—':Math.round(candidate.confidence*100)+'%')+
+      ' · Confidence: '+(candidate.confidence==null?'—':Math.round(candidate.confidence*100)+'%')+
       ' · Processing: '+Math.round(now-sample.capturedMono)+' ms';
   };
-  camera.onError=()=>{status.textContent='Hand tracking unavailable.';};
-  camera.onLost=()=>{status.textContent='Camera stopped. Reopen practice to retry.';};
-  try{
-    const error=await camera.startCamera();
-    if(!dialog.isConnected){camera.stopCamera();return;}
-    start.disabled=!!error;
-    if(error)status.textContent='Camera unavailable. Check camera permission.';
-    else camera.run();
-  }catch{if(dialog.isConnected)status.textContent='Camera unavailable. Check camera permission.';}
+  camera.onError=message=>{
+    if(/tracking stopped/i.test(message))fail(message);
+    else status.textContent='Tracking retry · '+message;
+  };
+  camera.onLost=()=>fail('Camera stopped. Retry to resume recognition.');
+  async function openCamera(switching=false){
+    invalidate();
+    const id=attempt;
+    const active=()=>dialog.isConnected&&id===attempt;
+    retry.hidden=true;
+    try{
+      if(!switching){
+        status.textContent='Loading hand tracking model…';
+        watchdog=setTimeout(()=>{if(active())fail('Hand tracking model timed out.');},20000);
+        await camera.load();
+        if(!active())return;
+      }
+      status.textContent=switching?'Switching camera…':'Opening camera…';
+      clearTimeout(watchdog);
+      watchdog=setTimeout(()=>{if(active())fail('Camera did not produce a usable tracking frame.');},20000);
+      if(switching)camera.pause();
+      const error=await (switching?camera.flip():camera.startCamera());
+      if(!active())return;
+      if(error&&!camera.cameraOn){fail(error);return;}
+      status.textContent=error||'Waiting for first tracking frame…';
+      camera.run();
+    }catch(error){if(active())fail(error?.message||String(error));}
+  }
+  flip.onclick=()=>openCamera(true);
+  retry.onclick=()=>openCamera();
+  await openCamera();
 };
 
 const camOff = () => {

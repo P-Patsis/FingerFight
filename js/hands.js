@@ -364,6 +364,13 @@ export class HandCam {
     this.samples = [];this.puppetBroken=false;this.hd=[];
   }
 
+  async dispose() {
+    this.release();
+    await Promise.allSettled([this.loading,this.pendingCpu]);
+    this.landmarker?.close?.();
+    this.landmarker=null;
+  }
+
   get cameraOn() { return !!this.stream && this.stream.getTracks().some(t => t.readyState === 'live'); }
 
   /**

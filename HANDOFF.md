@@ -247,3 +247,14 @@ reports inference-start-to-selection time. Physical measurements remain pending.
 Staging auditions include original Dragon and Mr. Happy clips from VoiceBosch’s
 itch.io packs. Dragon Fight also has two labelled derivatives under CC BY-SA 4.0.
 The audition files are excluded from the Android package.
+
+## 0.2.72 Gesture Practice
+
+Owner Android result for 0.2.71: preview visible, no inference or puppet, status
+stuck at camera startup, timed test committed None in both modes. Practice called
+HandCam.run without first loading its landmarker; run exits silently in that
+state. Practice now loads the same model as a match, gates the timed test on
+the first processed frame and releases its stream, loop and detector on close.
+Offline browser fixture served the bundled runtime, WASM and model. Headless
+WebGL could not create the context needed for completed inference on this host,
+so rendered recognition and offline Android operation remain unverified.
