@@ -1,3 +1,4 @@
+import { RPS, resolveRps } from '../js/lightning-round.js';
 import { effectiveMin, effectiveMax, normalizeSettings, pointerFor, resolveRound, applyResult, newGame } from '../js/logic.js';
 import { QueueError } from './matchmaking.mjs';
 
@@ -5,7 +6,7 @@ const week = 7 * 86400;
 const q = (db, sql, ...params) => db.prepare(sql).bind(...params);
 const require = (condition, status, message) => { if (!condition) throw new QueueError(status, message); };
 const columns = `m.id,m.host,m.guest,m.settings,m.round,m.hp_host,m.hp_guest,m.state,m.winner,
- a.revision,a.phase,a.answer,a.deadline,a.last_round,h.name AS host_name,g.name AS guest_name`;
+ m.created,a.revision,a.phase,a.answer,a.deadline,a.last_round,h.name AS host_name,g.name AS guest_name`;
 const tables = `async_matches a JOIN matches m ON m.id=a.id
  JOIN users h ON h.id=m.host JOIN users g ON g.id=m.guest`;
 const unblocked = `NOT EXISTS(SELECT 1 FROM blocks b WHERE
@@ -15,13 +16,21 @@ const actor = match => {
  const pointer = match[pointerFor(match.round)];
  return match.phase === 'point' ? pointer : pointer === match.host ? match.guest : match.host;
 };
+async function checkCapacity(db,player,now){
+ const row=await q(db,`SELECT count(*) AS total FROM matches m JOIN async_matches a ON a.id=m.id
+  WHERE (m.host=? OR m.guest=?) AND m.state IN ('pending','active') AND a.deadline>?`,player,player,now).first();
+ require(row.total<24,429,'Active turn-based match limit reached');
+}
 const opponent = (match, player) => player === match.host ? match.guest : match.host;
 
 function publicState(match, player, now) {
+ const settings=JSON.parse(match.settings);
  const expired = match.deadline <= now && ['pending','active'].includes(match.state);
  return {
   id: match.id, revision: match.revision, phase: match.phase, deadline: match.deadline,
+  opponentId:opponent(match,player),
   opponent: player === match.host ? match.guest_name : match.host_name,
+  gameMode:settings.gameMode??'finger', settings, lastActivity:match.revision?match.deadline-week:match.created,
   round: match.round, state: expired ? 'expired' : match.state,
   yourTurn: !expired && ['pending','active'].includes(match.state) && actor(match) === player,
   health: player === match.host ? [match.hp_host,match.hp_guest] : [match.hp_guest,match.hp_host],
@@ -117,6 +126,7 @@ export async function asyncMatchRoute(db, user, path, method, data, {friendPair,
    require(user.id===room.host,403,'Only the host can invite a friend');
    await friendPair(db,room.host,guest);
   }else await allowedPair(db,room.host,guest);
+  if(!await read(room.match_id)){await checkCapacity(db,room.host,now);await checkCapacity(db,guest,now);}
   const result=await db.batch([
    q(db,`INSERT OR IGNORE INTO matches(id,host,guest,settings,hp_host,hp_guest,created)
     SELECT match_id,host,?,settings,json_extract(settings,'$.hits'),json_extract(settings,'$.hits'),?
@@ -138,6 +148,7 @@ export async function asyncMatchRoute(db, user, path, method, data, {friendPair,
  if (path === '/async-matches' && method === 'POST') {
   require(typeof data?.opponent==='string',400,'Choose a friend');
   await friendPair(db,user.id,data.opponent);
+  await checkCapacity(db,user.id,now);await checkCapacity(db,data.opponent,now);
   await rate(db,'async-match:'+user.id,15,3600);
   const id=crypto.randomUUID(), settings=normalizeSettings(data.settings||{});
   await db.batch([
@@ -155,23 +166,38 @@ export async function asyncMatchRoute(db, user, path, method, data, {friendPair,
  require(id,404,'Match not found');
  const match = await read(id);
  require(match,404,'Match not found');
- if (method==='GET') return {match:publicState(match,user.id,now)};
+ if (method==='GET') {
+  const history=(await q(db,'SELECT result FROM async_round_history WHERE match_id=? ORDER BY round DESC LIMIT 100',id).all()).results;
+  return {match:{...publicState(match,user.id,now),history:history.reverse().map(row=>JSON.parse(row.result))}};
+ }
  require(method==='POST',405,'Method not allowed');
  require(match.deadline>now && ['pending','active'].includes(match.state),409,'The match is no longer active');
- require(data.revision===match.revision && actor(match)===user.id,409,'The turn has already changed');
+ require(data.revision===match.revision && (data.concede===true||actor(match)===user.id),409,'The turn has already changed');
  let phase=match.phase, answer=null, round=match.round, host=match.hp_host, guest=match.hp_guest;
  let state='active', winner=null, last=match.last_round;
- if (phase==='invite') {
+ if(data.concede===true){state=match.state==='pending'?'abandoned':'done';winner=state==='done'?opponent(match,user.id):null;}
+ else if (phase==='invite') {
   require(typeof data.accept==='boolean',400,'Choose whether to accept the match');
   state=data.accept?'active':'abandoned';
   phase='point';
  } else {
   const settings=JSON.parse(match.settings), value=data.value;
-  require(Number.isInteger(value)&&value>=effectiveMin(settings,round)&&value<=effectiveMax(settings,round),400,'Choose a valid finger count');
-  if (phase==='point') {phase='guess';answer=value;}
+  const rps=settings.gameMode==='rps';
+  const input=rps?RPS.indexOf(value):value;
+  require(rps?input>=0:Number.isInteger(input)&&input>=effectiveMin(settings,round)&&input<=effectiveMax(settings,round),400,'Choose a valid input');
+  if (phase==='point') {phase='guess';answer=input;}
   else {
-   if (value===match.answer) {if(pointerFor(round)==='host')host--;else guest--;}
-   last=JSON.stringify({round,answer:match.answer,guess:value});
+   const pointer=pointerFor(round);
+   if(rps){
+    const values={[pointer]:RPS[match.answer],[pointer==='host'?'guest':'host']:value};
+    const result=resolveRps(values.host,values.guest);
+    if(result.target==='host')host--;
+    else if(result.target==='guest')guest--;
+    last=JSON.stringify({round,gameMode:'rps',values,...result});
+   }else{
+    if(input===match.answer){if(pointer==='host')host--;else guest--;}
+    last=JSON.stringify({round,answer:match.answer,guess:input});
+   }
    winner=host===0?match.guest:guest===0?match.host:null;
    state=winner?'done':round>=500?'abandoned':'active';
    if(state==='active')round++;
@@ -184,6 +210,8 @@ export async function asyncMatchRoute(db, user, path, method, data, {friendPair,
    WHERE id=? AND revision=? AND deadline>?`,revision,phase,answer,now+week,last,id,match.revision,now),
   q(db,`UPDATE matches SET state=?,winner=?,round=?,hp_host=?,hp_guest=?
    WHERE id=? AND changes()=1`,state,winner,round,host,guest,id),
+  ...(last&&last!==match.last_round?[q(db,`INSERT OR IGNORE INTO async_round_history(match_id,round,result)
+   SELECT ?,?,? WHERE changes()=1`,id,match.round,last)]:[]),
   ...(state==='active'&&(next!==user.id||match.phase==='invite')?[enqueue(db,id,revision,next,now)]:[]),
  ]);
  require(writes[0].meta.changes===1,409,'The turn has already changed');

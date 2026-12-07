@@ -96,3 +96,9 @@ supporting evidence and a short confirmation for opposite or weak changes.
 Gesture Practice exposes same-frame diagnostics and explicitly recorded local
 landmarks. Standalone live RPS uses existing peer commitments and is separated
 from Finger Fight in the staging queue.
+
+## 0.2.74 staging
+
+The lobby exposes Game mode and Play mode above Settings. Active Games uses the
+existing authenticated turn-based service. Turn-based RPS uses the same score
+rules as Lightning and stores only hidden gameplay values and resolved outcomes.

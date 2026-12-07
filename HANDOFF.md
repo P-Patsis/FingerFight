@@ -269,3 +269,11 @@ not supply labelled landmarks; collect independent fixtures through the new
 diagnostic export. No physical accuracy percentage or confusion matrix is
 established. Random RPS is covered by Worker fixture tests; staging TURN remains
 off. Turn-based RPS is unavailable. Saved fighters and favourites are local.
+
+## 0.2.74 lobby and persistent games
+
+Test Active Games with two signed-in devices. First submission remains private;
+the second resolves and records the round. Existing games retain their state;
+new full history starts with the next resolved round. Verify cold-launch push on
+physical hardware. Favourites and presets remain local, and opponent fighter
+previews use the existing cached appearance where available.

@@ -51,3 +51,6 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.73 RPS recognition, lobby additions and live mode — IMPLEMENTED —
   UNVERIFIED on device. Genuine held-out landmark validation, multiplayer,
   crossplay and privacy testing remain open.
+
+- 0.2.74 turn-based Finger Fight and RPS — backend fixtures passed; physical
+  cross-device account recovery, push delivery and camera privacy remain open.

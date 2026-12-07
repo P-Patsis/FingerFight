@@ -576,3 +576,11 @@ Treat same-frame finger extension as primary evidence. Confirm conflicting
 opposite poses without expiring an accepted selection. Keep a local appearance
 choice independent of photo sharing permissions. Separate random RPS tickets
 using an additive queue table; legacy tickets remain Finger Fight.
+
+## 0.2.74 turn-based RPS
+
+Extend the existing async point/guess phases as first/second sealed submissions.
+Only the Worker reads the first submission before resolution. Keep revision CAS
+and the per-device revision outbox. Store resolved rounds in an additive table.
+Use a seven-day turn deadline, a 24-game admission check and bounded cleanup
+of records older than 90 days past the deadline.

@@ -160,3 +160,31 @@ test('turn-based room codes persist settings and allow only one guest to claim t
   assert.equal((await s.call('/async-matches/redeem','POST',{code,opponent:b.user.id},c.token)).status,403);
  }finally{s.DB.close();}
 });
+
+test('async RPS seals gestures, resumes independent matches and resolves once',async()=>{
+ const s=setup();
+ try{
+  const a=await s.user('Alice'),b=await s.user('Bob');await friend(s,a,b);
+  const create=async()=> (await s.call('/async-matches','POST',{opponent:b.user.id,settings:{gameMode:'rps',hits:1}},a.token)).body.match;
+  const [match,other]=[await create(),await create()];
+  const path='/async-matches/'+match.id;
+  await s.call(path,'POST',{revision:0,accept:true},b.token);
+  await s.call(path,'POST',{revision:1,value:'rock'},a.token);
+  const hidden=(await s.call(path,'GET',undefined,b.token)).body.match;
+  assert.equal(hidden.gameMode,'rps');assert.equal(hidden.yourTurn,true);
+  assert.equal(hidden.answer,undefined);assert.deepEqual(hidden.history,[]);
+  const draw=await s.call(path,'POST',{revision:2,value:'rock'},b.token);
+  assert.deepEqual(draw.body.match.health,[1,1]);
+  assert.equal(draw.body.match.round,2);
+  await s.call(path,'POST',{revision:3,value:'paper'},b.token);
+  const parallel=await Promise.all(Array.from({length:2},()=>s.call(path,'POST',{revision:4,value:'scissors'},a.token)));
+  assert.deepEqual(parallel.map(r=>r.status).sort(),[200,409]);
+  const finished=(await s.call(path,'GET',undefined,a.token)).body.match;
+  assert.equal(finished.state,'done');assert.equal(finished.won,true);
+  assert.deepEqual(finished.health,[1,0]);
+  assert.deepEqual(finished.history.map(r=>r.damage),[0,1]);
+  const list=(await s.call('/async-matches','GET',undefined,a.token)).body.matches;
+  assert.equal(list.find(m=>m.id===other.id).state,'pending');
+  assert.equal((await s.call('/async-matches/'+other.id,'POST',{revision:0,concede:true},a.token)).body.match.state,'abandoned');
+ }finally{s.DB.close();}
+});

@@ -30,6 +30,7 @@ export function cleanLook(raw) {
   if (!name || typeof raw.base !== 'string' || !/^[a-z]{1,12}$/.test(raw.base)) return null;
   const out = { id: raw.id, name, base: raw.base, lay: stackToWire(cleanStack(Array.isArray(raw.lay) ? raw.lay : [])), cat: cleanCatMap(raw.cat) };
   const bc = cleanColor(raw.bc), sk = cleanColor(raw.sk), ss = cleanSkelStyle(raw.ss);
+  if (raw.star===true)out.star=true;
   if (bc) out.bc = bc;
   if (sk) out.sk = sk;
   if (ss) out.ss = ss;
@@ -87,10 +88,15 @@ export class Looks {
   update(id, getup) {
     const i = this.list.findIndex(l => l.id === id);
     if (i < 0) return false;
-    const look = cleanLook({ ...getup, id, name: this.list[i].name });
+    const look = cleanLook({ ...getup, id, name: this.list[i].name, star:this.list[i].star });
     if (!look) return false;
     this.list[i] = look; this.appliedId = id; this.#save();
     return true;
+  }
+  toggleStar(id) {
+    const look=this.get(id);
+    if(!look)return false;
+    look.star=!look.star;this.#save();return look.star;
   }
   markApplied(id) { this.appliedId = this.get(id) ? id : null; this.#save(); }
 }

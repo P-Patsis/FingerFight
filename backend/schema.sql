@@ -68,6 +68,14 @@ CREATE TABLE IF NOT EXISTS async_matches(
  deadline INTEGER NOT NULL,
  last_round TEXT
 );
+CREATE INDEX IF NOT EXISTS matches_guest_state ON matches(guest,state);
+CREATE INDEX IF NOT EXISTS async_match_deadline ON async_matches(deadline);
+CREATE TABLE IF NOT EXISTS async_round_history(
+ match_id TEXT NOT NULL REFERENCES async_matches(id) ON DELETE CASCADE,
+ round INTEGER NOT NULL,
+ result TEXT NOT NULL,
+ PRIMARY KEY(match_id,round)
+);
 CREATE TABLE IF NOT EXISTS async_push(
  id TEXT PRIMARY KEY,
  match_id TEXT NOT NULL REFERENCES async_matches(id) ON DELETE CASCADE,

@@ -292,6 +292,7 @@ globalThis.addEventListener?.('popstate', () => {
   if (ignorePop > 0) { ignorePop--; return; }
   if (!navPushed) return;
   navPushed = false;                                      // the browser has already taken our entry away
+  if(currentScreen==='asyncMatch'&&asyncFromGames){$('asyncMatchBack').onclick();return;}
   if(currentScreen==='game'&&!$('gameMenu').hidden&&!$('playerReport').open){setGameMenu(false);navPush();return;}
   if($('playerReport').open){closePlayerReport();navPush();return;}
   if(quickEmotes.close(true)){navPush();return;}
@@ -325,6 +326,7 @@ function show(id) {
   }
   if(id!==currentScreen)$(id).scrollTop=0;
   currentScreen = id;
+  if(changed&&(id==='menu'||id==='activeGames'))queueMicrotask(()=>void refreshAsyncMatches());
   refreshEmoteControls();
   if(id==='game')alignMatchScenery();
   if(changed){if(id==='over')resultsReplay.enter();else resultsReplay.exit();}
@@ -728,7 +730,7 @@ function refreshMenuInvites(){
 const notifications=new InviteNotifications(service,{onInvite:(id,{opened,kind='friend-invite'}={})=>{
   if(kind==='match-turn'){
     if(opened&&!inGame&&!link)void openAsyncMatch(id);
-    else if(currentScreen==='social'&&$('savedTurns').open)void refreshAsyncMatches();
+    else if(currentScreen==='activeGames'||currentScreen==='menu'||currentScreen==='social'&&$('savedTurns').open)void refreshAsyncMatches();
     return;
   }
   if(opened&&['menu','social','profile','store','stats'].includes(currentScreen)){
@@ -742,7 +744,7 @@ const notifications=new InviteNotifications(service,{onInvite:(id,{opened,kind='
   else if(inGame)showBanner('FRIEND INVITE','Open Friends after this match.',3500);
 }});
 let peerContactCard=null,myContactCard=null;
-function syncIdentity(user){updateRejoin();if(reportContext&&reportContext.actor!==user?.id)closePlayerReport();if(privacy.session&&privacy.session.account!==user?.id)privacy.close();if(!user?.name)return;$('nameInput').value=user.name;store.set('ff-name',user.name);renderWho();}
+function syncIdentity(user){updateRejoin();queueMicrotask(()=>void refreshAsyncMatches());if(reportContext&&reportContext.actor!==user?.id)closePlayerReport();if(privacy.session&&privacy.session.account!==user?.id)privacy.close();if(!user?.name)return;$('nameInput').value=user.name;store.set('ff-name',user.name);renderWho();}
 function refreshMatchFriends(){const name=me&&matchKind!=='computer'?names[other(me)]:null;matchFriends.set(name?{name,...(matchKind==='random'?{match:serverMatchId}:{room:roomCodeRaw,card:peerContactCard})}:null);$('inviteFriendsBtn').hidden=matchKind!=='private'||me!=='host'||!!names.guest||!!pendingGuest;}
 function rememberFriendFighter(id){
   const owner=service.user?.id;
@@ -938,31 +940,49 @@ if(location.hash==='#account'||notificationLink||sharedRoom||sharedFriend||share
   },0);
 }
 
-let asyncSelection=null, asyncBusy=false;
+let asyncSelection=null, asyncBusy=false, asyncFromGames=false, asyncListRequest=null;
+$('activeGamesBtn').onclick=()=>show('activeGames');
+$('activeGamesBack').onclick=()=>show('menu');
+$('activeGamesRefresh').onclick=()=>void refreshAsyncMatches();
 const asyncButton=(label,action)=>{
   const button=el('button','btn small',label);
   button.type='button';button.onclick=action;return button;
 };
 $('savedTurns').ontoggle=()=>{if($('savedTurns').open)void refreshAsyncMatches();};
-$('asyncMatchBack').onclick=()=>{asyncSelection=null;$('savedTurns').open=true;void openSocial().then(refreshAsyncMatches);};
+$('asyncMatchBack').onclick=()=>{asyncSelection=null;if(asyncFromGames){show('activeGames');return;}$('savedTurns').open=true;void openSocial().then(refreshAsyncMatches);};
 $('asyncRefresh').onclick=()=>asyncSelection&&openAsyncMatch(asyncSelection);
 async function refreshAsyncMatches(){
-  const list=$('asyncMatchList');
-  if(!service.token){list.replaceChildren();return;}
+  const lists=[$('asyncMatchList'),$('activeGamesList')], launcher=$('activeGamesBtn');
   const session=service.token;
-  try{
-    const {matches}=await service.request('/async-matches');
-    if(service.token!==session)return;
-    list.replaceChildren();
-    for(const match of matches){
-      const status=match.yourTurn?'Your turn':match.state==='pending'?'Invitation sent':
-        match.state==='active'?'Waiting':match.state==='done'?'Finished':match.state==='expired'?'Expired':'Closed';
-      const row=el('div','social-row async-row');
-      row.classList.toggle('social-pending',!!match.yourTurn);
-      row.append(el('strong','',match.opponent),el('span','social-status',status),asyncButton('Open',()=>openAsyncMatch(match.id)));
-      list.append(row);
-    }
-  }catch{if(service.token===session)list.replaceChildren(el('p','hint','Could not load turn-based matches.'));}
+  if(!session){lists.forEach(list=>list.replaceChildren());launcher.hidden=true;return;}
+  if(asyncListRequest?.session===session)return asyncListRequest.task;
+  const task=(async()=>{
+    try{
+      const {matches}=await service.request('/async-matches');
+      if(service.token!==session)return;
+      const unfinished=matches.filter(match=>['active','pending'].includes(match.state));
+      launcher.hidden=!unfinished.length;
+      launcher.textContent='Active Games · '+unfinished.length+' · '+unfinished.filter(match=>match.yourTurn).length+' your turn';
+      for(const list of lists){
+        const activeOnly=list.id==='activeGamesList';
+        list.replaceChildren();
+        const sorted=[...(activeOnly?unfinished:matches)].sort((a,b)=>Number(b.yourTurn)-Number(a.yourTurn)||b.lastActivity-a.lastActivity);
+        if(!sorted.length)list.append(el('p','hint','No active games'));
+        for(const match of sorted){
+          const row=el('div','social-row async-row');
+          row.classList.toggle('social-pending',!!match.yourTurn);
+          const art=el('div','fighter-preset-art');art.innerHTML=socialFighter(match.opponentId)||fighterSVG('guest',{}, {effects:false});
+          row.append(art,el('strong','',match.opponent),el('span','social-status',match.yourTurn?'YOUR TURN':match.state==='pending'||match.state==='active'?'WAITING FOR OPPONENT':match.state.toUpperCase()),
+            el('span','hint',(match.gameMode==='rps'?'Rock Paper Scissors':'Finger Fight')+' · Round '+match.round+' · Health '+match.health.join(' / ')),
+            el('small','hint',new Date(match.lastActivity*1000).toLocaleString()),
+            asyncButton('Continue match',()=>openAsyncMatch(match.id)));
+          list.append(row);
+        }
+      }
+    }catch{if(service.token===session&&currentScreen==='activeGames')$('activeGamesList').replaceChildren(el('p','hint','Could not load games. Use Refresh to retry.'));}
+  })();
+  asyncListRequest={session,task};
+  try{await task;}finally{if(asyncListRequest?.task===task)asyncListRequest=null;}
 }
 async function startAsyncMatch(opponent,matchSettings=freshSettings()){
   if(asyncBusy)return;
@@ -975,6 +995,7 @@ async function startAsyncMatch(opponent,matchSettings=freshSettings()){
 }
 async function openAsyncMatch(id){
   if(inGame||link||!service.token)return;
+  if(currentScreen!=='asyncMatch')asyncFromGames=currentScreen==='activeGames';
   asyncSelection=id;
   const card=$('asyncMatchCard'),status=$('asyncStatus');
   if(currentScreen!=='asyncMatch'){card.replaceChildren();show('asyncMatch');}
@@ -994,12 +1015,16 @@ function renderAsyncMatch(match){
     match.state==='expired'?'The seven-day turn deadline passed.':
     !active?'Match closed.':!match.yourTurn?'Waiting for '+match.opponent+'.':
     match.phase==='invite'?'Accept the invitation to play.':
-    match.phase==='point'?'Your turn to choose':'Your turn to guess';
+    match.gameMode==='rps'?'Choose Rock, Paper or Scissors':match.phase==='point'?'Your turn to choose':'Your turn to guess';
   card.replaceChildren(title,el('p','',note));
   if(match.state!=='pending')card.append(el('p','hint','Round '+match.round+' · Your health '+match.health[0]+' · Opponent health '+match.health[1]));
-  if(match.lastRound)card.append(el('p','hint','Last round · Shown '+match.lastRound.answer+' · Guess '+match.lastRound.guess));
+  const results=match.history?.length?match.history:match.lastRound?[match.lastRound]:[];
+  for(const result of results.slice(-20)){
+    const summary=result.gameMode==='rps'?[result.values.host,result.values.guest,result.damage?result.move:'Draw'].join(' · '):
+      'Shown '+result.answer+' · Guess '+result.guess;
+    card.append(el('p','hint','Round '+result.round+' · '+summary));
+  }
   if(active)card.append(el('p','hint','Deadline '+new Date(match.deadline*1000).toLocaleString()));
-  if(!match.yourTurn)return;
   const submit=async action=>{
     if(asyncBusy)return;
     asyncBusy=true;
@@ -1009,9 +1034,15 @@ function renderAsyncMatch(match){
     }catch(error){$('asyncStatus').textContent=error.message||'Could not save your turn. Use Refresh before retrying.';}
     finally{asyncBusy=false;}
   };
+  if(active)card.append(asyncButton(match.state==='pending'?'Abandon':'Concede',()=>{
+    if(globalThis.confirm?.('End this turn-based match?'))void submit({concede:true});
+  }));
+  if(!match.yourTurn)return;
   const choices=el('div','row wrap');
   if(match.phase==='invite')choices.append(asyncButton('Accept',()=>submit({accept:true})),asyncButton('Decline',()=>submit({accept:false})));
-  else {
+  else if(match.gameMode==='rps'){
+    for(const value of RPS)choices.append(asyncButton(value.toUpperCase(),()=>submit({value})));
+  }else {
     card.append(el('p','turn-based-range','Tap a number from '+match.min+' to '+match.max+'.'));
     for(let value=match.min;value<=match.max;value++)choices.append(asyncButton(String(value),()=>submit({value})));
   }
@@ -1151,11 +1182,11 @@ function selectDuration(turnBased){
   renderLobby();
   return turnBasedDraft?createTurnRoom():createLiveMatch(true);
 }
-$('turnDuration').onclick=()=>{if(settings.gameMode!=='rps')selectDuration(true);};
+$('turnDuration').onclick=()=>selectDuration(true);
 for(const [id,gameMode] of [['fingerMode','finger'],['rpsMode','rps']])$(id).onclick=()=>{
-  if(me!=='host'||matchKind==='random'||turnBasedDraft)return;
+  if(me!=='host'||matchKind==='random')return;
   settings=normalizeSettings({...settings,gameMode,...(gameMode==='rps'?{adaptiveTimer:false,continueByTurn:false}:{})});
-  invalidateReady();send({t:'settings',settings});renderLobby();
+  invalidateReady();send({t:'settings',settings});saveTurnRoomSettings();renderLobby();
 };
 $('selectLive').onclick=()=>selectDuration(false);
 let turnRoomWrites=Promise.resolve();
@@ -2019,7 +2050,7 @@ function buildBgPicker() {
     const name=BACKGROUNDS[i];
     const b=arenaPreviewButton(name,i);
     b.onclick = () => setArena({ background: i, music: arenaTrack(i) });
-    box.append(b);
+    box.append(wrapCatalogueFavourite('Arena',i,b));
   });
   PLAYABLE_ARENAS.forEach(i=>{
     const name=TRACK_NAMES[i];
@@ -2033,7 +2064,7 @@ function buildBgPicker() {
         $('musicPreviewNote').textContent='Previewing '+name;
       }
     };
-    tracks.append(m);
+    tracks.append(wrapCatalogueFavourite('Music',i,m));
   });
 }
 
@@ -2065,6 +2096,10 @@ function storePreviewLoadout(){const load=storePreviewId?inv.loadoutWith(storePr
 const applyOverlay=()=>{const load=storePreviewVisible()?storePreviewLoadout():handPreviewLoadout();cam?.setOverlay?.(tryOn.on?(previewScreen()?style.mode:tryOnView()):effectiveStyle().mode,load.base,load.stack,load.baseColor,style.skel,style.skelStyle,!me||matchKind==='computer'||privacy.allowed('allowShare'));};   // a try-on shows the puppet alone on a dark background, or over my own live picture when Photo is on (preview only, never sent)
 
 $('randomPuppet').onclick=()=>{
+  if(favouriteHandsOnly){
+    const pool=looks.list.filter(look=>look.star);
+    if(pool.length){applyLook(pickDifferent(pool,pool.find(look=>sameGetup(look,currentGetup()))));return;}
+  }
   const choices=skinIds().filter(id=>inv.owns(id)&&(matchKind!=='random'||usableRandomHand(id)));
   const skin=pickDifferent(choices,effectiveStyle().skin);
   if(!skin)return;
@@ -2142,7 +2177,7 @@ function renderStyle() {
   const mode = style.mode;
   const prefs=readPhotoPreferences();
   const selected=style.mode.startsWith('photo-')?'photo-puppet':'puppet';
-  $('handPickSummary').textContent=$('profileHandMode').textContent=selected==='photo-puppet'?'Photo + puppet':'Puppet';
+  $('lobbyHandView').textContent=$('profileHandMode').textContent=selected==='photo-puppet'?'Photo + puppet':'Puppet';
   for (const b of $('modePicker').children) {
     b.hidden = false;                 // strangers never even see a photo option
     b.classList.toggle('sel', b.dataset.mode === selected);
@@ -2209,21 +2244,21 @@ function renderLobby() {
   if(!canShare)$('inviteFriendsBtn').hidden=true;
   const week=privateDraft&&turnBasedDraft;
   const canEdit=me==='host'&&!random;
-  $('turnDurationRow').hidden=matchKind!=='private'||!accountsAvailable;
+  $('turnDurationRow').hidden=false;
   const durationLocked=!canEdit||!privateDraft||!!(pendingGuest||names.guest||serverMatchId)||asyncBusy;
   $('selectLive').disabled=durationLocked;
   $('selectLive').setAttribute('aria-pressed',String(!week));
   $('privateStart').hidden=!privateDraft;
   $('turnDuration').setAttribute('aria-pressed',String(week));
   const rps=settings.gameMode==='rps';
-  $('turnDuration').disabled=durationLocked||rps;
-  $('turnDuration').title=rps?'Turn-based is available in Finger Fight only':'';
+  $('turnDuration').disabled=durationLocked;
+  $('turnDuration').title=matchKind==='computer'?'CPU games are live only':!accountsAvailable?'Account service unavailable':'';
   $('maxFingersRow').hidden=$('progressiveRow').hidden=rps;
   $('gameModeRow').hidden=random;
-  $('gameModeNote').hidden=!rps;
-  $('gameModeNote').textContent='Rock Paper Scissors is live only. Turn-based is available in Finger Fight.';
+  $('gameModeNote').hidden=matchKind!=='computer';
+  $('gameModeNote').textContent=matchKind==='computer'?'CPU games are live only.':'';
   for(const [id,selected] of [['fingerMode',!rps],['rpsMode',rps]]){
-    $(id).disabled=!canEdit||week;
+    $(id).disabled=!canEdit;
     $(id).setAttribute('aria-pressed',String(selected));
   }
   $('secondsToGuess').hidden=week;
@@ -2258,7 +2293,8 @@ function renderLobby() {
   $('shrinkBtn').textContent = settings.shrink ? 'On' : 'Off';
   $('shrinkBtn').classList.toggle('on', !!settings.shrink);
   for(const [id,value] of [['bgPicker',settings.background],['musicPicker',settings.music]]){
-    for(const button of $(id).children){
+    for(const item of $(id).children){
+      const button=item.classList.contains('catalogue-choice')?item.firstElementChild:item;
       const selected=Number(button.dataset.value)===value;
       button.classList.toggle('sel',selected);
       button.setAttribute('aria-pressed',String(selected));
@@ -2269,12 +2305,12 @@ function renderLobby() {
   renderTileStars();
   filterFavouriteTiles('Arena',$('bgPicker'));filterFavouriteTiles('Music',$('musicPicker'));
   for(const kind of ['Arena','Music'])$('roll'+kind).disabled=!canEdit;
-  $('rulesSummary').textContent=rps?['Rock Paper Scissors','Live',settings.seconds+'s',settings.hits+' hits'].join(' · '):[week?'Turn-based':settings.adaptiveTimer?'Live · adaptive timer':`Live · ${settings.seconds}s`,`${settings.hits} ${settings.hits===1?'hit':'hits'}`,`${settings.maxFingers} fingers`,settings.shrink?'Progressive':'Fixed'].join(' · ');
+  $('rulesSummary').textContent=rps?['Rock Paper Scissors',week?'Turn-based':'Live',...(week?[]:[settings.seconds+'s']),settings.hits+' hits'].join(' · '):[week?'Turn-based':settings.adaptiveTimer?'Live · adaptive timer':`Live · ${settings.seconds}s`,`${settings.hits} ${settings.hits===1?'hit':'hits'}`,`${settings.maxFingers} fingers`,settings.shrink?'Progressive':'Fixed'].join(' · ');
   $('arenaPickSummary').textContent=BACKGROUNDS[settings.background];
   $('musicPickSummary').textContent=TRACK_NAMES[settings.music];
   $('musicPreviewNote').hidden=canEdit;
   if(lobbyMusicPreview===null)$('musicPreviewNote').textContent='Tap a track to preview it.';
-  $('handPickSummary').textContent=style.mode.startsWith('photo-')?'Photo + puppet':'Puppet';
+  $('handPickSummary').textContent='Customise';
   $('settingsCard').hidden=random&&lobbyPanel!=='rules';
   $('settingsCard').classList.toggle('locked', !canEdit);
   $('rulesReadOnly').hidden=canEdit;
@@ -2664,6 +2700,7 @@ function saveLook() {
   lookNotice(look ? 'Saved "' + look.name + '".' : 'Could not save this look.');
   renderLooks();
 }
+let favouriteHandsOnly=false;
 let editingLook = null;                                            // the look whose edit strip is open (rename / update / delete)
 function renameLook(l) {
   let name = l.name;
@@ -2688,14 +2725,32 @@ function renderLooks() {
   $('saveLookBtn').disabled=looks.full;
   $('looksEmpty').hidden=looks.list.length>0;
   const now = currentGetup();
+  const favourite=looks.list.some(look=>look.star&&sameGetup(look,now));
+  for(const id of ['lobbyHandEdit','starHandPreview']){
+    $(id).textContent=favourite?'★':'☆';$(id).setAttribute('aria-label','Favourite current hand');$(id).setAttribute('aria-pressed',String(favourite));
+  }
+  const filter=el('button','btn tiny ghost',favouriteHandsOnly?'All looks':'Favourites only');
+  filter.onclick=()=>{favouriteHandsOnly=!favouriteHandsOnly;renderLooks();};
+  row.append(filter);
+  const hasStars=looks.list.some(look=>look.star);
+  if(favouriteHandsOnly&&!hasStars)row.append(el('span','hint','No favourites · Showing all'));
   for (const l of looks.list) {
+    if(favouriteHandsOnly&&hasStars&&!l.star)continue;
     const on = looks.appliedId === l.id && sameGetup(l, now);
     const box = el('div', 'look' + (on ? ' sel' : '') + (editingLook === l.id ? ' editing' : '')); box.dataset.id = l.id;
     const use = el('button', 'look-use', l.name); use.type = 'button'; use.dataset.act = 'apply'; use.setAttribute('aria-pressed', on ? 'true' : 'false');
     use.onclick = () => applyLook(l);
+    const art=el('canvas','look-thumb');art.width=70;art.height=54;
+    try{
+      const rec=resolveLoadout(l.base,l.lay,l.bc);
+      drawViewPreview(art.getContext('2d'),70,54,'puppet',rec.skin,{...rec,backs:[true]},l.sk||SKELETON_COLOR,l.ss);
+    }catch{}
+    use.prepend?.(art);
     const more = el('button', 'look-x', '✎'); more.type = 'button'; more.dataset.act = 'edit'; more.setAttribute('aria-label', 'Edit look ' + l.name); more.setAttribute('aria-expanded', editingLook === l.id ? 'true' : 'false');
     more.onclick = () => { editingLook = editingLook === l.id ? null : l.id; renderLooks(); };
-    box.append(use, more);
+    const star=el('button','look-x',l.star?'★':'☆');
+    star.setAttribute('aria-label','Favourite '+l.name);star.onclick=()=>{looks.toggleStar(l.id);renderLooks();};
+    box.append(use, more, star);
     row.append(box);
   }
   strip.replaceChildren();
@@ -2978,12 +3033,30 @@ function saveFighterLook(look){
   if(currentScreen==='lobby')renderLobbyFighters();
   refreshFighterControls();renderTileStars();
 }
+function wrapCatalogueFavourite(kind,value,tile){
+  const wrap=el('div','catalogue-choice');wrap.dataset.value=String(value);
+  const star=el('button','btn tiny ghost');star.type='button';
+  star.setAttribute('aria-label','Favourite '+(kind==='Arena'?BACKGROUNDS[value]:TRACK_NAMES[value]));
+  star.onclick=()=>{
+    const list=kind==='Arena'?arenaStars:musicStars,index=list.indexOf(value);
+    if(index<0)list.push(value);else list.splice(index,1);
+    store.set('ff-'+kind.toLowerCase()+'-stars',JSON.stringify(list));
+    renderTileStars();filterFavouriteTiles(kind,wrap.parentElement);
+  };
+  wrap.append(tile,star);return wrap;
+}
 function filterFavouriteTiles(kind,picker){
   const list=kind==='Arena'?arenaStars:musicStars;
   const button=$('filter'+kind);
   const on=button.getAttribute('aria-pressed')==='true';
   button.textContent=on?(list.length?'Favourites only':'No favourites · Showing all'):'Show favourites';
-  for(const tile of picker.children)tile.hidden=on&&list.length>0&&!list.includes(Number(tile.dataset.value));
+  for(const tile of picker.children){
+    const marked=list.includes(Number(tile.dataset.value));
+    tile.hidden=on&&list.length>0&&!marked;
+    if(tile.classList.contains('catalogue-choice')){
+      const star=tile.children[1];star.textContent=marked?'★':'☆';star.setAttribute('aria-pressed',String(marked));
+    }
+  }
 }
 function readLocalList(key){
   try{const data=JSON.parse(store_get(key));return Array.isArray(data)?data:[];}catch{return [];}
@@ -3061,7 +3134,13 @@ $('rollFighter').onclick=()=>{
   else $('randomFighter').onclick();
 };
 $('lobbyHandRoll').onclick=()=>$('randomPuppet').onclick();
-$('lobbyHandEdit').onclick=openHandEditor;
+$('lobbyHandEdit').onclick=$('starHandPreview').onclick=()=>{
+  const getup=currentGetup();
+  const look=looks.list.find(item=>sameGetup(item,getup))||looks.add('',getup);
+  if(look)looks.toggleStar(look.id);
+  renderLooks();
+};
+$('starFighterPreview').onclick=()=>$('starFighter').onclick();
 $('lobbyHandView').onclick=()=>Array.from($('modePicker').children).find(button=>button.dataset.mode===(style.mode.startsWith('photo-')?'puppet':'photo-puppet'))?.onclick();
 $('lobbyHandTry').onclick=()=>{openHandEditor();void startTryOn();};
 
@@ -4874,7 +4953,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.73-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.74-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';
@@ -5728,6 +5807,8 @@ const camOff = () => {
 
 function resumeMatchView(){
   if(appInBackground())return;
+  if(['menu','activeGames'].includes(currentScreen))void refreshAsyncMatches();
+  else if(currentScreen==='asyncMatch'&&asyncSelection)void openAsyncMatch(asyncSelection);
   preparePhotoSession();
   if(inGame&&round?.phase==='practice-paused'){
     round.phase='intro';
