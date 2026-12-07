@@ -2522,3 +2522,41 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 [data-prop=meteor]::before{content:"";position:absolute;inset:auto 9% 3%;height:13%;border-radius:50%;background:#1d101ca0;animation:meteor-shadow 2.1s both}
 @keyframes meteor-shadow{0%{transform:translateX(-48px) scale(.25);opacity:0}43%{transform:none;opacity:1}72%,100%{transform:scale(1.2);opacity:0}}
 .finisher-reduced[data-prop=meteor]::before{animation:none;opacity:.35}
+
+.lobby-mode-card .duration-choice{display:grid;place-items:center;text-align:center;min-height:36px}
+.lobby-mode-card .duration-choice:disabled{opacity:.47}
+.lobby-tile-wrap .tile-shortcuts{position:static;display:flex;justify-content:center;gap:.32rem;padding:.15rem}
+.tile-shortcuts button,.lobby-hand-actions :is(#lobbyHandEdit,#lobbyHandRoll){border-radius:50%;width:34px;height:34px;padding:5px;border:0;background:#3e2b34;color:#ffe4ad}
+.tile-shortcuts svg,.lobby-hand-actions svg{width:100%;height:100%}
+.lobby-hand-segment{display:grid;grid-template-columns:1fr 1fr;gap:.2rem}
+.lobby-hand-segment button{min-height:34px;background:#201923;color:#ffe4ad;border:1px solid #866342;border-radius:.45rem}
+.lobby-hand-segment button[aria-pressed=true]{background:#593d23;border-color:#f1c364}
+#lobbyHandArt{display:block;width:100%;border:0;background:#181421;border-radius:.45rem;margin:.25rem 0}
+#lobbyHandArt[hidden],#lobbyHandLive[hidden],#lobbyHandFlip[hidden]{display:none}
+#lobbyHandArt canvas{display:block;width:min(100%,240px);height:100px;margin:auto;object-fit:contain}
+#lobbyHandLive{position:relative;min-height:185px}
+#lobbyHandLive #camBox{position:relative;width:100%;height:185px}
+.lobby-hand-actions{align-items:center;justify-content:flex-end}
+#lobbyHandName{margin-right:auto;text-transform:capitalize}
+.combo-poses span.current{transform:scale(1.1);box-shadow:0 0 10px #ffc666;animation:strike-target .8s ease-in-out infinite alternate}
+.combo-poses span.complete{position:relative;animation:strike-confirm .25s ease-out}
+.combo-poses span.complete::after{content:"✓";position:absolute;top:-.35rem;right:-.35rem;color:#a6ffd0;font-weight:900;text-shadow:0 0 5px #08a861}
+.combo-poses span.complete::before{content:"";position:absolute;inset:-4px;border:3px dotted #b0ffd7;border-radius:50%;animation:strike-burst .25s ease-out both}
+.combo-success .combo-poses span{animation:strike-confirm .25s ease-out}
+@keyframes strike-target{to{box-shadow:0 0 17px #ffdf87}}
+@keyframes strike-confirm{40%{transform:scale(1.22);background:#23a564}75%{transform:scale(.96)}}
+@keyframes strike-burst{from{transform:scale(.65);opacity:1}to{transform:scale(1.65);opacity:0}}
+[data-prop=ufo] .finisher-prop{animation:ufo-exit 3.4s both}
+[data-prop=ufo]::after{animation:ufo-beam 3.4s both}
+@keyframes ufo-exit{0%{transform:translate(-45vw,-35vh);opacity:0}20%,65%{transform:none;opacity:1}100%{transform:translate(75vw,-85vh);opacity:0}}
+@keyframes ufo-beam{0%,18%,75%,100%{opacity:0}30%,62%{opacity:1;transform:scaleX(1)}70%{transform:scaleX(.05)}}
+[data-prop=rocket] .finisher-prop{animation:rocket-exit 3.4s both}
+@keyframes rocket-exit{0%{opacity:0;transform:translateY(42vh)}30%,48%{opacity:1;transform:none}88%,100%{opacity:0;transform:translateY(-150vh)}}
+[data-prop=ice] .finisher-prop{animation:ice-collapse 3.4s both}
+@keyframes ice-collapse{0%{clip-path:inset(100% 0 0);opacity:0}36%,63%{clip-path:inset(0);opacity:1}78%,100%{clip-path:inset(0);opacity:0;transform:scale(1.2)}}
+@media(prefers-reduced-motion:reduce){.combo-poses span.current,.combo-poses span.complete,.combo-poses span.complete::before{animation:none}}
+.lobby-hand-card .hand-summary{display:grid;grid-template-columns:minmax(0,1fr) auto auto;min-height:34px;height:auto;padding:.28rem .4rem;align-items:center;text-align:left}
+.lobby-hand-card .hand-summary strong{white-space:nowrap}
+.lobby-hand-card .hand-summary #handPickSummary{text-align:right}
+#lobbyHandArt canvas{height:clamp(68px,11dvh,104px)}
+.tile-shortcuts button{width:30px;height:30px;min-width:30px;min-height:30px}

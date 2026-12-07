@@ -1,5 +1,5 @@
 export const COMBO_MS=5000;
-export const FINISH_MS=2600;
+export const FINISH_MS=3450;
 export const FINISHERS=Object.freeze(['Pancake','Rocket Launch','Deep Freeze','Tornado','Bubble Trouble','Giant Hammer','Alien Abduction','Gift Wrapped','Black Hole','Mini-Me Explosion']);
 
 export function comboSequence(random=Math.random){
@@ -27,8 +27,8 @@ export function chooseFinisher(previous,random=Math.random){
 }
 
 const pose=(transform,opacity=1)=>({transform,opacity});
-const rise=[pose('translateY(0)'),pose('translateY(-12px)'),pose('translateY(-260px)',0),pose('translateY(0)')];
-const squash=[pose('scale(1)'),pose('scale(1)'),pose('scale(1.22,.29)'),pose('scale(1)')];
+const rise=[pose('translateY(0)'),{...pose('translateY(-12px)'),offset:.24},{...pose('translateY(-160vh)',0),offset:.82},pose('translateY(-160vh)',0)];
+const squash=[pose('scale(1)'),{...pose('scale(1)'),offset:.46},{...pose('scale(1.22,.29)'),offset:.58},pose('scale(1.22,.29)')];
 const acts={
   'Mummy Wrap':{prop:'wrap',frames:[pose('scale(1)'),pose('scale(.82,1.08)'),pose('rotate(720deg) scale(.72,1.08)'),pose('scale(1)')],tone:580},
   'Meteor Crush':{prop:'meteor',frames:squash,tone:66},
@@ -36,18 +36,18 @@ const acts={
   Pancake:{prop:'press',frames:squash,tone:99},
   'Rocket Launch':{prop:'rocket',frames:rise,tone:320},
   'Deep Freeze':{prop:'ice',frames:[pose('none'),pose('scale(.98)'),pose('translateX(7px)'),pose('none')],tone:890},
-  Tornado:{prop:'wind',frames:[pose('none'),pose('rotate(360deg) translateY(-20px)'),pose('rotate(900deg) translateY(-55px)'),pose('none')],tone:380},
-  'Bubble Trouble':{prop:'bubble',frames:[pose('none'),pose('translateY(-55px)'),pose('translateY(-110px) scale(.8)'),pose('none')],tone:710},
-  'Giant Hammer':{prop:'hammer',frames:[pose('none'),pose('none'),pose('skew(-22deg) translateX(30px) scaleY(.55)'),pose('none')],tone:130},
+  Tornado:{prop:'wind',frames:[pose('none'),pose('rotate(360deg) translateY(-20px)'),pose('rotate(900deg) translateY(-55px)'),pose('translate(120vw,-100vh)',0)],tone:380},
+  'Bubble Trouble':{prop:'bubble',frames:[pose('none'),pose('translateY(-55px)'),pose('translateY(-110px) scale(.8)'),{...pose('translateY(0) scale(1.15,.8)'),offset:.86},pose('none')],tone:710},
+  'Giant Hammer':{prop:'hammer',frames:[pose('none'),pose('none'),pose('skew(-22deg) translateX(30px) scaleY(.55)'),pose('translateX(30px) scaleY(.38)')],tone:130},
   'Alien Abduction':{prop:'ufo',frames:rise,tone:510},
   'Gift Wrapped':{prop:'gift',frames:[pose('none'),pose('scale(.78,.8)'),pose('scale(.55,.38)'),pose('none')],tone:650},
-  'Black Hole':{prop:'portal',frames:[pose('none'),pose('rotate(-90deg) scale(.8)'),pose('rotate(-330deg) scale(.06)',0),pose('none')],tone:82},
+  'Black Hole':{prop:'portal',frames:[pose('none'),pose('rotate(-90deg) scale(.8)'),pose('rotate(-330deg) scale(.06)',0),pose('scale(0)',0)],tone:82},
   'Mini-Me Explosion':{prop:'copies',frames:[pose('none'),pose('scale(.8)'),pose('scale(.8)',0),pose('none')],tone:760},
 };
 
 // The real rig remains mounted. Only the temporary layer and its Web Animations
 // are owned here, so cleanup cannot leak transforms into the results rig.
-export function animateFinisher(stage,rig,move,{duration=FINISH_MS,reduced=false,impact=()=>{}}={}){
+export function animateFinisher(stage,rig,move,{duration=FINISH_MS,reduced=false,impact=()=>{},complete=()=>{}}={}){
   const act=acts[move];
   if(!act||!stage?.append||!rig?.getBoundingClientRect)return ()=>{};
   const rect=rig.getBoundingClientRect(), arena=stage.getBoundingClientRect();
@@ -85,6 +85,6 @@ export function animateFinisher(stage,rig,move,{duration=FINISH_MS,reduced=false
   const hits=act.prop==='wrap'?[.27,.39,.51,.69]:act.prop==='meteor'?[.24,.38,.54,.66]:act.prop==='slash'?[.31,.71]:[.57];
   const times=hits.map((fraction,i)=>setTimeout(()=>impact(act.tone,i===hits.length-1),Math.round(duration*fraction)));
   const cleanup=()=>{times.forEach(clearTimeout);animations.forEach(animation=>animation.cancel());layer.remove();};
-  times.push(setTimeout(cleanup,duration));
+  times.push(setTimeout(()=>{cleanup();complete();},duration));
   return cleanup;
 }

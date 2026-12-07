@@ -56,14 +56,24 @@ function audioTask(action, pending) {
   pending?.then?.(()=>audioTrace('engine',action,'resolved'),()=>audioTrace('engine',action,'failed'));
 }
 
-export const VOICES=Object.freeze({off:'Off',classic:'Arcade Classic',thunder:'Thunder',dojo:'Dojo Master',cyber:'Cyber',champion:'Arena Champion'});
-export const VOICE_CALLS=[...Array.from({length:12},(_,i)=>'round-'+(i+1)),'fight','attack','defend','lightning','rock','paper','scissors','shoot','perfect','knockout','victory','defeat','draw','final','offensive'];
-export const EXTRA_AUDIO=['assets/audio/lightning.ogg',...Object.keys(VOICES).filter(voice=>voice!=='off').flatMap(voice=>VOICE_CALLS.map(call=>'assets/audio/announcer/'+voice+'/'+call+'.ogg'))];
+export const VOICES=Object.freeze({off:'Off',female:'Energetic Female',dragon:'Dragon',happy:'Mr. Happy'});
+export const VOICE_RECORDINGS=Object.freeze({
+  female:{fight:'Female-Fight',knockout:'Female-KO','round-1':'Female-Round-One',
+    ...Object.fromEntries([2,3,4,5,6].map(n=>['round-'+n,'round_'+n])),final:'final_round',perfect:'perfect',defeat:'game_over'},
+  dragon:{fight:'dragon-Fight',knockout:'dragon-Knockout','round-1':'dragon-First-Round',
+    'round-2':'Second-Round','round-3':'Third-Round',victory:'Victor'},
+  happy:{fight:'mr-happy-Fight','round-1':'Round-1','round-2':'Round-2','round-3':'Round-3',
+    lightning:'mr-happy-Bonus-Round',victory:'mr-happy-Victory',defeat:'Defeat',final:'Final-Round'},
+});
+export const VOICE_CALLS=[...new Set(Object.values(VOICE_RECORDINGS).flatMap(Object.keys))];
+export const ANNOUNCER_ASSETS=Object.entries(VOICE_RECORDINGS).flatMap(([style,files])=>
+  Object.values(files).map(file=>'assets/audio/announcer/'+style+'/'+file+'.wav'));
+export const EXTRA_AUDIO=['assets/audio/lightning.ogg',...ANNOUNCER_ASSETS];
 const levels=Object.fromEntries(Object.entries({music:1,effects:1,announcer:.82}).map(([key,value])=>{
   const saved=load('ff-mix-'+key);
   return [key,saved===null?value:clamp01(Number(saved))];
 }));
-let voice='off';
+let voice=Object.hasOwn(VOICES,load('ff-voice'))?load('ff-voice'):'dragon';
 let voiceSource=null,voiceSerial=0,practicePaused=false;
 const voiceCache=new Map();
 const playing=new Set();
@@ -81,13 +91,14 @@ export const announcer={
   setStyle(value){if(Object.hasOwn(VOICES,value)){this.stop();voice=value;save('ff-voice',voice);}},
   stop(){voiceSerial++;try{voiceSource?.stop();}catch{/* already ended */}voiceSource=null;},
   async play(call){
-    if(!VOICE_CALLS.includes(call)||!allowed('announcer',call))return;
+    const file=VOICE_RECORDINGS[voice]?.[call];
+    if(!file||!allowed('announcer',call))return;
     this.stop();
-    const version=voiceSerial,key=voice+'/'+call;
+    const version=voiceSerial,key=voice+'/'+file;
     try{
       let buf=voiceCache.get(key);
       if(!buf){
-        const response=await fetch('assets/audio/announcer/'+key+'.ogg');
+        const response=await fetch('assets/audio/announcer/'+key+'.wav');
         if(!response.ok){audioTrace('announcer',call,'asset-failed');return;}
         buf=await ctx.decodeAudioData(await response.arrayBuffer());
         audioTrace('announcer',call,'decoded');

@@ -58,3 +58,7 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.75 signature attacks and Final Combo — implemented, with desktop fixture
   rendering. Physical camera completion, live peer spectator sync, disconnect
   handling and offline Android playback still need device verification.
+
+- 0.2.76 standalone RPS, CPU reveal photos, inline try-on, Final Strike and
+  approved voices — implemented in staging. Physical Android camera, offline
+  audio, multiplayer and privacy checks remain open.

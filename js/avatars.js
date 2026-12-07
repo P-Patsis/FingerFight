@@ -118,7 +118,15 @@ function reachOf(lms, ar, skin, layers) {
 export function drawPuppetPicture(ctx, w, h, lms, hands, ar, skin, withNumbers = true, rec = null) {
   if (!rec?.noBg) { ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h); }       // noBg: the caller already painted the background (it draws under a transform)
   const fitLms=rec?.previewFitLms||lms;
-  const px = fitter(fitLms, w, h, ar, 0.16, reachOf(fitLms, ar, skin, rec?.layers || []));
+  const margin=reachOf(fitLms,ar,skin,rec?.layers||[]);
+  for(const hand of fitLms){
+    const wrist=hand[0],knuckle=hand[9];
+    if(!wrist||!knuckle)continue;
+    const palm=Math.hypot((wrist[0]-knuckle[0])*ar,wrist[1]-knuckle[1]);
+    const cx=(wrist[0]+knuckle[0])/2,cy=(wrist[1]+knuckle[1])/2;
+    margin.push([cx-palm*.85/ar,cy-palm*.78],[cx+palm*.85/ar,cy+palm*.78]);
+  }
+  const px = fitter(fitLms,w,h,ar,.11,margin);
   const depthScale=Math.abs(px([1000,0]).x-px([0,0]).x)/1000;
   const pts = lms.map((hand,i)=>hand.map((point,j)=>{
     const pixel=px(point),depth=rec?.depths?.[i]?.[j];

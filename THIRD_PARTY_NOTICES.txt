@@ -21698,3 +21698,15 @@ lang/cmu_grapheme_lex/grapheme_unitran_tables.c
 /* Original table developed by Richard Sproat and Kyoung-young Kim          */
 /* Ported for Festvox by Gopala Anumachipalli gopalakr@cs.cmu.edu Sep 2012  */
 /* Then converted to C for CMU Flite (cmuflite.org)                         */
+
+
+Gameplay announcer recordings
+Aimee Smith — Fighting Pack (posted by WinterWalrus), CC BY 4.0
+https://opengameart.org/content/announcer-voice-pack-fighting-female
+https://creativecommons.org/licenses/by/4.0/
+
+VoiceBosch — DRAGON and MR. HAPPY, CC BY-SA 4.0
+https://voicebosch.itch.io/dragon-announcer-audio-pack
+https://voicebosch.itch.io/mr-happy-announcer-audio-pack
+https://creativecommons.org/licenses/by-sa/4.0/
+The gameplay recordings are unmodified.

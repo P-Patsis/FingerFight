@@ -590,3 +590,10 @@ of records older than 90 days past the deadline.
 Resolve and record the result before opening the combo. Send only the sequence,
 completed-step count and move name. Never send camera frames or landmarks.
 Render cosmetic props and temporary rig copies without altering fighter data.
+
+## 0.2.76 presentation and preferences
+
+Separate standalone RPS presentation from the Lightning bonus while retaining
+the shared gesture lock and scoring. CPU photos stay in volatile match memory.
+Voice choice and volume use the existing local mixer preferences. Save local
+host rule defaults independently by game mode; remote rules do not write them.

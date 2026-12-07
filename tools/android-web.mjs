@@ -4,9 +4,10 @@ import { disableDevelopmentTools } from './release-web.mjs';
 import { mkdir, copyFile, readFile, writeFile, cp, rm, access } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { shellFiles } from './stamp.mjs';
+import {ANNOUNCER_ASSETS} from '../js/audio.js';
 const out = new URL('../dist/android-web/', import.meta.url);
 await rm(out, { recursive: true, force: true });
-for (const file of new Set(shellFiles())) {
+for (const file of new Set([...shellFiles(),...ANNOUNCER_ASSETS])) {
   if (file.includes('..') || file.startsWith('/')) throw new Error('Unsafe shell path');
   const target = new URL(file, out);
   await mkdir(new URL('.', target), { recursive: true });

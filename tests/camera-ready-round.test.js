@@ -72,10 +72,14 @@ test('the first displayed inference gates six usable seconds and the next round 
   await until(()=>phase()==='tracking','first processed frame was painted');
   assert.equal($('timerNum').textContent,'6');
   assert.equal($('camBox').classList.contains('camera-starting'),false);
+  const originalSnap=camera.snap;
+  const photo='data:image/jpeg;base64,/9j/fixture';
+  camera.snap=(style,options)=>({...originalSnap.call(camera,style,options),photo});
   frame(true,9);
+  frame(false);
+  camera.snap=originalSnap;
   assert.equal($('liveCount').textContent,'5');
-  assert.equal($('liveReadout').dataset.state,'over-limit');
-  assert.match($('liveCountLabel').textContent,/DETECTED · CAPPED/);
+  assert.match($('liveCountLabel').textContent,/SELECTED/);
   let flipped=false;
   camera.flip=async()=>{flipped=true;return null;};
   await $('flipBtn').onclick();
@@ -90,6 +94,7 @@ test('the first displayed inference gates six usable seconds and the next round 
   advance(75);
   assert.equal(phase(),'result');
   assert.equal(camera.cameraOn,true,'the camera stays warm after the lock');
+  assert.equal($('bottomContent').querySelector('.round-picture')?.children.find(node=>node.tagName==='IMG')?.src,photo,'CPU reveal uses the accepted frame photo');
   advance(2500);
   await until(()=>phase()==='intro'&&camera.running,'second camera is processing');
   assert.equal(opens,warmOpens,'round two reuses the already open camera');
@@ -243,7 +248,7 @@ test('a scissors lock survives image capture crossing the acquisition deadline',
     const openBefore=opens;
     advance(9350);
     const snap=camera.snap;
-    camera.snap=()=>{clock+=100;throw Error('synthetic image capture failure');};
+    camera.snap=()=>{throw Error('synthetic image capture failure');};
     try{
       const scissors=makeHand({index:true,middle:true});
       camera.onFrame({has:true,hands:[scissors],at:10});

@@ -108,3 +108,9 @@ rules as Lightning and stores only hidden gameplay values and resolved outcomes.
 Lightning and standalone RPS use Mummy Wrap, Meteor Crush and Phantom Slice.
 Final Combo is an optional five-second live victory challenge. Match scoring is
 recorded before it opens. CPU uses the bundled camera pipeline and effects.
+
+## 0.2.76 staging
+
+Standalone RPS shares the Lightning gesture protocol and signature attacks
+while using numbered rounds, arena lighting and arena music. Final Strike is
+the new display name. Match defaults are local and stored by game mode.

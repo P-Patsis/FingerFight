@@ -55,12 +55,14 @@ test('standalone CPU RPS advances to another RPS round',async()=>{
   await $('computerBtn').onclick();
   $('rpsMode').onclick();
   await $('startBtn').onclick();
-  advance(2400);
-  advance(4450);
+  advance(2501);
+  advance(1);
+  assert.equal($('roundLabel').textContent,'ROUND 1');
+  assert.equal($('matchStage').classList.contains('lightning-stage'),false);
   $('bottomContent').querySelectorAll('[data-rps]').find(b=>b.dataset.rps==='rock').onclick();
-  advance(21001);
+  advance(5001);
   assert.equal($('mid').dataset.phase,'result');
   advance(3500);
-  assert.equal($('roundLabel').textContent,'LIGHTNING ROUND');
+  assert.equal($('roundLabel').textContent,'ROUND 2');
   $('leaveBtn').onclick();
 });

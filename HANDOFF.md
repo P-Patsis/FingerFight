@@ -284,3 +284,11 @@ Validate winning-hit transitions on two physical clients. Final Combo packets
 are optional cosmetic events scoped to the terminal round ticket. Older peers,
 forfeits, camera errors, disconnects and expiry let normal results continue.
 Turn-based matches remain asynchronous and do not open a combo challenge.
+
+## 0.2.76 physical follow-up
+
+CPU Photo + Puppet was lost when finalisation ran after the accepted frame was
+no longer the newest frame. CPU now caches a bounded local snapshot at acceptance
+and uses it for reveal and replay. Validate physical camera alignment and
+tracking loss, inline try-on, standalone RPS, all Final Strike payoffs and the
+approved voices on Android. See ANNOUNCER_CREDITS.md for coverage.

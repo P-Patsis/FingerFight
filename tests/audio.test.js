@@ -101,17 +101,17 @@ test('the page events drive it: visibilitychange / blur / pagehide pause, visibl
   delete globalThis.window;
 });
 
-test('the mix persists independently and all five local voice sets have distinct Ogg assets',async()=>{
- const {announcer,VOICES,VOICE_CALLS,EXTRA_AUDIO}=await import('../js/audio.js');
+test('the mix persists independently and the approved voice sets have distinct local recordings',async()=>{
+ const {announcer,VOICES,VOICE_RECORDINGS,ANNOUNCER_ASSETS}=await import('../js/audio.js');
  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))};
  sfx.setLevel('music',.35);
  sfx.setLevel('effects',.70);
  sfx.setLevel('announcer',.55);
  assert.deepEqual(['music','effects','announcer'].map(key=>store.get('ff-mix-'+key)),['0.35','0.7','0.55']);
- assert.equal(EXTRA_AUDIO.length,136);
- for(const name of EXTRA_AUDIO)assert.equal(fs.readFileSync(path.join(root,name)).subarray(0,4).toString(),'OggS');
- assert.equal(new Set(Object.keys(VOICES).filter(key=>key!=='off').map(key=>
-   fs.readFileSync(path.join(root,'assets/audio/announcer',key,VOICE_CALLS[0]+'.ogg')).toString('base64'))).size,5);
+ assert.deepEqual(Object.keys(VOICES),['off','female','dragon','happy']);
+ for(const name of ANNOUNCER_ASSETS)assert.equal(fs.readFileSync(path.join(root,name)).subarray(0,4).toString(),'RIFF');
+ assert.equal(new Set(Object.entries(VOICE_RECORDINGS).map(([key,clips])=>
+   fs.readFileSync(path.join(root,'assets/audio/announcer',key,clips.fight+'.wav')).toString('base64'))).size,3);
  announcer.setStyle('off');
  assert.equal(store.get('ff-voice'),'off');
 });
