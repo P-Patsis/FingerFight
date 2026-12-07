@@ -45,3 +45,9 @@ verification. Multiplayer, crossplay and privacy gates remain open.
   inference, puppet or input appeared in either mode.
 - 0.2.72 Gesture Practice — IMPLEMENTED — pending physical Android retest
   including offline reopening and camera switching.
+
+- 0.2.72 Gesture Practice startup — owner physically confirmed working.
+- 0.2.72 RPS recognition — physical FAIL for Rock and Scissors stability.
+- 0.2.73 RPS recognition, lobby additions and live mode — IMPLEMENTED —
+  UNVERIFIED on device. Genuine held-out landmark validation, multiplayer,
+  crossplay and privacy testing remain open.

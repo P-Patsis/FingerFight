@@ -569,3 +569,10 @@ recording audio or claiming that a scheduled node is audible.
 Use one accepted input for live feedback and commitment. An uncertain frame does
 not clear it. A 70 ms settlement interval admits only eligible pre-deadline frames.
 Still-image generation cannot invalidate the gameplay value.
+
+## 0.2.73 RPS and appearance
+
+Treat same-frame finger extension as primary evidence. Confirm conflicting
+opposite poses without expiring an accepted selection. Keep a local appearance
+choice independent of photo sharing permissions. Separate random RPS tickets
+using an additive queue table; legacy tickets remain Finger Fight.

@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS limits(key TEXT PRIMARY KEY, n INTEGER NOT NULL, unti
 
 -- Matchmaking leases are separate from the durable scored match. Pair allocation is one atomic batch.
 CREATE TABLE IF NOT EXISTS queue_tickets(player TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, client TEXT NOT NULL, peer TEXT UNIQUE NOT NULL, joined INTEGER NOT NULL, expires INTEGER NOT NULL, ready INTEGER NOT NULL DEFAULT 0, pair_id TEXT);
+CREATE TABLE IF NOT EXISTS queue_modes(ticket_peer TEXT PRIMARY KEY REFERENCES queue_tickets(peer) ON DELETE CASCADE, mode TEXT NOT NULL CHECK(mode='rps'));
 CREATE INDEX IF NOT EXISTS queue_waiting ON queue_tickets(ready,pair_id,joined,expires);
 CREATE TABLE IF NOT EXISTS queue_pairs(id TEXT PRIMARY KEY REFERENCES matches(id) ON DELETE CASCADE, secret TEXT NOT NULL, host_peer TEXT NOT NULL, guest_peer TEXT NOT NULL, ack_host INTEGER NOT NULL DEFAULT 0, ack_guest INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'pending');
 

@@ -31,11 +31,12 @@ async function state(db,user,client){
  return{state:pair.state==='connected'?'connected':'paired',peer:own.peer,pair:{id:pair.id,key:pair.secret,role,host:pair.host,guest:pair.guest,hostPeer:pair.host_peer,guestPeer:pair.guest_peer,settings:JSON.parse(pair.settings),acknowledged:!!pair.ack_host&&!!pair.ack_guest}};
 }
 export async function handleQueue(path,method,data,user,db){
- need(clean(data,['client','pair'])&&uuid(data.client),400,'Invalid search identifier');if(path==='/queue/join')await cleanQueue(db);
+ need(clean(data,['client','pair','mode'])&&uuid(data.client),400,'Invalid search identifier');if(path==='/queue/join')await cleanQueue(db);
  if(path==='/queue/join'&&method==='POST'){
-  need(clean(data,['client']),400,'Invalid search request');
+  need(clean(data,['client','mode'])&&(data.mode===undefined||data.mode==='rps'),400,'Invalid search request');
   const old=await q(db,'SELECT client FROM queue_tickets WHERE player=?',user.id).first();need(!old||old.client===data.client,409,'Already searching in another tab');
   await q(db,'INSERT INTO queue_tickets(player,client,peer,joined,expires) VALUES(?,?,?,?,?) ON CONFLICT(player) DO UPDATE SET expires=excluded.expires',user.id,data.client,'ffight-q-'+secret(),now(),now()+90).run();
+  if(data.mode==='rps')await q(db,"INSERT OR IGNORE INTO queue_modes(ticket_peer,mode) SELECT peer,'rps' FROM queue_tickets WHERE player=? AND client=? AND ready=0",user.id,data.client).run();
   return state(db,user.id,data.client);
  }
  const own=await ticket(db,user.id,data.client);
@@ -50,21 +51,23 @@ export async function handleQueue(path,method,data,user,db){
  }
  if(path==='/queue/ready'&&method==='POST'){
   need(clean(data,['client']),400,'Invalid ready request');
+  const rps=!!await q(db,'SELECT mode FROM queue_modes WHERE ticket_peer=?',own.peer).first();
   const pid=crypto.randomUUID(),key=secret(),t=now();
   // Every statement runs in the same D1 transaction. Concurrent callers cannot claim an already-paired player.
   await db.batch([
    q(db,'UPDATE queue_tickets SET ready=1,expires=? WHERE player=? AND client=?',t+90,user.id,data.client),
    q(db,`WITH candidate AS MATERIALIZED (
       SELECT t.player FROM queue_tickets t WHERE t.player<>? AND t.ready=1 AND t.pair_id IS NULL AND t.expires>?
+      AND (EXISTS(SELECT 1 FROM queue_modes WHERE ticket_peer=t.peer))=?
       AND NOT EXISTS(SELECT 1 FROM account_restrictions r WHERE r.user_id=t.player AND (r.expires IS NULL OR r.expires>unixepoch()))
       AND NOT EXISTS(SELECT 1 FROM blocks WHERE (actor=? AND target=t.player) OR (actor=t.player AND target=?))
       ORDER BY t.joined,t.player LIMIT 1
     ), own AS MATERIALIZED (SELECT player FROM queue_tickets WHERE player=? AND client=? AND pair_id IS NULL),
     claimants AS MATERIALIZED (SELECT player FROM own UNION ALL SELECT player FROM candidate)
-    UPDATE queue_tickets SET pair_id=? WHERE pair_id IS NULL AND player IN (SELECT player FROM claimants) AND (SELECT count(*) FROM claimants)=2`,user.id,t,user.id,user.id,user.id,data.client,pid),
+    UPDATE queue_tickets SET pair_id=? WHERE pair_id IS NULL AND player IN (SELECT player FROM claimants) AND (SELECT count(*) FROM claimants)=2`,user.id,t,Number(rps),user.id,user.id,user.id,data.client,pid),
    q(db,`INSERT INTO matches(id,host,guest,settings,hp_host,hp_guest,created)
       SELECT ?,a.player,b.player,?,?,?,? FROM queue_tickets a JOIN queue_tickets b ON a.pair_id=b.pair_id
-      WHERE a.pair_id=? AND a.player<>? AND b.player=?`,pid,JSON.stringify(DEFAULT),DEFAULT.hits,DEFAULT.hits,t,pid,user.id,user.id),
+      WHERE a.pair_id=? AND a.player<>? AND b.player=?`,pid,JSON.stringify(rps?{...DEFAULT,gameMode:'rps'}:DEFAULT),DEFAULT.hits,DEFAULT.hits,t,pid,user.id,user.id),
    q(db,`INSERT INTO queue_pairs(id,secret,host_peer,guest_peer,expires)
       SELECT ?,?,a.peer,b.peer,? FROM queue_tickets a JOIN queue_tickets b ON a.pair_id=b.pair_id
       WHERE a.pair_id=? AND a.player<>? AND b.player=?`,pid,key,t+60,pid,user.id,user.id)
@@ -73,7 +76,7 @@ export async function handleQueue(path,method,data,user,db){
  }
  if(path==='/queue/poll'&&method==='POST'){need(clean(data,['client']),400,'Invalid poll');return state(db,user.id,data.client);}
  if(path==='/queue/ack'&&method==='POST'){
-  need(clean(data,['client','pair'])&&uuid(data.pair)&&own.pair_id===data.pair,400,'Invalid match acknowledgement');
+  need(clean(data,['client','pair','mode'])&&uuid(data.pair)&&own.pair_id===data.pair,400,'Invalid match acknowledgement');
   const pair=await q(db,'SELECT m.host,m.guest,p.* FROM matches m JOIN queue_pairs p ON p.id=m.id WHERE m.id=?',data.pair).first();
   need(pair&&pair.expires>now()&&pair.state!=='cancelled',409,'Match expired');
   need(!await q(db,'SELECT 1 FROM blocks WHERE (actor=? AND target=?) OR (actor=? AND target=?)',pair.host,pair.guest,pair.guest,pair.host).first(),403,'This connection is unavailable');

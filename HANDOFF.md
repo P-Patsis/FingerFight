@@ -258,3 +258,14 @@ the first processed frame and releases its stream, loop and detector on close.
 Offline browser fixture served the bundled runtime, WASM and model. Headless
 WebGL could not create the context needed for completed inference on this host,
 so rendered recognition and offline Android operation remain unverified.
+
+## 0.2.73 recognition and lobby
+
+Owner 0.2.72 report: practice runs physically, but fists sometimes classify as
+Paper and Scissors flickers to Paper. The RPS classifier previously preferred
+world landmarks and scored chain straightness while normal counting used image
+landmarks and checked wrist-relative extension. The original recordings did
+not supply labelled landmarks; collect independent fixtures through the new
+diagnostic export. No physical accuracy percentage or confusion matrix is
+established. Random RPS is covered by Worker fixture tests; staging TURN remains
+off. Turn-based RPS is unavailable. Saved fighters and favourites are local.

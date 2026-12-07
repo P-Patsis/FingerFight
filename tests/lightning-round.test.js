@@ -107,3 +107,20 @@ test('accepted inputs persist and use capture order and deadline for both modes'
     assert.equal(acceptInput(accepted,values[0],{},4999,0,5000).value,values[0]);
   }
 });
+
+test('RPS follows same-frame counting evidence even when world coordinates disagree',async()=>{
+  const {readRps,confirmRpsChange}=await import('../js/lightning-round.js');
+  const {makeHand}=await import('./helpers.js');
+  const paper=makeHand({index:true,middle:true,ring:true,pinky:true});
+  const rock=readRps({has:true,hands:[makeHand({thumb:true})],worlds:[paper]});
+  assert.equal(rock.value,'rock');
+  assert.equal(rock.scores.paper,0);
+  assert.equal(readRps({has:true,hands:[makeHand({index:true,ring:true})]}).value,null);
+  const scissors=readRps({has:true,hands:[makeHand({index:true,middle:true})],worlds:[paper]});
+  assert.equal(scissors.value,'scissors');
+  const open=readRps({has:true,hands:[paper]});
+  const first=confirmRpsChange('rock',null,open,100);
+  assert.equal(first.value,null);
+  assert.equal(confirmRpsChange('rock',first.pending,rock,130).value,'rock');
+  assert.equal(confirmRpsChange('rock',first.pending,open,140).value,'paper');
+});

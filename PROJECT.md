@@ -88,3 +88,11 @@ owner approval.
 Normal rounds and Lightning retain the last accepted selection for the current
 acquisition. Camera uncertainty changes the feedback without clearing the selection.
 Setup includes local Gesture practice with both input modes and a five-second test.
+
+## 0.2.73 staging
+
+RPS uses the normal extension states from image landmarks, with geometry as
+supporting evidence and a short confirmation for opposite or weak changes.
+Gesture Practice exposes same-frame diagnostics and explicitly recorded local
+landmarks. Standalone live RPS uses existing peer commitments and is separated
+from Finger Fight in the staging queue.

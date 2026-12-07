@@ -41,7 +41,7 @@
         <button id="joinBtn" class="btn">Join</button>
       </div>
       <button id="computerBtn" class="btn">Play against computer</button>
-      <button id="randomBtn" class="btn">Find a random opponent</button>
+      <select id="randomGameMode" class="duration-choice" aria-label="Random match game mode" hidden><option value="finger">Finger Fight</option><option value="rps">Rock Paper Scissors</option></select><button id="randomBtn" class="btn">Find a random opponent</button>
       <button id="rejoinBtn" class="btn small ghost" hidden>Rejoin your last match</button>
       <button id="cancelBtn" class="btn ghost" hidden>Cancel search</button>
       <p id="menuMsg" class="msg" role="status"></p>
@@ -86,7 +86,7 @@
       <button id="profileArena" class="lobby-tile" type="button" aria-haspopup="dialog"><span id="profileArenaMini" class="lobby-tile-art arena-preview" aria-hidden="true"></span><strong>Arena</strong><small id="profileArenaLabel"></small></button>
       <button id="profileMusic" class="lobby-tile" type="button" aria-haspopup="dialog"><span class="lobby-tile-art lobby-music-art" aria-hidden="true">♫</span><strong>Music</strong><small id="profileMusicLabel"></small></button>
     </div>
-    <div id="fighterSlotProfile" hidden><details id="fighterOptions" class="card"><summary><span id="fighterMini" aria-hidden="true"></span><span>Customise Fighter</span></summary><div class="fighter-preview-layout"><div id="fighterPreview" aria-label="Fighter preview"></div><div class="fighter-controls"><button id="randomFighter" class="btn small ghost" type="button">Randomise fighter</button><div id="fighterTabs" class="fighter-tabs" aria-label="Fighter categories"></div></div></div><div id="fighterPalettes"></div></details></div>
+    <div id="fighterSlotProfile" hidden><details id="fighterOptions" class="card"><summary><span id="fighterMini" aria-hidden="true"></span><span>Customise Fighter</span></summary><div class="fighter-preview-layout"><div id="fighterPreview" aria-label="Fighter preview"></div><div class="fighter-controls"><button id="randomFighter" class="btn small ghost" type="button">Randomise fighter</button><div id="fighterTabs" class="fighter-tabs" aria-label="Fighter categories"></div></div></div><div id="fighterPalettes"></div><details><summary>Saved fighters</summary><div id="fighterPresets"></div></details></details></div>
     <button id="profileHand" class="lobby-summary hand-summary" type="button" aria-haspopup="dialog"><canvas id="profileHandMini" width="80" height="60" aria-hidden="true"></canvas><strong>Hand Appearance</strong><span id="profileHandMode"></span><span class="lobby-chevron" aria-hidden="true">›</span></button>
     <div id="styleSlotProfile" hidden></div>
     <nav class="setup-links" aria-label="Setup settings">
@@ -109,7 +109,7 @@
         <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.72-prototype</p>
+        <p>Version: 0.2.73-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
@@ -215,11 +215,11 @@
       </div></div>
       <button id="openRules" class="lobby-summary" type="button" aria-haspopup="dialog"><strong>Settings</strong><span id="rulesSummary"></span><span class="lobby-chevron" aria-hidden="true">›</span></button>
       <div class="lobby-tiles">
-        <button id="openFighter" class="lobby-tile" type="button" aria-haspopup="dialog"><span id="lobbyFighterMini" class="lobby-tile-art" aria-hidden="true"></span><strong>Fighter</strong></button>
-        <button id="openArena" class="lobby-tile" type="button" aria-haspopup="dialog"><span id="arenaMini" class="lobby-tile-art arena-preview" aria-hidden="true"></span><strong>Arena</strong><small id="arenaPickSummary"></small></button>
-        <button id="openMusic" class="lobby-tile" type="button" aria-haspopup="dialog"><span class="lobby-tile-art lobby-music-art" aria-hidden="true">♫</span><strong>Music</strong><small id="musicPickSummary"></small></button>
+        <div class="lobby-tile-wrap"><button id="openFighter" class="lobby-tile" type="button" aria-haspopup="dialog"><span id="lobbyFighterMini" class="lobby-tile-art" aria-hidden="true"></span><strong>Fighter</strong></button><div class="tile-shortcuts"><button id="rollFighter" type="button" aria-label="Randomise Fighter">↻</button><button id="starFighter" type="button" aria-label="Favourite Fighter">☆</button></div></div>
+        <div class="lobby-tile-wrap"><button id="openArena" class="lobby-tile" type="button" aria-haspopup="dialog"><span id="arenaMini" class="lobby-tile-art arena-preview" aria-hidden="true"></span><strong>Arena</strong><small id="arenaPickSummary"></small></button><div class="tile-shortcuts"><button id="rollArena" type="button" aria-label="Randomise Arena">↻</button><button id="starArena" type="button" aria-label="Favourite Arena">☆</button></div></div>
+        <div class="lobby-tile-wrap"><button id="openMusic" class="lobby-tile" type="button" aria-haspopup="dialog"><span class="lobby-tile-art lobby-music-art" aria-hidden="true">♫</span><strong>Music</strong><small id="musicPickSummary"></small></button><div class="tile-shortcuts"><button id="rollMusic" type="button" aria-label="Randomise Music">↻</button><button id="starMusic" type="button" aria-label="Favourite Music">☆</button></div></div>
       </div>
-      <button id="openHand" class="lobby-summary hand-summary" type="button" aria-haspopup="dialog"><canvas id="lobbyHandMini" width="80" height="60" aria-hidden="true"></canvas><strong>Hand Appearance</strong><span id="handPickSummary"></span><span class="lobby-chevron" aria-hidden="true">›</span></button>
+      <button id="openHand" class="lobby-summary hand-summary" type="button" aria-haspopup="dialog"><canvas id="lobbyHandMini" width="80" height="60" aria-hidden="true"></canvas><strong>Hand Appearance</strong><span id="handPickSummary"></span><span class="lobby-chevron" aria-hidden="true">›</span></button><div class="lobby-hand-actions"><button id="lobbyHandView" type="button">Puppet / Photo</button><button id="lobbyHandRoll" type="button">Randomise</button><button id="lobbyHandTry" type="button">Try on</button><button id="lobbyHandEdit" type="button">Customise</button></div>
       <p id="lobbyFriendMsg" class="msg lobby-status" role="status"></p>
       <div id="privateStart"><p id="createPrivateStatus" class="msg lobby-status" role="status"></p></div>
       <p id="lobbyMsg" class="msg lobby-status" role="status"></p>
@@ -232,18 +232,20 @@
       <div class="lobby-panel"><header><h2 id="rulesHeading">Settings</h2><button id="closeRules" class="btn small ghost" type="button">Done</button></header>
       <div class="lobby-panel-body"><h3 class="lobby-group-title">Match Rules</h3><p id="rulesReadOnly" class="lobby-panel-note" hidden>Rules set by the host.</p>
     <div class="match-settings card" id="settingsCard"><div class="match-settings-grid">
+      <div id="gameModeRow" class="lobby-duration"><button id="fingerMode" class="duration-choice" type="button">Finger Fight</button><button id="rpsMode" class="duration-choice" type="button">Rock Paper Scissors</button></div>
       <div id="turnDurationRow" class="lobby-duration">
         <button id="selectLive" class="duration-choice" type="button" aria-pressed="true"><strong>Live</strong><small>Play together now</small></button>
         <button id="turnDuration" class="duration-choice" type="button" aria-label="Turn-based play" aria-pressed="false"><strong>Turn-based</strong><small>Play on your own time</small></button>
       </div>
+      <p id="gameModeNote" class="lobby-panel-note" hidden>Rock Paper Scissors is available in live practice and private rooms.</p>
       <div id="secondsToGuess" class="set"><span>Round timer <small id="timerModeLabel">seconds</small></span>
         <div class="stepper"><button type="button" data-step="seconds:-1" class="step" aria-label="Decrease round timer">−</button><b id="valSeconds">5</b><button type="button" data-step="seconds:1" class="step" aria-label="Increase round timer">+</button></div></div>
       <div class="set" id="adaptiveTimerRow"><span>Adaptive round timer</span><button id="adaptiveTimerBtn" class="toggle on" type="button">On</button></div>
       <div class="set"><span>Hits to win</span>
         <div class="stepper"><button type="button" data-step="hits:-1" class="step" aria-label="Decrease hits to win">−</button><b id="valHits">2</b><button type="button" data-step="hits:1" class="step" aria-label="Increase hits to win">+</button></div></div>
-      <div class="set"><span>Max fingers</span>
+      <div id="maxFingersRow" class="set"><span>Max fingers</span>
         <div class="stepper"><button type="button" data-step="maxFingers:-1" class="step" aria-label="Decrease max fingers">−</button><b id="valMax">5</b><button type="button" data-step="maxFingers:1" class="step" aria-label="Increase max fingers">+</button></div></div>
-      <div class="set"><span>Progressive difficulty <small>Fewer fingers in later rounds</small></span><button id="shrinkBtn" class="toggle on">On</button></div>
+      <div id="progressiveRow" class="set"><span>Progressive difficulty <small>Fewer fingers in later rounds</small></span><button id="shrinkBtn" class="toggle on">On</button></div>
       <div class="set" id="lightningRow"><span>Lightning Round <small>Rock Paper Scissors</small></span><button id="lightningBtn" class="toggle on" type="button" aria-pressed="true">On</button></div>
       <div class="set" id="continueTurnRow" hidden><span>Continue by turns if disconnected</span><button id="continueTurnToggle" class="toggle">Off</button></div>
     </div></div>
@@ -273,14 +275,14 @@
       <div class="lobby-panel"><header><h2 id="arenaHeading">Arena</h2><button id="closeArena" class="btn small ghost" type="button">Done</button></header>
       <div class="lobby-panel-body">
         <button id="randomArena" class="btn small ghost arena-dice" type="button" aria-label="Randomise arena">⚄ Randomise</button>
-        <div id="bgPicker" class="bg-picker hrow" aria-label="Arenas"></div>
+        <button id="filterArena" type="button" class="btn small ghost" aria-pressed="false">Show favourites</button><div id="bgPicker" class="bg-picker hrow" aria-label="Arenas"></div>
         <button id="randomFavArena" class="btn small ghost arena-dice" type="button" hidden>⚄ Randomise</button>
         <div id="favBgPicker" class="bg-picker hrow fav-row" aria-label="Favourite arena" hidden></div>
       </div></div>
     </section>
     <section id="lobbyMusic" class="lobby-overlay lobby-sheet" role="dialog" aria-modal="true" aria-labelledby="musicHeading" hidden>
       <div class="lobby-panel"><header><h2 id="musicHeading">Music</h2><button id="closeMusic" class="btn small ghost" type="button">Done</button></header>
-      <div class="lobby-panel-body"><p id="musicPreviewNote" class="lobby-panel-note" role="status" hidden></p><div id="musicPicker" class="chips hrow"></div><div id="favSongPicker" class="chips hrow fav-row" aria-label="Favourite music" hidden></div></div></div>
+      <div class="lobby-panel-body"><p id="musicPreviewNote" class="lobby-panel-note" role="status" hidden></p><button id="filterMusic" type="button" class="btn small ghost" aria-pressed="false">Show favourites</button><div id="musicPicker" class="chips hrow"></div><div id="favSongPicker" class="chips hrow fav-row" aria-label="Favourite music" hidden></div></div></div>
     </section>
     <section id="fighterOverlay" class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="fighterHeading" hidden>
       <div class="lobby-panel"><header><h2 id="fighterHeading">Customise Fighter</h2><button id="closeFighter" class="btn small ghost" type="button">Done</button></header>

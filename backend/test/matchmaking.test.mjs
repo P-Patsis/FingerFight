@@ -66,3 +66,19 @@ test('a single relay reservation cannot return multiple independently usable cre
  globalThis.fetch=async()=>Response.json({iceServers:['one','two'].map(username=>({urls:['turn:turn.cloudflare.com:3478'],username,credential:'temporary'}))});
  try{await assert.rejects(()=>relayConfig({TURN_KEY_ID:'key',TURN_API_TOKEN:'private'}),/Relay configuration unavailable/);}finally{globalThis.fetch=original;}
 });
+
+test('random RPS tickets pair only with RPS and retain the game mode',async()=>{
+ const s=setup();
+ try{
+  const [finger,a,b]=await Promise.all([s.user(1),s.user(2),s.user(3)]);
+  await s.request('/queue/join',finger);
+  await s.request('/queue/ready',finger);
+  await s.request('/queue/join',a,{mode:'rps'});
+  assert.equal((await s.request('/queue/ready',a)).body.state,'waiting');
+  await s.request('/queue/join',b,{mode:'rps'});
+  const pair=(await s.request('/queue/ready',b)).body.pair;
+  assert.equal(pair.settings.gameMode,'rps');
+  assert.deepEqual(new Set([pair.host,pair.guest]),new Set([a.user.id,b.user.id]));
+  assert.equal((await s.request('/queue/poll',finger)).body.state,'waiting');
+ }finally{s.DB.close();}
+});

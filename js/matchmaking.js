@@ -10,7 +10,7 @@ export function validateAssignment(state){
 export class Matchmaker{
  constructor(service,{storage=globalThis.sessionStorage,pollMs=2000,timeout=120000,renewMs=20000}={}){this.service=service;this.storage=storage;this.pollMs=pollMs;this.timeout=timeout;this.renewMs=renewMs;this.client=null;this.stopped=false;this.timer=null;this.lastLease=0;this.storageKey='ff-search:'+service.base;}
  async cancel(){this.stopped=true;clearTimeout(this.timer);const client=this.client;this.client=null;if(!client)return;try{await this.pendingJoin;}catch{}try{if(this.storage?.getItem(this.storageKey)===client)this.storage.removeItem(this.storageKey);}catch{}try{await this.service.request('/queue/cancel','POST',{client});}catch{ /* cancellation is also covered by the server lease */ }}
- async start(name,{openPeer,onPair,connect,onStatus=()=>{},onRelay=()=>{},needsRelay=()=>false}){
+ async start(name,{mode,openPeer,onPair,connect,onStatus=()=>{},onRelay=()=>{},needsRelay=()=>false}){
   this.stopped=false;
   const check=()=>{if(this.stopped)throw new Error('Search cancelled');};
   await this.service.ensurePlayer(name);check();
@@ -22,7 +22,7 @@ export class Matchmaker{
   try{this.storage?.setItem(this.storageKey,client);}catch{}
   const call=(path,extra={})=>this.service.request('/queue/'+path,'POST',{client,...extra});
   try{
-   this.pendingJoin=call('join');const joined=await this.pendingJoin;this.pendingJoin=null;check();if(!peer(joined.peer))throw new Error('Invalid matchmaking response');
+   this.pendingJoin=call('join',mode==='rps'?{mode}:{});const joined=await this.pendingJoin;this.pendingJoin=null;check();if(!peer(joined.peer))throw new Error('Invalid matchmaking response');
    await openPeer(joined.peer,[]);check();let state=await call('ready');const deadline=Date.now()+this.timeout;
    let delay=this.pollMs;
    while(!state.pair){check();if(Date.now()>deadline)throw new Error('No opponent found right now. Try again in a minute.');onStatus('Waiting for an opponent…');await pause(delay);check();state=await call('poll');delay=Math.min(8000,Math.ceil(delay*1.5));}

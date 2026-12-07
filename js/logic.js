@@ -29,6 +29,7 @@ export function normalizeSettings(s = {}) {
   const n = k => (Number.isFinite(Number(s[k])) ? Math.round(Number(s[k])) : DEFAULTS[k]);
   const background=playableArena(Math.max(0,Math.min(ARENAS-1,n('background'))));
   return {
+    ...(s.gameMode==='rps'?{gameMode:'rps'}:{}),
     seconds: clamp(n('seconds'), LIMITS.seconds),
     hits: clamp(n('hits'), LIMITS.hits),
     maxFingers: clamp(n('maxFingers'), LIMITS.maxFingers),   // quicker matches: both players only use 0..maxFingers

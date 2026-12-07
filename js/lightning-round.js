@@ -1,3 +1,4 @@
+import {fingerStates} from './gestures.js';
 import {statesToLandmarks} from './puppet.js';
 import { effectiveMax, QUICK_SHRINK_AFTER, SHRINK_AFTER } from './logic.js';
 
@@ -27,33 +28,22 @@ export function readRps(sample,aspect=1) {
   if(sample.hands.length!==1)return reject('multiple-hands');
   const valid=hand=>hand?.length===21&&hand.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
   if(!valid(sample.hands[0]))return reject('invalid-landmarks');
-  const world=sample.worlds?.[0];
-  const palm=valid(world)?world:sample.hands[0];
-  const scale=palm===world?1:aspect;
-  const point=p=>[p.x*scale,p.y,Number.isFinite(p.z)?p.z*scale:0];
-  const points=palm.map(point);
-  const delta=(a,b)=>points[b].map((n,i)=>n-points[a][i]);
-  const length=v=>Math.hypot(...v);
-  const dist=(a,b)=>length(delta(a,b));
-  const palmSize=dist(0,9);
-  if(palmSize<1e-6)return reject('degenerate-hand');
-  // The four finger chains identify the gesture. Thumb placement and finger spacing vary naturally.
-  const fingers=[5,9,13,17].map(a=>{
-    const lengthSum=dist(a,a+1)+dist(a+1,a+2)+dist(a+2,a+3);
-    if(lengthSum<palmSize*.13)return NaN;
-    return dist(a,a+3)/lengthSum;
-  });
-  if(fingers.some(n=>!Number.isFinite(n)))return reject('degenerate-hand');
-  const openness=fingers.map(n=>Math.max(0,Math.min(1,(n-.59)/.25)));
-  const [index,middle,ring,pinky]=openness;
-  const mean=openness.reduce((a,b)=>a+b,0)/4;
-  const separation=Math.min(1,dist(8,12)/Math.max(dist(5,9),palmSize*.15));
-  const scores=[['rock',1-mean],['paper',mean],['scissors',
-    .55*Math.min(index,middle)+.40*(1-Math.max(ring,pinky))+.05*separation]];
-  scores.sort((a,b)=>b[1]-a[1]);
-  const [[value,confidence],[,second]]=scores;
-  return confidence>=.67&&confidence-second>=.09?
-    {value,confidence,reason:null}:reject('ambiguous-fingers');
+  const hand=sample.hands[0];
+  const scale=Math.hypot((hand[9].x-hand[0].x)*aspect,hand[9].y-hand[0].y, (hand[9].z||0)-(hand[0].z||0));
+  if(scale<1e-6)return reject('degenerate-hand');
+  const fingers=fingerStates(hand,aspect);
+  const {index,middle,ring,pinky}=fingers;
+  const count=[index,middle,ring,pinky].filter(Boolean).length;
+  const pairs=[[5,8],[9,12],[13,16],[17,20]];
+  const reach=pairs.map(([a,b])=>Math.hypot((hand[a].x-hand[b].x)*aspect,hand[a].y-hand[b].y)/scale);
+  const separation=Math.min(1,Math.hypot((hand[8].x-hand[12].x)*aspect,hand[8].y-hand[12].y)/scale);
+  const scores={
+    rock:count===0?1:count===1&&reach.filter(r=>r<.68).length>=3?.72:0,
+    paper:count===4?1:count===3&&reach.every(r=>r>=.36)?.76:0,
+    scissors:index&&middle&&!ring&&!pinky?.90+.10*separation:0,
+  };
+  const value=RPS.find(name=>scores[name]>0)??null;
+  return {value,confidence:value?scores[value]:0,reason:value?null:'ambiguous-fingers',fingers,scores};
 }
 export const classifyRps=(sample,aspect)=>readRps(sample,aspect).value;
 
@@ -114,4 +104,16 @@ export function rpsPose(value){
 export function acceptInput(previous, value, sample, at, start, end) {
   if(value==null||!Number.isFinite(at)||at<start||at>=end||at<(previous?.at??-Infinity))return previous;
   return {value,sample,at};
+}
+
+
+// An initial valid read is immediate. A contradictory read needs a second
+// observation if it is weak, or changes between the two opposite poses.
+export function confirmRpsChange(previous, pending, reading, at){
+  const value=reading.value;
+  if(!value||value===previous)return {value,pending:null};
+  const opposite=(previous==='rock'&&value==='paper')||(previous==='paper'&&value==='rock');
+  if(!previous||(!opposite&&reading.confidence>=.9)||pending?.value===value&&at>=pending.at&&at-pending.at<=170)
+    return {value,pending:null};
+  return {value:null,pending:{value,at}};
 }
