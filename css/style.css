@@ -586,7 +586,7 @@ body > #wearCard, body > #wearTop, body > #catColor, body > #wearListBox { displ
 .match-settings > summary { cursor: pointer; font-weight: 700; padding: 4px 0; min-height: 32px; }
 .match-settings[open] > summary { margin-bottom: 12px; }
 #bgPicker.bg-picker.hrow { display:flex; gap:8px; }
-#bgPicker.bg-picker.hrow button { flex:0 0 76px; min-height:94px; }
+#bgPicker.bg-picker.hrow button.arena-tile { flex:0 0 76px; min-height:94px; }
 #musicPicker.hrow { flex-wrap:nowrap; overflow-x:auto; }
 .preview-actions { margin-top:10px; }
 .preview-actions .btn { min-height:44px; border-radius:12px; font-size:14px; }
@@ -1358,7 +1358,7 @@ button.pack-item {cursor:pointer;}
 }
 #lobbyArena :is(#randomArena,#randomFavArena) {align-self:flex-start;}
 #lobbyMusic :is(#musicPicker,#favSongPicker) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;overflow:visible;margin:0;}
-#lobbyMusic :is(#musicPicker,#favSongPicker) button {white-space:normal;line-height:1.2;min-height:36px;border-radius:4px 8px;}
+#lobbyMusic :is(#musicPicker,#favSongPicker) button:not(.favourite-icon) {white-space:normal;line-height:1.2;min-height:36px;border-radius:4px 8px;}
 #lobbyMusic :is(#musicPicker,#favSongPicker) button.sel {border-color:var(--lobby-gold);color:var(--lobby-gold);}
 #lobby button:focus-visible {outline:2px solid #fff2c7;outline-offset:2px;}
 @media(max-width:345px){
@@ -2560,3 +2560,24 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 .lobby-hand-card .hand-summary #handPickSummary{text-align:right}
 #lobbyHandArt canvas{height:clamp(68px,11dvh,104px)}
 .tile-shortcuts button{width:30px;height:30px;min-width:30px;min-height:30px}
+
+.lobby-tile-wrap{grid-template-rows:1fr auto;border:1px solid var(--lobby-edge);border-radius:8px;background:var(--lobby-panel);overflow:hidden}
+.lobby-tile-wrap>.lobby-tile{border:0;border-radius:0;background:none}
+.lobby-tile-wrap .tile-shortcuts{padding:3px 4px 4px}
+.tile-shortcuts>button,.favourite-icon{display:grid;place-items:center;flex:none;box-sizing:border-box;width:32px;min-width:32px;max-width:32px;height:32px;min-height:32px;max-height:32px;padding:6px;border:0;border-radius:50%;color:#ffcf75;background:#241c29df}
+.favourite-icon svg{display:block;width:19px;height:19px;pointer-events:none}
+.favourite-icon[aria-pressed=true]{background:#694a24;color:#ffda76}
+.catalogue-choice>.favourite-icon:last-child{position:absolute;z-index:2;inset:7px 7px auto auto;min-height:32px;min-width:32px;width:32px;max-width:32px;border-radius:50%}
+.catalogue-choice>.arena-tile:first-child{padding-right:0}
+.lobby-hand-card .hand-summary{min-height:34px;padding:.2rem .4rem}
+#lobbyHandArt canvas{height:clamp(80px,13dvh,115px)}
+#lobbyMain #playerActions{position:static;margin-top:auto;padding:5px 0 max(6px,env(safe-area-inset-bottom))}
+#game #banner.strike-intro b{color:#ffd568;text-shadow:0 0 16px #b8731b,2px 3px #3b2110}
+.finisher-copy[hidden]{display:none}
+.meteor-pebble,.mummy-band{display:block;position:absolute}
+.meteor-pebble{width:13px;height:11px;background:#d49c57;clip-path:polygon(12% 25%,65% 0,100% 44%,77% 90%,18% 100%,0 65%);box-shadow:0 0 10px #ffd25b}
+[data-prop=wrap]:not(.finisher-reduced) .finisher-prop{display:none}
+.mummy-band{left:17%;width:66%;height:7%;border-radius:46%;background:linear-gradient(#e9d1a6,#fff3d3 45%,#b18757);box-shadow:0 -3px 0 #705236a0;animation:mummy-band 2.65s both}
+.mummy-band:nth-child(n+6):nth-child(-n+10){left:9%;width:82%}
+@keyframes mummy-band{0%{opacity:0;transform:translateX(-80%) scaleX(.1) rotate(-24deg)}12%,58%{opacity:1;transform:translateX(0) scaleX(1) rotate(-6deg)}74%{opacity:1;transform:rotate(360deg) scaleX(.75)}92%,100%{opacity:0;transform:translateX(calc((var(--band) - 6)*13px)) translateY(-55px) rotate(480deg)}}
+#lobbyMain .lobby-hand-card #openHand{min-height:34px}

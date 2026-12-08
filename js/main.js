@@ -2208,6 +2208,8 @@ function renderStyle() {
   $('lobbyHandView').setAttribute('aria-pressed',String(selected==='puppet'));
   $('lobbyHandPhoto').setAttribute('aria-pressed',String(selected==='photo-puppet'));
   $('lobbyHandName').textContent=entryOf(style.skin)?.name||style.skin;
+  const starred=looks.list.some(look=>look.star&&sameGetup(look,currentGetup()));
+  paintFavourite($('lobbyHandEdit'),starred);paintFavourite($('starHandPreview'),starred);
   for (const b of $('modePicker').children) {
     b.hidden = false;                 // strangers never even see a photo option
     b.classList.toggle('sel', b.dataset.mode === selected);
@@ -2783,7 +2785,7 @@ function renderLooks() {
   const now = currentGetup();
   const favourite=looks.list.some(look=>look.star&&sameGetup(look,now));
   for(const id of ['lobbyHandEdit','starHandPreview']){
-    $(id).textContent=favourite?'★':'☆';$(id).setAttribute('aria-label','Favourite current hand');$(id).setAttribute('aria-pressed',String(favourite));
+    paintFavourite($(id),favourite);$(id).setAttribute('aria-label','Favourite current hand');
   }
   const filter=el('button','btn tiny ghost',favouriteHandsOnly?'All looks':'Favourites only');
   filter.onclick=()=>{favouriteHandsOnly=!favouriteHandsOnly;renderLooks();};
@@ -3091,7 +3093,7 @@ function saveFighterLook(look){
 }
 function wrapCatalogueFavourite(kind,value,tile){
   const wrap=el('div','catalogue-choice');wrap.dataset.value=String(value);
-  const star=el('button','btn tiny ghost');star.type='button';
+  const star=el('button','favourite-icon');star.type='button';
   star.setAttribute('aria-label','Favourite '+(kind==='Arena'?BACKGROUNDS[value]:TRACK_NAMES[value]));
   star.onclick=()=>{
     const list=kind==='Arena'?arenaStars:musicStars,index=list.indexOf(value);
@@ -3110,7 +3112,7 @@ function filterFavouriteTiles(kind,picker){
     const marked=list.includes(Number(tile.dataset.value));
     tile.hidden=on&&list.length>0&&!marked;
     if(tile.classList.contains('catalogue-choice')){
-      const star=tile.children[1];star.textContent=marked?'★':'☆';star.setAttribute('aria-pressed',String(marked));
+      const star=tile.children[1];paintFavourite(star,marked);
     }
   }
 }
@@ -3154,12 +3156,15 @@ function renderFighterPresets(){
     box.append(row);
   }
 }
+function paintFavourite(button,marked){
+  button.classList.add('favourite-icon');
+  button.setAttribute('aria-pressed',String(marked));
+  button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.4 7 1-5 5 1.2 7-6.2-3.4L5.8 21 7 14.4l-5-5 7-1Z" stroke="currentColor" stroke-width="1.8" fill="'+(marked?'currentColor':'none')+'"/></svg>';
+}
 function renderTileStars(){
-  for(const [kind,marked] of [['Fighter',fighterPresets.some(p=>p.star&&fighterKey(p.look)===fighterKey(fighterLook))],
-    ['Arena',arenaStars.includes(settings.background)],['Music',musicStars.includes(settings.music)]]){
-    $( 'star'+kind).textContent=marked?'★':'☆';
-    $( 'star'+kind).setAttribute('aria-pressed',String(marked));
-  }
+  const fighter=fighterPresets.some(p=>p.star&&fighterKey(p.look)===fighterKey(fighterLook));
+  for(const [id,marked] of [['starFighter',fighter],['starFighterPreview',fighter],
+    ['starArena',arenaStars.includes(settings.background)],['starMusic',musicStars.includes(settings.music)]])paintFavourite($(id),marked);
 }
 $('starFighter').onclick=()=>{
   let preset=fighterPresets.find(p=>fighterKey(p.look)===fighterKey(fighterLook));
@@ -4025,7 +4030,7 @@ function startGame(restored=null) {
   renderHp('host'); renderHp('guest');
   for (const side of ['host', 'guest']) contentEl(side).replaceChildren();
   $('roundLabel').textContent = 'ROUND 1';
-  setCombatRoles('host');
+  setCombatRoles(settings.gameMode==='rps'?null:'host');
   $('roleLabel').replaceChildren();
   $('opponentContext').replaceChildren();
   $('fingerRangeLabel').textContent='';
@@ -4232,10 +4237,14 @@ function beginRound(n,clock={}){
     fighter.style.setProperty?.('--spar-delay',(-index*1.2)+'s');
   }
   fx.wipe();
-  showBanner(pointing?'YOU DEFEND':'YOU ATTACK','ROUND '+n,1000,'round-role '+(pointing?'defend':'attack'));
-  const finalRound=game.health.host===1&&game.health.guest===1;
-  void announcer.play(finalRound?'final':n<=12?'round-'+n:pointing?'defend':'attack');
-  if(n<=12&&!finalRound)later(550,()=>{if(round?.phase==='intro'||round?.phase==='armed')void announcer.play(pointing?'defend':'attack');});
+  const teaching=n===1?1850:1150;
+  showBanner('ROUND '+n,'',620);
+  void announcer.play('round-'+n);
+  later(620,()=>{
+    const instruction=pointing?'Choose your fingers. Pick a number they won’t guess.':'Guess their fingers. Match their number to land a hit.';
+    showBanner((pointing?'🛡  YOU DEFEND':'⚔  YOU ATTACK'),n===1?instruction:'',teaching-620,'round-role '+(pointing?'defend':'attack'));
+    if(pointing)sfx.tone(310,.16,'triangle',.18,465);else sfx.whoosh();
+  });
   if(previous>max){
     $('rangeChangeNumbers').textContent=previous+' → '+max;
     $('rangeChange').hidden=false;
@@ -4244,7 +4253,7 @@ function beginRound(n,clock={}){
   }else $('rangeChange').hidden=true;
   if(synced){
     // Let the existing role/reduced-range graphics play while the hardware starts.
-    round.presentationUntil=Date.now()+(previous>max?RANGE_NOTICE_MS:n===1?950:0);
+    round.presentationUntil=Date.now()+Math.max(teaching,previous>max?RANGE_NOTICE_MS:0);
     startCameraPreparation();
   }else{
     releaseCamera();
@@ -4309,7 +4318,7 @@ function beginLightning(n,message){
   lightningInstructions();
   startCameraPreparation();
   if(settings.gameMode==='rps'){
-    if(n===1)showBanner('ROUND 1','Show Rock, Paper or Scissors',1000);
+    showBanner('ROUND '+n,n===1?'Show Rock, Paper or Scissors':'',850);
     void announcer.play('round-'+n);return;
   }
   showBanner('WARNING','STORM INCOMING',650,'lightning-warning');
@@ -4551,7 +4560,7 @@ function resolveLightning(active){
   lightningScored||=result.damage>0;
   fightLog.push({n:active.n,ticket:active.ticket,lightning:true,players,result});
   void privacy.reveal(active.ticket);
-  finishRound(3400);
+  finishRound(result.gesture==='paper'?4550:result.gesture==='rock'?3850:3400);
   saveSession();
   matchTrace('lightning-resolved',null,{winner:result.winner,damage:result.damage});
   try{
@@ -4585,7 +4594,7 @@ function playLightning(result,before){
   stage.style.setProperty?.('--rps-impact-x',impact+'px');
   for(const side of ['host','guest']){
     const fighter=fighterEl(side);
-    fighter.className='fighter '+(a===fighter?'rps-attack':a?'rps-defend':'rps-clash');
+    fighter.className='fighter '+(!a?'rps-clash':a===fighter&&result.gesture==='scissors'?'rps-attack':'signature-ready');
     fighter.style.setProperty?.('--rps-toward',side===me?'1':'-1');
   }
   showBanner(result.winner?result.move:'POWER CLASH',
@@ -4595,10 +4604,14 @@ function playLightning(result,before){
     try{
       signatureCleanup?.();
       signatureCleanup=animateFinisher(stage,fighterEl(result.target),result.move,{
-        duration:2050,reduced:fx.reducedMotion(),impact:playFinisherBeat});
-    }catch(error){matchTrace('signature-effect',error);}
+        attacker:a,duration:result.gesture==='paper'?3200:result.gesture==='rock'?2500:2050,
+        reduced:fx.reducedMotion(),impact:(pitch,heavy)=>{
+          if(heavy)renderHp(result.target,before[result.target]);
+          playFinisherBeat(pitch,heavy);
+        }});
+    }catch(error){renderHp(result.target,before[result.target]);matchTrace('signature-effect',error);}
   }
-  const beats=a?[1320]:[520,860,1320];
+  const beats=a?[]:[520,860,1320];
   for(const time of beats)later(time,()=>{
     if(time===1320&&result.target)renderHp(result.target,before[result.target]);
     try{
@@ -4786,7 +4799,7 @@ function scheduleCameraRound(start){
     $('liveReadout').dataset.state='';
     if(!SIM&&!round.rps)showDetectedHand(false,0);
     runTimer(round.seconds);
-    void announcer.play('fight');
+    if(round.n===1&&!round.rps||round.n===1&&settings.gameMode==='rps')void announcer.play('fight');
     try{sfx.roundStart();}catch(error){matchTrace('round-sound-failure',error);}
   });
 }
@@ -5039,7 +5052,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.76-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.77-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';
@@ -5602,7 +5615,7 @@ function clearFinalCombo(){
   const active=finalCombo;finalCombo=null;pendingComboStart=null;
   if(!active)return;
   clearInterval(active.tick);
-  clearTimeout(active.limit);
+  clearTimeout(active.limit);clearTimeout(active.prepTimer);
   active.cleanup?.();
   active.box.remove();
 }
@@ -5652,7 +5665,7 @@ function playFinisherBeat(pitch,heavy){
 function openFinalCombo(values, spectator){
   const box=el('div','final-combo-box');
   const poses=el('div','combo-poses');
-  const timer=el('span','','Camera starting…');
+  const timer=el('span','','GET READY');
   const progress=el('progress');progress.max=3;progress.setAttribute('aria-label','Final Strike progress');
   const styleNow=effectiveStyle();
   const tiles=values.map(value=>{
@@ -5661,13 +5674,13 @@ function openFinalCombo(values, spectator){
     try{drawFromMessage(canvas.getContext('2d'),70,54,{view:'puppet',skin:styleNow.skin,lay:stackToWire(styleNow.stack),hands:statesFromCount(value),count:value},false,{noBg:true});}catch{}
     tile.append(canvas);poses.append(tile);return tile;
   });
-  box.append(el('strong','','FINAL STRIKE!'),el('span','',spectator?'Opponent is attempting a combo':'Match the next hand pose'),poses,timer,progress);
+  box.append(el('strong','','FINAL STRIKE!'),el('span','',spectator?'Opponent is preparing Final Strike':'Match the next hand pose'),poses,timer,progress);
   if(!spectator){
     const skip=el('button','btn tiny ghost','Skip');skip.onclick=()=>{comboPacket('end');endFinalCombo();};box.append(skip);
   }
   $('game').append(box);
   const active={box,poses:tiles,progress,state:{values,step:0,last:-Infinity,start:Infinity,end:Infinity},spectator};
-  finalCombo=active;
+  finalCombo=active;active.start=start;
   drawCombo(active);
   function start(firstAt=performance.now()){
     if(finalCombo!==active||Number.isFinite(active.state.start))return;
@@ -5678,7 +5691,15 @@ function openFinalCombo(values, spectator){
     },75);
     active.limit=setTimeout(()=>{if(!spectator)comboPacket('end');endFinalCombo();},FINAL_COMBO_MS+(spectator?650:80));
   }
-  if(spectator){start();return;}
+  if(spectator){active.limit=setTimeout(endFinalCombo,7000);return;}
+  comboPacket('prepare',{values});
+  showBanner('MATCH WON','',520,'crit');
+  active.prepTimer=setTimeout(()=>{
+    if(finalCombo!==active)return;
+    showBanner('FINAL STRIKE','GET READY',1150,'strike-intro');
+    playFinisherBeat(440,true);
+  },520);
+  const readyAt=performance.now()+1750;
   active.limit=setTimeout(()=>{comboPacket('end');endFinalCombo();},4000);
   if(SIM){endFinalCombo();return;}
   const target=cam;
@@ -5686,6 +5707,7 @@ function openFinalCombo(values, spectator){
   const accept=sample=>{
     if(finalCombo!==active||active.finishing)return;
     if(!Number.isFinite(active.state.start)){
+      if(sample.capturedMono<readyAt)return;
       start(sample.capturedMono);comboPacket('start',{values});
     }
     const count=sample.has&&sample.count<=5?normalCandidate(sample,0,5):null;
@@ -5718,10 +5740,10 @@ function openFinalCombo(values, spectator){
 function receiveFinalCombo(message){
   if(!inGame||!game?.over||game.winner===me||!peerFinalCombo||settings.finalCombo===false||
       typeof round?.ticket!=='string'||message.ticket!==round.ticket||game.finalComboDone&& !finalCombo)return;
-  if(message.action==='start'&&validCombo(message.values)){
-    if(finalCombo?.state)return;
+  if(['prepare','start'].includes(message.action)&&validCombo(message.values)){
+    if(finalCombo?.state){if(message.action==='start')finalCombo.start();return;}
     if(!game.finalComboDone){pendingComboStart??=message.values;return;}
-    clearFinalCombo();openFinalCombo(message.values,true);return;
+    clearFinalCombo();openFinalCombo(message.values,true);if(message.action==='start')finalCombo?.start();return;
   }
   const active=finalCombo;
   if(!active)return;

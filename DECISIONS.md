@@ -597,3 +597,9 @@ Separate standalone RPS presentation from the Lightning bonus while retaining
 the shared gesture lock and scoring. CPU photos stay in volatile match memory.
 Voice choice and volume use the existing local mixer preferences. Save local
 host rule defaults independently by game mode; remote rules do not write them.
+
+## Signature animation ownership
+
+Rock and Paper use stationary casting and a separate target effect. Phantom
+Slice hides the source rig only while complementary sections are displayed.
+Final Strike preparation begins before its separate five-second input clock.

@@ -99,6 +99,7 @@ test('the first displayed inference gates six usable seconds and the next round 
   await until(()=>phase()==='intro'&&camera.running,'second camera is processing');
   assert.equal(opens,warmOpens,'round two reuses the already open camera');
   frame(false);
+  advance(1151);
   await until(()=>phase()==='tracking','round two visible');
   assert.equal($('timerNum').textContent,'5');
   advance(2000);
@@ -233,7 +234,7 @@ test('a scissors lock survives image capture crossing the acquisition deadline',
     for(let n=1;n<=2;n++){
       await until(()=>camera?.running,'normal camera');
       frame(false);
-      if(n===1)advance(960);
+      advance(n===1?1860:1160);
       await until(()=>phase()==='tracking','normal round ready');
       advance(n===1?6001:5001);
       advance(75);

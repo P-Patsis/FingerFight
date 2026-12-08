@@ -114,3 +114,9 @@ recorded before it opens. CPU uses the bundled camera pipeline and effects.
 Standalone RPS shares the Lightning gesture protocol and signature attacks
 while using numbered rounds, arena lighting and arena music. Final Strike is
 the new display name. Match defaults are local and stored by game mode.
+
+## 0.2.77 staging
+
+Lobby customisation tiles own their shortcut footers. Round numbers and role
+instructions precede acquisition. Signature attacks own their fighter transforms,
+and Final Strike has a separate preparation interval.

@@ -292,3 +292,11 @@ no longer the newest frame. CPU now caches a bounded local snapshot at acceptanc
 and uses it for reveal and replay. Validate physical camera alignment and
 tracking loss, inline try-on, standalone RPS, all Final Strike payoffs and the
 approved voices on Android. See ANNOUNCER_CREDITS.md for coverage.
+
+## 0.2.77 presentation
+
+Owner confirmed standalone CPU RPS, audible approved voices, Final Strike and
+a visible CPU Photo + Puppet reveal on 0.2.76. Keep multiplayer, privacy and
+crossplay checks open. Oversized catalogue stars inherited descendant button
+flex and height rules intended for arena selection. The stars now use explicit
+icon dimensions and the preview stars derive from saved appearance data.

@@ -62,3 +62,7 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.76 standalone RPS, CPU reveal photos, inline try-on, Final Strike and
   approved voices — implemented in staging. Physical Android camera, offline
   audio, multiplayer and privacy checks remain open.
+
+- 0.2.77 lobby, round introductions and signature choreography — staging
+  candidate. Retest physical mobile layout, props, active local camera and
+  spectator timing. Earlier multiplayer, crossplay and privacy checks remain open.

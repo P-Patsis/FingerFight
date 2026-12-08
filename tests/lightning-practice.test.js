@@ -44,7 +44,7 @@ test('practice CPU commits its own gesture, Lightning deals one hit, and normal 
   assert.equal($('mid').dataset.phase,'result');
   try{advance(1250);advance(1400);}finally{sfx.hit=hit;}
   assert.equal($('topHp').children.filter(i=>i.classList.contains('lost')).length,1);
-  advance(810);
+  advance(2000);
   assert.equal($('roundLabel').textContent,'ROUND 3');
   assert.match($('roleLabel').children[0].textContent,/^CHOOSE TO DEFEND$/);
   assert.equal(choices,1);
@@ -62,7 +62,7 @@ test('standalone CPU RPS advances to another RPS round',async()=>{
   $('bottomContent').querySelectorAll('[data-rps]').find(b=>b.dataset.rps==='rock').onclick();
   advance(5001);
   assert.equal($('mid').dataset.phase,'result');
-  advance(3500);
+  advance(4600);
   assert.equal($('roundLabel').textContent,'ROUND 2');
   $('leaveBtn').onclick();
 });

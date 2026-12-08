@@ -47,7 +47,7 @@ const acts={
 
 // The real rig remains mounted. Only the temporary layer and its Web Animations
 // are owned here, so cleanup cannot leak transforms into the results rig.
-export function animateFinisher(stage,rig,move,{duration=FINISH_MS,reduced=false,impact=()=>{},complete=()=>{}}={}){
+export function animateFinisher(stage,rig,move,{duration=FINISH_MS,reduced=false,attacker=null,impact=()=>{},complete=()=>{}}={}){
   const act=acts[move];
   if(!act||!stage?.append||!rig?.getBoundingClientRect)return ()=>{};
   const rect=rig.getBoundingClientRect(), arena=stage.getBoundingClientRect();
@@ -60,20 +60,50 @@ export function animateFinisher(stage,rig,move,{duration=FINISH_MS,reduced=false
   const animate=(node,frames,options)=>{const animation=node.animate?.(frames,options);if(animation)animations.push(animation);};
   const piece=(className)=>{const node=document.createElement('i');node.className=className;layer.append(node);return node;};
   stage.append(layer);
+  const times=[];
+  const owner=rig.style;
+  const priorVisibility=owner.visibility;
+  if(attacker&&!reduced&&['wrap','meteor'].includes(act.prop)){
+    for(const arm of attacker.querySelectorAll('.arm-l,.arm-r'))animate(arm,[
+      {transform:'rotate(0deg)'},{transform:'rotate(-58deg)',offset:.18},
+      {transform:'rotate(-40deg)',offset:.37},{transform:'rotate(20deg)',offset:.53},{transform:'rotate(0deg)'}
+    ],{duration,easing:'ease-in-out',composite:'accumulate'});
+    if(act.prop==='meteor'){
+      const source=attacker.getBoundingClientRect();
+      for(let i=0;i<4;i++){
+        const pebble=piece('meteor-pebble');
+        Object.assign(pebble.style,{left:source.left-rect.left+source.width*(.25+i*.16)+'px',top:source.top-rect.top+source.height*.5+'px'});
+        animate(pebble,[pose('translateY(10px)',0),pose('translateY(-35px)'),pose('translateY(-55px)',0)],{duration:900,delay:i*55});
+      }
+    }
+  }
   if(!reduced){
-    animate(rig,act.frames,{duration,easing:'ease-in-out',composite:'accumulate'});
+    if(act.prop!=='slash')animate(rig,act.frames,{duration,easing:'ease-in-out',composite:'accumulate'});
+    if(act.prop==='wrap')for(let i=0;i<14;i++){
+      const band=piece('mummy-band');band.style.setProperty('--band',i);
+      band.style.bottom=(4+i*6.45)+'%';
+      band.style.animationDelay=(.28+i*.087)+'s';
+    }
     if(act.prop==='slash'||act.prop==='copies'){
+      const sections=[];
       const copies=act.prop==='slash'?2:6;
       for(let i=0;i<copies;i++){
         const node=piece('finisher-copy');
         node.innerHTML=rig.innerHTML;
         for(const item of node.querySelectorAll?.('[id]')||[])item.removeAttribute('id');
         if(act.prop==='slash'){
+          node.hidden=true;sections.push(node);
+          const source=rig.querySelector('.fsvg'),copy=node.querySelector('.fsvg');
+          if(source&&copy)copy.style.transform=getComputedStyle(source).transform;
           node.style.clipPath=i?'polygon(0 58%,100% 40%,100% 100%,0 100%)':'polygon(0 0,100% 0,100% 40%,0 58%)';
           const apart=pose('translate('+((i?1:-1)*24)+'px,'+((i?1:-1)*13)+'px)',1);
           animate(node,[pose('none',1),{...apart,offset:.24},{...apart,offset:.79},pose('none',1)],
             {delay:duration*.41,duration:duration*.42});
         }else animate(node,[pose('scale(.36)'),pose('translate('+((i-2.5)*34)+'px,'+(-30-i%3*29)+'px) scale(.3)',0)],{delay:duration*.36,duration:duration*.52});
+      }
+      if(sections.length){
+        times.push(setTimeout(()=>{owner.visibility='hidden';sections.forEach(node=>{node.hidden=false;});},duration*.41));
+        times.push(setTimeout(()=>{sections.forEach(node=>{node.hidden=true;});owner.visibility=priorVisibility;},duration*.83));
       }
     }
   }
@@ -82,9 +112,9 @@ export function animateFinisher(stage,rig,move,{duration=FINISH_MS,reduced=false
     particle.style.setProperty('--i',i);
   }
   piece('finisher-prop');
-  const hits=act.prop==='wrap'?[.27,.39,.51,.69]:act.prop==='meteor'?[.24,.38,.54,.66]:act.prop==='slash'?[.31,.71]:[.57];
-  const times=hits.map((fraction,i)=>setTimeout(()=>impact(act.tone,i===hits.length-1),Math.round(duration*fraction)));
-  const cleanup=()=>{times.forEach(clearTimeout);animations.forEach(animation=>animation.cancel());layer.remove();};
+  const hits=act.prop==='wrap'?[.13,.29,.48,.69,.81]:act.prop==='meteor'?[.10,.40,.54]:act.prop==='slash'?[.31,.71]:[.57];
+  times.push(...hits.map((fraction,i)=>setTimeout(()=>impact(act.tone,i===hits.length-1),Math.round(duration*fraction))));
+  const cleanup=()=>{owner.visibility=priorVisibility;times.forEach(clearTimeout);animations.forEach(animation=>animation.cancel());layer.remove();};
   times.push(setTimeout(()=>{cleanup();complete();},duration));
   return cleanup;
 }
