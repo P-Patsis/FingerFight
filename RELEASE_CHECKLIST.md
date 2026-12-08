@@ -66,3 +66,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.77 lobby, round introductions and signature choreography — staging
   candidate. Retest physical mobile layout, props, active local camera and
   spectator timing. Earlier multiplayer, crossplay and privacy checks remain open.
+
+- 0.2.78 studio, lobby and terminal presentation — IMPLEMENTED — UNVERIFIED on physical Android. Verify repeated front/rear switching, audible menu music matching its backdrop, full Final Strike gesture flow, CPU defeat timing, live spectator behaviour, and long names on results. P01–P04 outstanding coverage remains open.

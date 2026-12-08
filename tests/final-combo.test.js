@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {comboSequence,validCombo,comboStep,chooseFinisher,FINISHERS} from '../js/final-combo.js';
+import {comboSequence,validCombo,comboStep,stableComboFrame,chooseFinisher,FINISHERS} from '../js/final-combo.js';
 import {resolveRps} from '../js/lightning-round.js';
 test('Final Combo sequences include zero and skip adjacent repeats',()=>{
   assert.deepEqual(comboSequence(()=>0),[0,1,0]);
@@ -24,4 +24,15 @@ test('signature attacks still score one hit; draws score zero',()=>{
     assert.equal(resolveRps(a,b).damage,1);
     assert.equal(resolveRps(a,a).damage,0);
   }
+});
+test('Final Strike requires a continuous hold, fresh frames and a gap between targets',()=>{
+  let state={values:[0,3,1],start:100,end:6100,step:0,last:-Infinity};
+  const frame=(count,at)=>{state=stableComboFrame(state,count,at);};
+  frame(0,100);frame(0,190);frame(null,200);frame(0,210);frame(0,330);frame(0,455);
+  assert.equal(state.step,0);
+  frame(0,460);assert.equal(state.step,1);
+  frame(3,600);assert.equal(state.heldAt,null);
+  frame(3,610);frame(3,735);frame(3,860);assert.equal(state.step,2);
+  frame(1,5750);frame(1,5875);frame(1,6099);assert.equal(state.step,2);
+  frame(1,6100);assert.equal(state.step,2);
 });

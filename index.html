@@ -109,7 +109,7 @@
         <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.77-prototype</p>
+        <p>Version: 0.2.78-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
@@ -234,7 +234,7 @@
   <div class="lobby-hand-segment"><button id="lobbyHandView" type="button">Puppet</button><button id="lobbyHandPhoto" type="button">Photo + Puppet</button></div>
   <button id="lobbyHandArt" type="button" aria-label="Customise puppet"><canvas id="lobbyHandMini" width="240" height="140" aria-hidden="true"></canvas></button>
   <div id="lobbyHandLive" hidden></div>
-  <div class="lobby-hand-actions"><span id="lobbyHandName">Puppet</span><button id="lobbyHandRoll" type="button" aria-label="Randomise puppet"></button><button id="lobbyHandEdit" type="button" aria-label="Favourite puppet">☆</button><button id="lobbyHandTry" type="button">Try on</button><button id="lobbyHandFlip" type="button" hidden>Switch camera</button></div>
+  <div class="lobby-hand-actions"><span class="lobby-hand-identity"><b id="lobbyHandName">Puppet</b><small id="lobbyHandComponents"></small></span><button id="lobbyHandRoll" type="button" aria-label="Randomise puppet"></button><button id="lobbyHandEdit" type="button" aria-label="Favourite puppet">☆</button><button id="lobbyHandTry" type="button">Try on</button></div>
   <small id="lobbyHandStatus" role="status"></small>
 </div>
       <p id="lobbyFriendMsg" class="msg lobby-status" role="status"></p>
@@ -297,7 +297,7 @@
     </section>
     <section id="lobbyMusic" class="lobby-overlay lobby-sheet" role="dialog" aria-modal="true" aria-labelledby="musicHeading" hidden>
       <div class="lobby-panel"><header><h2 id="musicHeading">Music</h2><button id="closeMusic" class="btn small ghost" type="button">Done</button></header>
-      <div class="lobby-panel-body"><p id="musicPreviewNote" class="lobby-panel-note" role="status" hidden></p><button id="filterMusic" type="button" class="btn small ghost" aria-pressed="false">Show favourites</button><div id="musicPicker" class="chips hrow"></div><div id="favSongPicker" class="chips hrow fav-row" aria-label="Favourite music" hidden></div></div></div>
+      <div class="lobby-panel-body"><p id="musicPreviewNote" class="lobby-panel-note" role="status" hidden></p><button id="filterMusic" type="button" class="btn small ghost" aria-pressed="false">Show favourites</button><div class="row wrap"><button id="matchArenaMusic" class="btn tiny ghost" type="button">Match arena</button><button id="randomMatchMusic" class="btn tiny ghost" type="button">Random music</button></div><div id="musicPicker" class="chips hrow"></div><div id="favSongPicker" class="chips hrow fav-row" aria-label="Favourite music" hidden></div></div></div>
     </section>
     <section id="fighterOverlay" class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="fighterHeading" hidden>
       <div class="lobby-panel"><header><h2 id="fighterHeading">Customise Fighter</h2><button id="closeFighter" class="btn small ghost" type="button">Done</button></header>
@@ -443,7 +443,7 @@
     <span id="cameraStarting" aria-hidden="true">CAMERA STARTING</span>
     <div id="camCaption"></div>
     <div id="liveGesture"></div>
-    <button id="flipBtn" class="btn small ghost" type="button">Flip</button>
+    <button id="flipBtn" class="btn small ghost" type="button" aria-label="Switch camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 8h4l2-3h6l2 3h4v12H3zM9 14a3 3 0 1 1 5 2m0-4v4h4"/></svg></button>
     <button id="dbgBtn" class="btn small ghost" type="button">Debug</button>
   </div>
 

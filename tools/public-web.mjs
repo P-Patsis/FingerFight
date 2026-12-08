@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import {configureStagingClient} from './staging-target.mjs';
 import {ARENA_AUDIO,PLAYABLE_ARENAS} from '../js/arena-catalog.js';
 import { disableDevelopmentTools } from './release-web.mjs';
@@ -19,6 +20,19 @@ await disableDevelopmentTools(output);
 if(staging){
   await configureStagingClient(output);
   await cp(new URL('assets/announcer-preview/',root),new URL('announcer-preview/',output),{recursive:true});
+  const studio=new URL('animation-preview/',output);
+  await mkdir(studio,{recursive:true});
+  for(const name of ['index.html','studio.css','studio.js'])await cp(new URL('assets/animation-preview/'+name,root),new URL(name,studio));
+  const app=await readFile(new URL('index.html',output),'utf8');
+  const arena=app.replace('<head>','<head><base href="/">').replace('src="js/main.js"','src="animation-preview/arena.js"')
+    .replace('</head>','<style>body.animation-studio-arena #game.screen{grid-template-rows:1fr;padding:0;overflow:hidden}body.animation-studio-arena #matchStage{grid-row:1;grid-column:1;align-self:stretch}body.animation-studio-arena :is(#top,#bottom,.match-toolbar,.match-hud,#timerWrap,.fighter-chat){display:none}body.animation-studio-arena #banner{z-index:12}</style></head>');
+  const main=await readFile(new URL('js/main.js',output),'utf8');
+  const isolated=main.replace(/from ['"]\.\/([^'"]+)['"]/g,"from '../js/$1'").replace('new Service(API_URL)',"new Service('')");
+  await writeFile(new URL('arena.html',studio),arena);
+  await writeFile(new URL('arena.js',studio),isolated+'\n'+await readFile(new URL('assets/animation-preview/adapter.js',root),'utf8'));
+  const commit=execFileSync('git',['rev-parse','--short','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+  await writeFile(new URL('build.json',studio),JSON.stringify({version:app.match(/0\.2\.\d+-prototype/)?.[0]||'staging',commit}));
+
 }
 const sw=await readFile(new URL('sw.js',output),'utf8');
 await writeFile(new URL('sw.js',output),sw.replace(/const VERSION = '[^']*';/,

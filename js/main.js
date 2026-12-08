@@ -1,4 +1,4 @@
-import { COMBO_MS as FINAL_COMBO_MS, FINISH_MS, FINISHERS, comboSequence, validCombo, comboStep, chooseFinisher, animateFinisher } from './final-combo.js';
+import { COMBO_MS as FINAL_COMBO_MS, FINISH_MS, FINISHERS, comboSequence, validCombo, stableComboFrame, chooseFinisher, animateFinisher } from './final-combo.js';
 import {validCommitDigest,roundNonce,lockedValue,peerCommitDigest} from './peer-commit.js';
 import {MatchPrivacy} from './match-privacy.js';
 import {ResultsReplay} from './results-replay.js';
@@ -268,7 +268,7 @@ function closeLobbyPanel(refresh=true){
   $(id).hidden=true;
   $(currentScreen==='lobby'?'lobbyMain':currentScreen).inert=false;
   if(name==='invite')friendInvites.close();
-  if(name==='music')lobbyMusicPreview=null;
+  if(name==='music'){lobbyMusicPreview=null;if(currentScreen==='lobby')appScene();}
   if(name==='fighter'){
     $('fighterOptions').open=false;
     if(currentScreen==='profile')$('fighterSlotProfile').append($('fighterOptions'));
@@ -343,9 +343,8 @@ function show(id) {
   else if (id === 'lobby') { $('fighterSlotLobby').append($('fighterOptions'));$('fighterOptions').open=lobbyPanel==='fighter';if(!handEditorActive)$('styleSlot').append($('styleCard')); $('appSlot').append($('appCard'));$('appCard').append($('privacyControls'));layoutWear('profile');renderProfileItems(); }
   else if(id==='over'&&!$('overStyleSlot').hidden){$('overStyleSlot').append($('styleCard'));layoutWear('profile');}
   if (id === 'menu') {paintMenuFighters();void recoverContinuation();updateRejoin();void refreshMenuInvites();}
-  if(id==='lobby')setBackground(menuArena);
-  if (id === 'lobby' || id === 'game' || id === 'over') { if (currentMusic >= 0) playArenaMusic(currentMusic); }   // a match: the arena's loop (lazy, silent if the file is missing)
-  else appScene();                                               // everywhere else: my favourite background and song
+  if (id === 'game' || id === 'over') { if (currentMusic >= 0) playArenaMusic(currentMusic); }   // a match: the arena's loop (lazy, silent if the file is missing)
+  else appScene();
   if (id === 'profile') {
     renderFav();
 
@@ -377,7 +376,7 @@ if(store_get('ff-favsong')!==String(fav.music))store.set('ff-favsong',String(fav
 /** The scene outside a match (menu, Profile, Store, Stats...): the favourite background, and the favourite song if there is one. */
 function appScene() {
   setBackground(menuArena);
-  if (fav.music >= 0) playArenaMusic(fav.music); else playArenaMusic(null);
+  playArenaMusic(arenaTrack(menuArena));
 }
 /** Picking in the Profile takes effect at once (live preview) and is remembered on this phone. */
 function setFav(change) {
@@ -421,7 +420,7 @@ function playArenaMusic(index){
 }
 function setMusic(i) {
   currentMusic = i;
-  if ($('menu').hidden&&!(currentScreen==='lobby'&&lobbyPanel==='music'&&lobbyMusicPreview!==null))playArenaMusic(i);
+  if(currentScreen==='game'||currentScreen==='over')playArenaMusic(i);
 }
 /** Shows the match's background and plays its music: two separate settings. */
 function setScene() { setBackground(inGame?settings.background:menuArena); setMusic(settings.music); }
@@ -476,11 +475,12 @@ function matchDefaults(){
 }
 function baseMatchSettings(){
   const arena=fav.bg<0?pickDifferent(PLAYABLE_ARENAS):fav.bg;
-  return normalizeSettings({...DEFAULTS,...(!SIM?{quickRounds:true,adaptiveTimer:true}:{}),background:arena,music:fav.music>=0?fav.music:arenaTrack(arena)});
+  return normalizeSettings({...DEFAULTS,...(!SIM?{quickRounds:true,adaptiveTimer:true}:{}),background:arena,music:fav.music>=0?fav.music:arenaTrack(arena),musicMode:fav.music>=0?'specific':'arena'});
 }
 function freshSettings(mode=matchDefaults().mode){
   const key=mode==='rps'?'rps':'finger';
-  return normalizeSettings({...baseMatchSettings(),...matchDefaults()[key]?.settings,gameMode:key,
+  const saved=matchDefaults()[key]?.settings;
+  return normalizeSettings({...baseMatchSettings(),...saved,...(saved?.musicMode==='random'?{music:pickDifferent(PLAYABLE_ARENAS)}:{}),gameMode:key,
     ...(key==='rps'?{adaptiveTimer:false,continueByTurn:false}:{})});
 }
 const invitationParams=new URLSearchParams((location.hash||'').slice(1));
@@ -2042,7 +2042,7 @@ function invalidateReady(){if(matchKind==='computer')return;ready={host:false,gu
 function setArena(change) {
   if (me !== 'host'||matchKind==='random') return;
   const next=normalizeSettings({...settings,...change});
-  if(next.background===settings.background&&next.music===settings.music)return;
+  if(next.background===settings.background&&next.music===settings.music&&next.musicMode===settings.musicMode)return;
   settings=next;
   invalidateReady();setScene(); send({ t: 'settings', settings }); saveTurnRoomSettings(); renderLobby();
 }
@@ -2060,8 +2060,10 @@ $('randomArena').onclick=()=>{
   if(me!=='host')return;
   const pool=$('filterArena').getAttribute('aria-pressed')==='true'?PLAYABLE_ARENAS.filter(i=>arenaStars.includes(i)):[];
   const background=pickDifferent(pool.length?pool:PLAYABLE_ARENAS,settings.background);
-  setArena({background,music:arenaTrack(background)});
+  setArena({background});
 };
+$('matchArenaMusic').onclick=()=>setArena({musicMode:'arena'});
+$('randomMatchMusic').onclick=()=>setArena({musicMode:'random',music:pickDifferent(PLAYABLE_ARENAS,settings.music)});
 function buildBgPicker() {
   const box = $('bgPicker'), tracks = $('musicPicker');
   for(const [kind,picker] of [['Arena',box],['Music',tracks]]){
@@ -2076,14 +2078,14 @@ function buildBgPicker() {
   PLAYABLE_ARENAS.forEach(i => {
     const name=BACKGROUNDS[i];
     const b=arenaPreviewButton(name,i);
-    b.onclick = () => setArena({ background: i, music: arenaTrack(i) });
+    b.onclick = () => setArena({background:i});
     box.append(wrapCatalogueFavourite('Arena',i,b));
   });
   PLAYABLE_ARENAS.forEach(i=>{
     const name=TRACK_NAMES[i];
     const m = el('button', '', name); m.type = 'button'; m.dataset.value = String(i);
     m.onclick=()=>{
-      if(me==='host'&&matchKind!=='random'){sfx.unlock();setArena({music:i});return;}
+      if(me==='host'&&matchKind!=='random'){sfx.unlock();setArena({music:i,musicMode:'specific'});return;}
       if(lobbyPanel==='music'&&currentScreen==='lobby'){
         lobbyMusicPreview=i;
         sfx.unlock();
@@ -2207,7 +2209,9 @@ function renderStyle() {
   $('profileHandMode').textContent=selected==='photo-puppet'?'Photo + puppet':'Puppet';
   $('lobbyHandView').setAttribute('aria-pressed',String(selected==='puppet'));
   $('lobbyHandPhoto').setAttribute('aria-pressed',String(selected==='photo-puppet'));
-  $('lobbyHandName').textContent=entryOf(style.skin)?.name||style.skin;
+  const applied=looks.get(looks.appliedId), load=inv.loadout();
+  $('lobbyHandName').textContent=applied&&sameGetup(applied,currentGetup())?applied.name:entryOf(load.base)?.name||load.base;
+  $('lobbyHandComponents').textContent=load.stack.map(item=>entryOf(item.id)?.name).filter(Boolean).join(' · ');
   const starred=looks.list.some(look=>look.star&&sameGetup(look,currentGetup()));
   paintFavourite($('lobbyHandEdit'),starred);paintFavourite($('starHandPreview'),starred);
   for (const b of $('modePicker').children) {
@@ -2339,7 +2343,8 @@ function renderLobby() {
   for(const kind of ['Arena','Music'])$('roll'+kind).disabled=!canEdit;
   $('rulesSummary').textContent=rps?['Rock Paper Scissors',week?'Turn-based':'Live',...(week?[]:[settings.seconds+'s']),settings.hits+' hits'].join(' · '):[week?'Turn-based':settings.adaptiveTimer?'Live · adaptive timer':`Live · ${settings.seconds}s`,`${settings.hits} ${settings.hits===1?'hit':'hits'}`,`${settings.maxFingers} fingers`,settings.shrink?'Progressive':'Fixed'].join(' · ');
   $('arenaPickSummary').textContent=BACKGROUNDS[settings.background];
-  $('musicPickSummary').textContent=TRACK_NAMES[settings.music];
+  $('musicPickSummary').textContent=(settings.musicMode==='arena'?'Match arena · ':settings.musicMode==='random'?'Random · ':'')+TRACK_NAMES[settings.music];
+  $('matchArenaMusic').disabled=$('randomMatchMusic').disabled=!canEdit;
   $('musicPreviewNote').hidden=canEdit;
   if(lobbyMusicPreview===null)$('musicPreviewNote').textContent='Tap a track to preview it.';
   $('handPickSummary').textContent='Customise';
@@ -3186,7 +3191,7 @@ for(const [kind,list,key] of [['Arena',arenaStars,'background'],['Music',musicSt
   $('roll'+kind).onclick=()=>{
     const pool=$('filter'+kind).getAttribute('aria-pressed')==='true'?PLAYABLE_ARENAS.filter(i=>list.includes(i)):[];
     const selection=pickDifferent(pool.length?pool:PLAYABLE_ARENAS,settings[key]);
-    setArena(kind==='Arena'?{background:selection,music:arenaTrack(selection)}:{music:selection});
+    setArena(kind==='Arena'?{background:selection}:{music:selection,musicMode:'random'});
   };
 }
 $('rollFighter').onclick=()=>{
@@ -3209,11 +3214,7 @@ const diceIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" wi
 for(const id of ['rollFighter','rollArena','rollMusic','lobbyHandRoll'])$(id).innerHTML=diceIcon;
 $('lobbyHandArt').onclick=openHandEditor;
 $('lobbyHandTry').onclick=()=>{if(tryOn.on||tryOn.busy)stopTryOn();else void startTryOn(true);};
-$('lobbyHandFlip').onclick=async()=>{
-  if(!tryOn.on||!tryOn.inline||!cam)return;
-  const target=cam;const error=await target.flip();
-  if(tryOn.on&&tryOn.inline&&cam===target)$('lobbyHandStatus').textContent=error||'';
-};
+
 
 function paintFighterMini(){
   renderFighterPresets();
@@ -3902,11 +3903,11 @@ async function startTryOn(inline=false) {
     cam.onLost = () => { stopTryOn(); msg('The camera stopped. Check the browser camera permission, then tap the camera button to try again.'); };
     applyOverlay();                                                    // tryOn.on: the puppet with everything worn, over the live picture
     const box = $('camBox');
-    if(inline){$('lobbyHandLive').append(box);$('lobbyHandLive').hidden=false;$('lobbyHandArt').hidden=true;$('lobbyHandFlip').hidden=false;}
+    if(inline){$('camCaption').textContent='Camera active';$('lobbyHandLive').append(box);$('lobbyHandLive').hidden=false;$('lobbyHandArt').hidden=true;$('flipBtn').disabled=false;}
     else if (previewScreen()) $('liveBox').append(box); else { $('wearBox').append(box); $('storePreview').hidden = true; }     // Profile: the top window; Store: the Wearing card
     box.hidden = false;
     layoutPreview();
-    camIndicator(true);
+    camIndicator(!inline);
     let frames = 0;
     cam.onFrame = () => { frames++; };
     cam.run();
@@ -3924,7 +3925,7 @@ function stopTryOn() {
   const was = tryOn.on || tryOn.busy;
   tryOn.on = false;
   tryOn.inline=false;
-  $('lobbyHandLive').hidden=true;$('lobbyHandArt').hidden=false;$('lobbyHandFlip').hidden=true;$('lobbyHandStatus').textContent='';
+  $('lobbyHandLive').hidden=true;$('lobbyHandArt').hidden=false;$('lobbyHandStatus').textContent='';
   if (was && cam && !SIM) { cam.release(); cam.onFrame = null; }
   if (was) camIndicator(false);
   const box = $('camBox');
@@ -4556,6 +4557,7 @@ function resolveLightning(active){
   const result=resolveRps(players.host.value,players.guest.value);
   const before={...game.health};
   game=applyResult(game,result);
+  if(game.over)matchTrace('winning-input-resolved-and-health-deducted');
   if(settings.gameMode==='rps')game.round=active.n;
   lightningScored||=result.damage>0;
   fightLog.push({n:active.n,ticket:active.ticket,lightning:true,players,result});
@@ -4585,6 +4587,7 @@ function resolveLightning(active){
 }
 
 function playLightning(result,before){
+  if(game?.over)matchTrace('decisive-attack-started');
   const stage=$('matchStage');
   const a=result.winner?fighterEl(result.winner):null;
   stage.dataset.rps=result.gesture||'clash';
@@ -4915,13 +4918,14 @@ function setupCameraUI() {
 /** Front/back camera. Errors are written on the camera box itself (the lobby status line is not on screen during a match). */
 $('flipBtn').onclick = async () => {
   if (!cam || SIM) return;
-  const target=cam, currentToken=token;
-  const active=()=>cam===target&&token===currentToken&&round?.phase==='guess';
+  const target=cam, currentToken=token, previewToken=tryOn.token;
+  const inline=tryOn.on&&tryOn.inline;
+  const active=()=>cam===target&&token===currentToken&&(inline?tryOn.on&&tryOn.token===previewToken:round?.phase==='guess');
   const b = $('flipBtn'); b.disabled = true;
   const cap = $('camCaption'), old = cap.textContent;
   try {
     const e = await target.flip();
-    if(e&&active()&&round.synced&&!target.cameraOn){if(peerInputAck)void recoverRoundCamera();else abortCameraRound('Camera could not be switched. Press Ready to retry.');return;}
+    if(e&&active()&&round?.synced&&!target.cameraOn){if(peerInputAck)void recoverRoundCamera();else abortCameraRound('Camera could not be switched. Press Ready to retry.');return;}
     if (e&&active()) {
       cap.textContent = e;
       setTimeout(() => { if (active()&&cap.textContent === e) cap.textContent = old; }, 3500);
@@ -4929,7 +4933,7 @@ $('flipBtn').onclick = async () => {
   } catch (e) {
     if(active())cap.textContent = 'Could not switch camera (' + (e.message || e) + ')';
   } finally {
-    if(active()){b.disabled = false; camIndicator(target.cameraOn);}
+    if(active()){b.disabled = false; camIndicator(!inline&&target.cameraOn);}
   }
 };
 
@@ -5052,7 +5056,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.77-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.78-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';
@@ -5352,6 +5356,7 @@ function tryResolve() {
   scoreRounds[round.n-1]=[reveal.noHand?null:reveal.count,guessMsg.guess];
   const before = { ...game.health };
   game = applyResult(game, result);
+  if(game.over)matchTrace('winning-input-resolved-and-health-deducted');
   // anti-grief: both phones see the same two messages, so both reach the same verdict
   const away = { host: false, guest: false };
   away[pointer] = !!reveal.noHand;
@@ -5473,6 +5478,7 @@ function spark(side, strong, damage) {
 }
 
 function playResult(result, reveal, before) {
+  if(game?.over&&result.target)matchTrace('decisive-attack-started');
   if (!result.target) {
     finishRound(round.synced?2100:2800);
     streak = { side: null, n: 0 };
@@ -5552,7 +5558,7 @@ function resultFighter(side){
   const look=local?fighterLook:opponentFighter;
   const mood=game?.winner?(side===game.winner?'victory':'defeat'):null;
   const label=el('div','cg-name');
-  label.append(el('span','',names[side]+(local?' (you)':'')),anchor);
+  label.append(anchor,el('span','',names[side]+(local?' (you)':'')));
   playFighterOutcome(art,null);
   art.innerHTML=fighterSVG(side,look,{effects:false,grounded:true,mood});
   return {label,art,mood,move:mood==='victory'?look.victory:game?.round%3===0?'stomp':'slump'};
@@ -5562,6 +5568,12 @@ function resultFighter(side){
 function renderCollage() {
   const box = $('collage');
   const previous=box.scrollLeft;
+  const outfit=el('span','result-custom-thumb');outfit.innerHTML=fighterSVG('host',fighterLook,{effects:false});
+  const hand=el('canvas','result-custom-thumb');hand.width=48;hand.height=40;
+  const load=handPreviewLoadout(), rec=resolveLoadout(load.base,load.stack,load.baseColor);
+  try{drawViewPreview(hand.getContext('2d'),48,40,'puppet',rec.skin,rec);}catch{}
+  $('overFighter').replaceChildren(outfit,el('span','','Customise fighter'));
+  $('overCustomise').replaceChildren(hand,el('span','','Customise puppet'));
   box.hidden=false;
   const grid = el('div', 'cg');
   grid.dataset.frameTheme=arenaFrameTheme(settings.background);
@@ -5613,6 +5625,7 @@ function renderCollage() {
 
 function clearFinalCombo(){
   const active=finalCombo;finalCombo=null;pendingComboStart=null;
+  delete $('game').dataset.finalStrike;
   if(!active)return;
   clearInterval(active.tick);
   clearTimeout(active.limit);clearTimeout(active.prepTimer);
@@ -5621,6 +5634,7 @@ function clearFinalCombo(){
 }
 
 function endFinalCombo(){
+  matchTrace('final-strike-ended');
   clearFinalCombo();
   if(game?.over&&inGame)knockout();
 }
@@ -5634,6 +5648,7 @@ function drawCombo(active){
   active.poses.forEach((node,i)=>{
     node.classList.toggle('complete',i<active.state.step);
     node.classList.toggle('current',i===active.state.step);
+    node.classList.toggle('concealed',i>active.state.step);
   });
 }
 
@@ -5645,12 +5660,12 @@ function finishComboMove(move){
   releaseCamera();
   active.box.classList.add('combo-success');
   later(250,()=>active.box.remove());
-  game.finalMove=move;
+  game.finalMove=move;matchTrace('final-strike-finisher-started');
   showBanner('FINAL STRIKE SUCCESS',move,FINISH_MS,'lightning-move');
   active.limit=setTimeout(endFinalCombo,FINISH_MS+500);
   try{
     active.cleanup=animateFinisher($('matchStage'),fighterEl(other(game.winner)),move,{
-      reduced:fx.reducedMotion(),impact:(pitch,heavy)=>playFinisherBeat(pitch,heavy),complete:()=>{if(finalCombo===active)endFinalCombo();}});
+      reduced:fx.reducedMotion(),impact:(pitch,heavy)=>playFinisherBeat(pitch,heavy),complete:()=>{if(finalCombo===active){matchTrace('final-strike-finisher-completed');endFinalCombo();}}});
   }catch(error){matchTrace('final-combo-effect',error);}
 }
 
@@ -5662,43 +5677,48 @@ function playFinisherBeat(pitch,heavy){
   }catch(error){matchTrace('finisher-audio',error);}
 }
 
-function openFinalCombo(values, spectator){
+function openFinalCombo(values, spectator, rehearsal=null){
+  const now=rehearsal||(()=>performance.now());
   const box=el('div','final-combo-box');
   const poses=el('div','combo-poses');
   const timer=el('span','','GET READY');
   const progress=el('progress');progress.max=3;progress.setAttribute('aria-label','Final Strike progress');
-  const styleNow=effectiveStyle();
   const tiles=values.map(value=>{
-    const tile=el('span','',String(value)),canvas=el('canvas');
+    const tile=el('span',''),canvas=el('canvas');
     canvas.width=70;canvas.height=54;
-    try{drawFromMessage(canvas.getContext('2d'),70,54,{view:'puppet',skin:styleNow.skin,lay:stackToWire(styleNow.stack),hands:statesFromCount(value),count:value},false,{noBg:true});}catch{}
-    tile.append(canvas);poses.append(tile);return tile;
+    try{drawFromMessage(canvas.getContext('2d'),70,54,{view:'puppet',skin:'cartoon',hands:statesFromCount(value),count:value},false,{noBg:true});}catch{}
+    tile.append(canvas,el('b','',String(value)),el('i','','?'));poses.append(tile);return tile;
   });
-  box.append(el('strong','','FINAL STRIKE!'),el('span','',spectator?'Opponent is preparing Final Strike':'Match the next hand pose'),poses,timer,progress);
+  box.append(el('strong','','FINAL STRIKE!'),el('span','',spectator&&!rehearsal?'Opponent is preparing Final Strike':'Match the next hand pose'),poses,timer,progress);
   if(!spectator){
     const skip=el('button','btn tiny ghost','Skip');skip.onclick=()=>{comboPacket('end');endFinalCombo();};box.append(skip);
   }
+  $('game').dataset.finalStrike='true';
+  $('banner').replaceChildren();
   $('game').append(box);
   const active={box,poses:tiles,progress,state:{values,step:0,last:-Infinity,start:Infinity,end:Infinity},spectator};
   finalCombo=active;active.start=start;
   drawCombo(active);
-  function start(firstAt=performance.now()){
+  function start(firstAt=now()){
     if(finalCombo!==active||Number.isFinite(active.state.start))return;
     clearTimeout(active.limit);
+    matchTrace('final-strike-started');
     active.state.start=firstAt;active.state.end=active.state.start+FINAL_COMBO_MS;
     active.tick=setInterval(()=>{
-      timer.textContent=Math.max(0,(active.state.end-performance.now())/1000).toFixed(1)+'s';
+      timer.textContent=Math.max(0,(active.state.end-now())/1000).toFixed(1)+'s';
     },75);
     active.limit=setTimeout(()=>{if(!spectator)comboPacket('end');endFinalCombo();},FINAL_COMBO_MS+(spectator?650:80));
   }
-  if(spectator){active.limit=setTimeout(endFinalCombo,7000);return;}
+  if(spectator&&!rehearsal){active.limit=setTimeout(endFinalCombo,7000);return;}
   comboPacket('prepare',{values});
+  matchTrace('final-strike-preparation');
   showBanner('MATCH WON','',520,'crit');
   active.prepTimer=setTimeout(()=>{
     if(finalCombo!==active)return;
     showBanner('FINAL STRIKE','GET READY',1150,'strike-intro');
     playFinisherBeat(440,true);
   },520);
+  if(rehearsal)return;
   const readyAt=performance.now()+1750;
   active.limit=setTimeout(()=>{comboPacket('end');endFinalCombo();},4000);
   if(SIM){endFinalCombo();return;}
@@ -5711,9 +5731,11 @@ function openFinalCombo(values, spectator){
       start(sample.capturedMono);comboPacket('start',{values});
     }
     const count=sample.has&&sample.count<=5?normalCandidate(sample,0,5):null;
-    const next=comboStep(active.state,count,sample.capturedMono);
-    if(next===active.state)return;
-    active.state=next;drawCombo(active);
+    const step=active.state.step;
+    const next=stableComboFrame(active.state,count,sample.capturedMono);
+    active.state=next;
+    if(next.step===step)return;
+    drawCombo(active);
     try{sfx.tone(450+next.step*160,.12,'triangle',.17);}catch{}
     comboPacket('step',{step:next.step});
     if(next.step===3){
@@ -5742,7 +5764,7 @@ function receiveFinalCombo(message){
       typeof round?.ticket!=='string'||message.ticket!==round.ticket||game.finalComboDone&& !finalCombo)return;
   if(['prepare','start'].includes(message.action)&&validCombo(message.values)){
     if(finalCombo?.state){if(message.action==='start')finalCombo.start();return;}
-    if(!game.finalComboDone){pendingComboStart??=message.values;return;}
+    if(!game.finalComboDone){pendingComboStart={values:message.values,started:message.action==='start'||pendingComboStart?.started};return;}
     clearFinalCombo();openFinalCombo(message.values,true);if(message.action==='start')finalCombo?.start();return;
   }
   const active=finalCombo;
@@ -5758,14 +5780,15 @@ function receiveFinalCombo(message){
 function afterWinningHit(){
   if(!inGame||!game?.over||game.finalComboDone)return;
   game.finalComboDone=true;
+  matchTrace('decisive-attack-completed');
   endOfMatch(game.winner===me);
   signatureCleanup?.();signatureCleanup=null;
-  if(settings.finalCombo===false||SIM||game.forfeit||game.termination||appInBackground()||
+  if(settings.finalCombo===false||SIM||matchKind==='computer'&&game.winner!==me||game.forfeit||game.termination||appInBackground()||
       matchKind!=='computer'&&(!peerFinalCombo||!link?.open||!round?.ticket)){knockout();return;}
   clearLightningUi();
   for(const side of ['host','guest'])fighterEl(side).className='fighter idle';
   if(game.winner===me)openFinalCombo(comboSequence(),false);
-  else if(pendingComboStart){const values=pendingComboStart;pendingComboStart=null;openFinalCombo(values,true);}
+  else if(pendingComboStart){const {values,started}=pendingComboStart;pendingComboStart=null;openFinalCombo(values,true);if(started)finalCombo.start();}
   else{
     const box=el('div','final-combo-box','Opponent is preparing a Final Strike…');
     $('game').append(box);finalCombo={box,limit:setTimeout(endFinalCombo,4850)};
@@ -5773,6 +5796,7 @@ function afterWinningHit(){
 }
 
 function knockout() {
+  matchTrace('knockout-presentation-started');
   clearFinalCombo();
   signatureCleanup?.();signatureCleanup=null;
   clearLightningUi();
@@ -5791,6 +5815,7 @@ function knockout() {
     if(!game.forfeit){void announcer.play('knockout');sfx.ko();burstAt(loser,{color:'#f43f5e',power:1.15});fx.shake(1.4);fx.flash(.8);}
   }catch(error){matchTrace('finish-presentation',error);}
   later(2450, () => {
+    matchTrace('knockout-presentation-completed');
     inGame = false;
     const won = winner === me;
     $('overTitle').textContent = won ? 'YOU WIN!' : 'YOU LOSE';
@@ -5816,7 +5841,7 @@ function knockout() {
     if(game.finalMove)$('overText').textContent+=' FINAL STRIKE — '+game.finalMove.toUpperCase();
     try{renderCollage();}catch(error){matchTrace('results-render-failure',error);$('collage').hidden=true;}
     $('overReport').hidden=!reportAvailable();
-    show('over');
+    show('over');matchTrace('results-displayed');
     void announcer.play(won?'victory':'defeat');
     if (won) { sfx.win(); fx.confetti(); } else { sfx.lose(); fx.rain(); }
   });
@@ -6081,7 +6106,7 @@ const camOff = () => {
     if(inGame&&round?.synced&&['intro','armed'].includes(round.phase))abortCameraRound('Camera paused when the app went into the background. Press Ready to retry.');
   }
   if(round?.phase==='intro')round.cameraPrep=null;
-  if(tryOn.on)stopTryOn();
+  if(tryOn.on||tryOn.busy)stopTryOn();
   releaseCamera();
 };
 

@@ -603,3 +603,7 @@ host rule defaults independently by game mode; remote rules do not write them.
 Rock and Paper use stationary casting and a separate target effect. Phantom
 Slice hides the source rig only while complementary sections are displayed.
 Final Strike preparation begins before its separate five-second input clock.
+
+### Animation review and match presentation
+
+The animation review page is staging-only and loads the same controllers as the game. Its adapter supplies local demo inputs, a review clock and independent audio toggles. Arena-specific concepts without implemented shared sequences remain clearly identified. CPU wins skip the human Final Strike challenge, and voice playback does not gate gameplay transitions.

@@ -17,7 +17,7 @@ const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',
 for(const entry of assetFiles.filter(file=>file.isFile())){
   const path="/"+relative(assetRoot.pathname,join(entry.parentPath,entry.name));
   const type=mime[path.split('.').at(-1)];
-  if(!type||!/^\/(?:announcer-preview\/|assets\/|icons\/|js\/|vendor\/|css\/|index\.html$|account\.html$|sw\.js$|manifest\.webmanifest$|THIRD_PARTY_NOTICES\.txt$)/.test(path))throw Error('Unexpected asset: '+path);
+  if(!type||!/^\/(?:announcer-preview\/|animation-preview\/|assets\/|icons\/|js\/|vendor\/|css\/|index\.html$|account\.html$|sw\.js$|manifest\.webmanifest$|THIRD_PARTY_NOTICES\.txt$)/.test(path))throw Error('Unexpected asset: '+path);
   const bytes=await readFile(new URL('.'+path,assetRoot));
   const hash=createHash('sha256').update(bytes).update(path.slice(path.lastIndexOf('.'))).digest('hex').slice(0,32);
   manifest[path]={hash,size:bytes.length};

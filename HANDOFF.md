@@ -300,3 +300,9 @@ a visible CPU Photo + Puppet reveal on 0.2.76. Keep multiplayer, privacy and
 crossplay checks open. Oversized catalogue stars inherited descendant button
 flex and height rules intended for arena selection. The stars now use explicit
 icon dimensions and the preview stars derive from saved appearance data.
+
+## 0.2.78 staging candidate
+
+Use Animation Review Studio to review the shared combat animations. The catalogue has 58 entries, with 49 playable entries and nine explicitly outstanding arena moves. Before/after variants were not archived. Firefox exercised the catalogue and captured intermediate frames for the three signature attacks and Final Strike.
+
+Final Strike now reveals one target at a time, with a six-second challenge, 250 ms of continuous recognition per step and a 150 ms gap after a confirmation. CPU defeats proceed through knockout to results. A CPU defeat previously waited through the spectator branch. Match diagnostics include the decisive hit and results transitions. Staging still needs physical camera switching, audio, Final Strike, online recovery, crossplay and camera privacy verification.

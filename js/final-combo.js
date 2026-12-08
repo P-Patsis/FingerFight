@@ -1,4 +1,4 @@
-export const COMBO_MS=5000;
+export const COMBO_MS=6000;
 export const FINISH_MS=3450;
 export const FINISHERS=Object.freeze(['Pancake','Rocket Launch','Deep Freeze','Tornado','Bubble Trouble','Giant Hammer','Alien Abduction','Gift Wrapped','Black Hole','Mini-Me Explosion']);
 
@@ -19,6 +19,16 @@ export function validCombo(values){
 export function comboStep(state,count,at){
   if(!Number.isFinite(at)||at<state.start||at>=state.end||at<=state.last||state.step>=3||count!==state.values[state.step])return state;
   return {...state,step:state.step+1,last:at};
+}
+
+export function stableComboFrame(state,count,at){
+  if(!Number.isFinite(at)||at<state.start||at>=state.end||at<state.nextAt||
+    at<= (state.frameAt??-Infinity)||state.step>=3)return state;
+  const correct=count===state.values[state.step];
+  const since=correct&&at-(state.frameAt??-Infinity)<=180?state.heldAt??at:correct?at:null;
+  const next={...state,frameAt:at,heldAt:since};
+  if(since===null||at-since<250)return next;
+  return {...comboStep(next,count,at),heldAt:null,nextAt:at+150};
 }
 
 export function chooseFinisher(previous,random=Math.random){

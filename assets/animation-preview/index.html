@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finger Fight · Animation Review</title><link rel="stylesheet" href="studio.css">
+<main><h1>Animation Review Studio</h1><p id="build"></p><div class="layout"><section>
+<div id="stage"><iframe title="Finger Fight arena preview" src="arena.html"></iframe></div>
+<div id="transport"><button id="prev">Previous</button><button id="play">Play</button><button id="pause">Pause</button><button id="next">Next</button><button id="fullscreen">Fullscreen</button></div>
+<div class="options"><label><input type="checkbox" id="loop">Loop</label><label><input type="checkbox" id="all">Play all</label><label>Speed <select id="speed"><option>.25</option><option>.5</option><option selected>1</option><option>2</option></select>×</label><label>Timeline <input id="seek" type="range" min="0" max="1000" value="0"></label></div>
+<div class="options"><label>Arena <select id="arena"></select></label><label>Winner <select id="winner"></select></label><label>Loser <select id="loser"></select></label><label>Winner side <select id="side"><option value="host">Left</option><option value="guest">Right</option></select></label><label>Preview <select id="size"><option>Mobile</option><option>Desktop</option></select></label></div>
+<div class="options"><label><input type="checkbox" id="effects" checked>Effects</label><label><input type="checkbox" id="music">Arena music</label><label><input type="checkbox" id="voice">Announcer</label></div>
+<p id="hint" role="status"></p></section><section>
+<label>Category <select id="category"></select></label><label>Animation <select id="animation"></select></label>
+<h2 id="name"></h2><label>Review <select id="status"><option>Not reviewed</option><option>Approved</option><option>Needs improvement</option><option>Rejected</option></select></label>
+<div id="ratings"></div><label>Comments<textarea id="comments" rows="4"></textarea></label><p id="totals"></p>
+<div class="options"><button id="markdown">Download Markdown</button><button id="copy">Copy report</button><button id="json">Download JSON</button><label>Import JSON <input id="import" type="file" accept=".json,application/json"></label></div>
+</section></div></main><script type="module" src="studio.js"></script></html>

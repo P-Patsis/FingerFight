@@ -34,7 +34,8 @@ export function normalizeSettings(s = {}) {
     hits: clamp(n('hits'), LIMITS.hits),
     maxFingers: clamp(n('maxFingers'), LIMITS.maxFingers),   // quicker matches: both players only use 0..maxFingers
     background,
-    music: s.music==null?arenaTrack(background):arenaTrack(Math.max(0,Math.min(MUSIC_TRACKS-1,n('music')))),
+    ...(s.musicMode==='arena'||s.musicMode==='random'||s.musicMode==='specific'?{musicMode:s.musicMode}:{}),
+    music: s.musicMode==='arena'||s.music==null?arenaTrack(background):arenaTrack(Math.max(0,Math.min(MUSIC_TRACKS-1,n('music')))),
     ...(s.continueByTurn===true?{continueByTurn:true}:{}),
     ...(s.quickRounds===true?{quickRounds:true}:{}),
     ...(s.adaptiveTimer===true?{adaptiveTimer:true}:{}),

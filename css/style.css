@@ -2581,3 +2581,36 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 .mummy-band:nth-child(n+6):nth-child(-n+10){left:9%;width:82%}
 @keyframes mummy-band{0%{opacity:0;transform:translateX(-80%) scaleX(.1) rotate(-24deg)}12%,58%{opacity:1;transform:translateX(0) scaleX(1) rotate(-6deg)}74%{opacity:1;transform:rotate(360deg) scaleX(.75)}92%,100%{opacity:0;transform:translateX(calc((var(--band) - 6)*13px)) translateY(-55px) rotate(480deg)}}
 #lobbyMain .lobby-hand-card #openHand{min-height:34px}
+
+#lobbyMain .lobby-hand-card{display:grid;gap:8px;padding:10px}
+#lobbyMain .lobby-hand-card #openHand{height:auto;min-height:34px;padding:2px 0;margin:0}
+#lobbyHandArt{margin:0}
+#lobbyHandArt canvas{width:min(100%,280px);height:clamp(130px,18dvh,155px)}
+#lobbyHandLive:not([hidden]){animation:inline-cam-open .22s ease-out}
+@keyframes inline-cam-open{from{opacity:0;transform:scaleY(.82)}to{opacity:1;transform:none}}
+#lobbyHandLive #camBox{height:clamp(190px,34dvh,310px)}
+#lobbyHandLive :is(video,canvas){object-fit:contain}
+#lobbyHandLive #camCaption{position:absolute;inset:8px auto auto 8px;z-index:2}
+#lobbyHandLive #flipBtn{inset:8px 8px auto auto;min-width:40px;min-height:40px;padding:8px}
+#flipBtn svg{width:18px;height:18px;display:block}
+#lobbyHandLive :is(#liveCount,#liveGesture,#dbgBtn){display:none}
+.lobby-hand-identity{margin-right:auto;min-width:0}
+.lobby-hand-identity small{display:block;font-size:.65rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cbbbaf}
+.cg-name{grid-template-rows:auto auto;align-content:center;gap:2px;padding:4px 0}
+.cg-name+.cg-name{border-top:1px solid #bf92514d}
+.cg-name .result-emote-player{height:clamp(42px,10dvh,82px);align-self:center}
+.cg-name>span{line-height:1.2;text-align:center}
+#over .result-custom-thumb{display:inline-grid;place-items:center;width:28px;height:28px;flex:none}
+.result-custom-thumb svg{display:block;width:100%;height:100%}
+#game[data-final-strike] :is(#top,#opponentContext,#roleLabel,#fingerRange,#timerWrap,#rangeChange,.match-hud,.fighter-chat){visibility:hidden}
+#game[data-final-strike] #bottom{z-index:8}
+#game[data-final-strike]::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 43%,#ffb44235,transparent 50%,#130815a0)}
+#game[data-final-strike]::after{content:"";position:absolute;inset:18% 0 20%;pointer-events:none;background:repeating-conic-gradient(from 10deg at 50% 45%,transparent 0deg 15deg,#ffca6d16 16deg 17deg,transparent 18deg 35deg);mask-image:radial-gradient(transparent 18%,black 55%,transparent 80%)}
+.final-combo-box{top:30%;width:min(92%,390px);border:0;background:radial-gradient(ellipse,#4e2d1de8,transparent 77%);filter:drop-shadow(0 2px 3px #120a12);z-index:11}
+.final-combo-box strong{font:900 clamp(24px,8vw,41px)/1 var(--display);letter-spacing:.035em;text-shadow:0 0 14px #b77325;margin:.15em 0}
+.combo-poses span{position:relative;display:grid;place-items:center;min-width:64px}
+.combo-poses canvas{width:64px;height:48px}
+.combo-poses span i{display:none;font-size:1.65rem;font-style:normal}
+.combo-poses span.concealed :is(canvas,b){visibility:hidden}
+.combo-poses span.concealed i{position:absolute;display:block}
+@media(prefers-reduced-motion:reduce){#lobbyHandLive:not([hidden]){animation:none}}

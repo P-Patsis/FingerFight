@@ -88,13 +88,12 @@ function applyMix(){
 }
 export const announcer={
   get style(){return voice;},
-  setStyle(value){if(Object.hasOwn(VOICES,value)){this.stop();voice=value;save('ff-voice',voice);}},
+  setStyle(value,persist=true){if(Object.hasOwn(VOICES,value)&&value!==voice){this.stop();voice=value;if(persist)save('ff-voice',voice);}},
   stop(){voiceSerial++;try{voiceSource?.stop();}catch{/* already ended */}voiceSource=null;},
   async play(call){
     const file=VOICE_RECORDINGS[voice]?.[call];
     if(!file||!allowed('announcer',call))return;
-    this.stop();
-    const version=voiceSerial,key=voice+'/'+file;
+    const version=++voiceSerial,key=voice+'/'+file;
     try{
       let buf=voiceCache.get(key);
       if(!buf){
@@ -106,6 +105,7 @@ export const announcer={
         voiceCache.set(key,buf);
       }
       if(version!==voiceSerial||background||muted||practicePaused)return;
+      if(voiceSource){audioTrace('announcer',call,'skipped-voice-busy');return;}
       const source=ctx.createBufferSource();
       source.buffer=buf;source.connect(voiceBus);
       voiceSource=source;
@@ -122,9 +122,9 @@ function applyVolume() {
 export const sfx = {
   get muted() { return muted; },
   get effectsMuted() { return effectsMuted; },
-  setEffectsMuted(value) {
+  setEffectsMuted(value,persist=true) {
     effectsMuted=!!value;
-    save('ff-effects-muted',effectsMuted?'1':'0');
+    if(persist)save('ff-effects-muted',effectsMuted?'1':'0');
     applyMix();
   },
   get volume() { return volume; },
@@ -132,7 +132,7 @@ export const sfx = {
   setLevel(key,value){if(Object.hasOwn(levels,key)){levels[key]=clamp01(value);save('ff-mix-'+key,String(levels[key]));applyMix();}},
   stopMatch(){announcer.stop();stopEffects();},
   setPracticePaused(value){practicePaused=!!value;if(value)this.stopMatch();applyMix();},
-  setMuted(m) { muted = !!m; save('ff-muted', muted ? '1' : '0'); applyVolume(); if (muted) {this.stopMatch();music.pauseSoon();} else music.resume(); },
+  setMuted(m,persist=true) { muted = !!m; if(persist)save('ff-muted', muted ? '1' : '0'); applyVolume(); if (muted) {this.stopMatch();music.pauseSoon();} else music.resume(); },
   setVolume(v) { volume = clamp01(v); save('ff-vol', String(volume)); applyVolume(); },
   unlock(interaction=false) {
     if(interaction&&!nativeFocus&&!globalThis.document?.hidden)background=false;
@@ -322,9 +322,9 @@ export const music = {
     current = { index: desired, src, gain };
   },
   get muted(){return musicMuted;},
-  setMuted(value){
+  setMuted(value,persist=true){
     musicMuted=!!value;
-    save('ff-music-muted',musicMuted?'1':'0');
+    if(persist)save('ff-music-muted',musicMuted?'1':'0');
     applyMix();
   },
   setLightning(active) {

@@ -120,3 +120,7 @@ the new display name. Match defaults are local and stored by game mode.
 Lobby customisation tiles own their shortcut footers. Round numbers and role
 instructions precede acquisition. Signature attacks own their fighter transforms,
 and Final Strike has a separate preparation interval.
+
+## 0.2.78 staging
+
+The [Animation Review Studio](https://fingerfight-stage.fingerfight-ppatsis.workers.dev/animation-preview/) uses the game rigs, scenery and animation controllers without a match, account or camera. Reviews stay in the browser until exported. Menu soundtracks follow the session arena, independently from match music preferences.
