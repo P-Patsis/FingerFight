@@ -13,7 +13,14 @@ HandCam.prototype.startCamera=async function(){
   assert.equal($('camBox').hidden,false);
  }
  this.video.videoWidth=640;this.video.videoHeight=480;this.stream={getTracks:()=>[{readyState:'live',stop(){}}]};return null;};
-HandCam.prototype.run=function(){this.running=true;this.samples=[{has:true,count:5,gesture:null,hands:[makeHand(ALL,FAN)]}];this.onFrame?.(this.samples[0]);};
+HandCam.prototype.run=function(){
+ this.running=true;
+ const frame=()=>{const sample={has:true,count:5,at:performance.now(),capturedAt:Date.now(),gesture:null,hands:[makeHand(ALL,FAN)]};
+  this.samples=[sample];this.onFrame?.(sample);};
+ frame();
+ const timer=setInterval(()=>{if(this.running)frame();else clearInterval(timer);},80);
+ timer.unref();
+};
 await import('../js/main.js');
 const image=n=>n.tagName==='IMG'?n:(n.children||[]).map(image).find(Boolean);
 test('computer practice offers both camera views, uses real overlay paths and displays a local camera snapshot',async()=>{
@@ -34,7 +41,10 @@ test('computer practice offers both camera views, uses real overlay paths and di
  const step=k=>$('settingsCard').fire('click',{target:{closest:()=>({dataset:{step:k}})}});
  step('seconds:-1');step('seconds:-1');$('startBtn').onclick();
  await until(()=>image($('bottomContent')),'own camera snapshot in practice',15000);
- assert.equal(image($('bottomContent')).src,'data:image/jpeg;base64,AAAA');
+ const revealed=image($('bottomContent'));
+ revealed.onload();
+ assert.equal(revealed.hidden,false,'the decoded photograph replaces the synthetic fallback');
+ assert.equal(revealed.src,'data:image/jpeg;base64,AAAA');
  assert.equal(peers.length,0,'local picture never needs a signaling peer');
  } finally { if(b.visible()[0]==='profile')$('custDone').onclick(); $('leaveBtn').onclick(); }
 });

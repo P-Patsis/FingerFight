@@ -607,3 +607,7 @@ Final Strike preparation begins before its separate five-second input clock.
 ### Animation review and match presentation
 
 The animation review page is staging-only and loads the same controllers as the game. Its adapter supplies local demo inputs, a review clock and independent audio toggles. Arena-specific concepts without implemented shared sequences remain clearly identified. CPU wins skip the human Final Strike challenge, and voice playback does not gate gameplay transitions.
+
+### Baseline recovery
+
+Publish staging source on a separate GitHub branch. Keep menu music scoped to the launch arena. A clean profile or invalid saved soundtrack uses Match arena for gameplay. Preserve valid explicit choices. Tests distinguish local appearance from remote media policy and retain the separate packet-level assertions.

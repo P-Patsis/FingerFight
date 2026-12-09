@@ -70,12 +70,11 @@ test('the random lobby accepts only the occupied guest seat and its room emotes'
   assert.equal($('guestPlayerRow').querySelector('.quick-emote-bubble').children.at(-1).textContent,'Hey!');
 });
 
-test('photo reveal styles are not offered against a random opponent and cannot be forced', async () => {
+test('random lobby allows local Photo + Puppet without enabling sharing', async () => {
   const modes = $('modePicker').children;
-  assert.deepEqual(modes.filter(x => !x.hidden).map(x => x.dataset.mode).sort(), ['puppet'], 'strangers see Puppet only');
-  assert.ok(modes.filter(x => x.hidden).map(x => x.dataset.mode).sort().join() === 'photo-puppet');
+  assert.deepEqual(modes.filter(x => !x.hidden).map(x => x.dataset.mode).sort(), ['photo-puppet','puppet']);
   modes.find(x => x.dataset.mode === 'photo-puppet').onclick();
-  assert.ok(['puppet', 'skeleton'].includes(modes.find(x => x.classList.contains('sel')).dataset.mode), 'the click was refused');
+  assert.equal(modes.find(x => x.classList.contains('sel')).dataset.mode,'photo-puppet');
   assert.equal($('photoRow').hidden, true);
   assert.match($('styleNote').textContent, /no camera photo is stored or sent/i);
 });

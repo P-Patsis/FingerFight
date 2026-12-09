@@ -74,25 +74,25 @@ test('a friend joins and is accepted; both get ready; the host configures the fi
 
   const click = step => $('settingsCard').fire('click', { target: { closest: () => ({ dataset: { step } }) } });
   click('hits:-1'); click('hits:-1'); click('seconds:-1'); click('seconds:-1');
-  const { music } = await import('../js/audio.js');
-  const played = []; const origArena = music.setArena.bind(music); music.setArena = i => { played.push(i); return origArena(i); };
-  $('bgPicker').children[3].onclick();
-  assert.deepEqual(sentOf(conn, 'settings').at(-1).settings, { seconds: 3, hits: 1, maxFingers: 5, background: 3, music: 3, shrink: true }, 'the arena selects its soundtrack');
-  assert.equal($('stage').className, 'bg-'+localStorage.getItem('ff-last-menu-arena'));
-  // the music is its own choice: Sci-fi background with Dojo music, then Neon music with the same background
-  $('musicPicker').children[1].onclick();
-  assert.deepEqual(sentOf(conn, 'settings').at(-1).settings, { seconds: 3, hits: 1, maxFingers: 5, background: 3, music: 1, shrink: true });
-  assert.equal($('stage').className, 'bg-'+localStorage.getItem('ff-last-menu-arena'), 'changing the music leaves the background'); assert.equal(played.at(-1), 1, 'and plays that track');
-  $('bgPicker').children[4].onclick();
-  assert.equal(sentOf(conn, 'settings').at(-1).settings.music, 4, 'selecting an arena replaces the manual soundtrack'); assert.equal(sentOf(conn, 'settings').at(-1).settings.background, 4);
-  assert.equal(globalThis.localStorage.getItem('ff-favbg'), '0', 'a lobby change is for this match only: the favourites are set in the Profile');
-  // a preset is a background together with its own music
-  $('bgPicker').children[2].onclick();$('musicPicker').children[2].onclick();
-  assert.deepEqual([sentOf(conn, 'settings').at(-1).settings.background, sentOf(conn, 'settings').at(-1).settings.music], [2, 2]);
-  assert.equal(played.at(-1), 2);
-  $('bgPicker').children[3].onclick(); $('musicPicker').children[0].onclick();
-  assert.deepEqual([sentOf(conn, 'settings').at(-1).settings.background, sentOf(conn, 'settings').at(-1).settings.music], [3, 0]);
-  music.setArena = origArena;conn.emit('data',{t:'ready',ready:true});
+  const selectTrack = (picker, id) => $(picker).children
+    .map(card => card.firstElementChild).find(button => Number(button.dataset.value)===id).onclick();
+  const current = () => sentOf(conn,'settings').at(-1).settings;
+  $('matchArenaMusic').onclick();
+  selectTrack('bgPicker',3);
+  assert.deepEqual(current(), {seconds:3,hits:1,maxFingers:5,background:3,musicMode:'arena',music:3,shrink:true});
+  selectTrack('musicPicker',1);
+  assert.equal(current().musicMode,'specific');
+  assert.equal(current().music,1);
+  selectTrack('bgPicker',4);
+  assert.equal(current().background,4);
+  assert.equal(current().music,1,'explicit soundtrack survives arena changes');
+  assert.equal($('stage').className,'bg-'+localStorage.getItem('ff-last-menu-arena'));
+  $('matchArenaMusic').onclick();
+  assert.equal(current().music,4);
+  selectTrack('bgPicker',3);
+  selectTrack('musicPicker',0);
+  assert.deepEqual([current().background,current().music],[3,0]);
+  conn.emit('data',{t:'ready',ready:true});
 });
 
 test('game 1: the host points, the guesser is right, the host loses', async () => {

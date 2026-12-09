@@ -87,7 +87,7 @@ test('flag: a Greek phone (language "el" only) shows the flag; a guest that send
 
 test('hand style: the local photo preference survives both kinds of puppet-only network match', async () => {
   const sel = () => $('modePicker').children.filter(x => x.classList.contains('sel')).map(x => x.dataset.mode);
-  assert.deepEqual(sel(), ['puppet'], 'private lobby shows the safe twin of the preference');
+  assert.deepEqual(sel(), ['photo-puppet'], 'private lobby reflects the local preference');
   $('leaveBtn').onclick();
   await until(() => b.visible()[0] === 'menu', 'menu');
   $('randomBtn').onclick();
@@ -96,12 +96,12 @@ test('hand style: the local photo preference survives both kinds of puppet-only 
   const stranger = new FakePeer(); const c = stranger.connect('ffight-r-0');
   c.on('open', () => c.send({ t: 'hello', v: 2, kind: 'random', name: 'Stranger' }));
   await until(() => b.visible()[0] === 'lobby', 'random lobby');
-  assert.deepEqual(sel(), ['puppet'], 'against a stranger the drawn twin (puppet) is shown');
+  assert.deepEqual(sel(), ['photo-puppet'], 'the random lobby still reflects the local preference');
   assert.equal(globalThis.localStorage.getItem('ff-mode'), 'photo-puppet', 'the saved choice is untouched');
   $('leaveBtn').onclick();
   await until(() => b.visible()[0] === 'menu', 'menu again');
   await $('createBtn').onclick();
   await until(() => b.visible()[0] === 'lobby', 'private lobby again');
-  assert.deepEqual(sel(), ['puppet'], 'private matchmaking continues to protect the photo preference');
+  assert.deepEqual(sel(), ['photo-puppet'], 'returning to private matchmaking preserves the local preference');
   setTimeout(() => process.exit(0), 50).unref();
 });

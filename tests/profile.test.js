@@ -133,14 +133,14 @@ test('switching photo mode keeps the current category and vertical scroll positi
 });
 
 const hostPeer = () => peers.find(p => p.id?.startsWith('ffight-p-'));
-test('private and random lobbies expose only the safe puppet option', async () => {
+test('private and random lobbies expose both local appearance choices with sharing controls hidden', async () => {
   $('nameInput').value = 'Hank';
   await $('createBtn').onclick();
   const conn = new Conn(); hostPeer().emit('connection', conn); conn.emit('open');
   conn.emit('data', { t: 'hello', v: 2, kind: 'private', name: 'Ghost' });
   $('acceptBtn').onclick();
   await until(() => b.visible()[0] === 'lobby', 'private lobby');
-  assert.deepEqual(visibleModes(), ['puppet']);
+  assert.deepEqual(visibleModes(), ['puppet','photo-puppet']);
   assert.equal($('modePicker').children.filter(x => x.classList.contains('sel')).map(x => x.dataset.mode).join(), 'puppet');
   assert.equal($('styleCard').parentElement, $('styleSlot')); assert.equal($('appCard').parentElement, $('appSlot'));
   assert.equal($('photoRow').hidden, true);
@@ -152,12 +152,11 @@ test('private and random lobbies expose only the safe puppet option', async () =
   const stranger = new FakePeer(); const c = stranger.connect('ffight-r-0');
   c.on('open', () => c.send({ t: 'hello', v: 2, kind: 'random', name: 'Stranger' }));
   await until(() => b.visible()[0] === 'lobby', 'random lobby');
-  assert.deepEqual(visibleModes(), ['puppet'], 'strangers receive Puppet only');
-  for (const x of $('modePicker').children.filter(m => !m.hidden)) assert.ok(!/photo/i.test(x.textContent + x.dataset.mode));
+  assert.deepEqual(visibleModes(), ['puppet','photo-puppet'], 'both are local appearance preferences');
   assert.equal($('photoRow').hidden, true);
-  // trying to force a photo view (the buttons are hidden, but call the handler anyway) changes nothing
+  // Changing local appearance does not expose a sharing control.
   $('modePicker').children.find(x => x.dataset.mode === 'photo-puppet').onclick();
   assert.equal(globalThis.localStorage.getItem('ff-mode'), 'photo-puppet', 'the friend choice is untouched');
-  assert.deepEqual($('modePicker').children.filter(x => x.classList.contains('sel')).map(x => x.dataset.mode), ['puppet'], 'a stranger gets the drawn twin of my photo + puppet choice');
+  assert.deepEqual($('modePicker').children.filter(x => x.classList.contains('sel')).map(x => x.dataset.mode), ['photo-puppet'], 'the local selector reflects the saved choice');
   setTimeout(() => process.exit(0), 50).unref();
 });

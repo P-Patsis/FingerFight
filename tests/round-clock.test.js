@@ -7,8 +7,9 @@ test('overdue round work catches up exactly once and skips cancelled rounds',()=
  queue.after(500,()=>events.push('snap'),()=>generation===1);queue.after(1000,()=>{events.push('next');generation++;},()=>generation===1);queue.after(1200,()=>events.push('stale'),()=>generation===1);
  now=20000;queue.flush();assert.deepEqual(events,['snap','next']);for(const fn of scheduled)fn();assert.deepEqual(events,['snap','next']);assert.equal(queue.jobs.size,0);
 });
-test('new users get arena and song, while existing choices and intentional silence are retained',()=>{
- const choices=[.8,.4];assert.deepEqual(initialFavourites(()=>null,5,5,()=>choices.shift()),{bg:4,music:2});
+test('new users match the arena soundtrack and saved values are preserved',()=>{
+ assert.deepEqual(initialFavourites(()=>null,5,5,()=>.8),{bg:4,music:-1});
+ assert.equal(initialFavourites(key=>key==='ff-favsong'?'broken':null,5,5).music,-1);
  const data={'ff-bg':'3','ff-music':'-1'};assert.deepEqual(initialFavourites(k=>data[k]??null,5,5),{bg:3,music:-1});
 });
 
