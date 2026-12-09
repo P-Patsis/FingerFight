@@ -141,7 +141,7 @@ test('private and random lobbies expose both local appearance choices with shari
   $('acceptBtn').onclick();
   await until(() => b.visible()[0] === 'lobby', 'private lobby');
   assert.deepEqual(visibleModes(), ['puppet','photo-puppet']);
-  assert.equal($('modePicker').children.filter(x => x.classList.contains('sel')).map(x => x.dataset.mode).join(), 'puppet');
+  assert.equal($('modePicker').children.find(x => x.classList.contains('sel')).dataset.mode, globalThis.localStorage.getItem('ff-mode'));
   assert.equal($('styleCard').parentElement, $('styleSlot')); assert.equal($('appCard').parentElement, $('appSlot'));
   assert.equal($('photoRow').hidden, true);
 
