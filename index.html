@@ -109,7 +109,7 @@
         <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.78-prototype</p>
+        <p>Version: 0.2.79-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
@@ -251,6 +251,10 @@
     <div class="match-settings card" id="settingsCard"><div class="match-settings-grid">
       <div id="secondsToGuess" class="set"><span>Round timer <small id="timerModeLabel">seconds</small></span>
         <div class="stepper"><button type="button" data-step="seconds:-1" class="step" aria-label="Decrease round timer">−</button><b id="valSeconds">5</b><button type="button" data-step="seconds:1" class="step" aria-label="Increase round timer">+</button></div></div>
+      <div class="set" id="rpsTimingRow" hidden>
+        <label for="rpsTiming">RPS acquisition</label>
+        <select id="rpsTiming"><option value="a">A · 4s, then 3s</option><option value="b">B · 4s, then 2s</option><option value="fixed">Fixed round timer</option></select>
+      </div><small id="rpsTimingNote" hidden>Mixed builds use the fixed round timer.</small>
       <div class="set" id="adaptiveTimerRow"><span>Adaptive round timer</span><button id="adaptiveTimerBtn" class="toggle on" type="button">On</button></div>
       <div class="set"><span>Hits to win</span>
         <div class="stepper"><button type="button" data-step="hits:-1" class="step" aria-label="Decrease hits to win">−</button><b id="valHits">2</b><button type="button" data-step="hits:1" class="step" aria-label="Increase hits to win">+</button></div></div>
@@ -372,7 +376,7 @@
       <div id="banner" role="status" aria-live="polite"></div>
       <div id="fx"></div>
       <div class="match-actor" id="localMatchEmote"><div class="fighter" id="bottomFighter"></div><button id="gameEmote" class="emote-trigger fighter-chat" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden><i></i></button><button id="fighterEmote" class="fighter-emote-trigger" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden></button></div>
-      <div class="match-actor" id="remoteMatchEmote"><div class="fighter" id="topFighter"></div></div>
+      <div class="match-actor" id="remoteMatchEmote"><div class="fighter" id="topFighter"></div><span id="cpuReaction" hidden></span></div>
     </div>
     <div id="bottom" class="panel me">
       <div class="content" id="bottomContent"></div>

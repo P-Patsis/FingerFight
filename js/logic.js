@@ -29,7 +29,7 @@ export function normalizeSettings(s = {}) {
   const n = k => (Number.isFinite(Number(s[k])) ? Math.round(Number(s[k])) : DEFAULTS[k]);
   const background=playableArena(Math.max(0,Math.min(ARENAS-1,n('background'))));
   return {
-    ...(s.gameMode==='rps'?{gameMode:'rps'}:{}),
+    ...(s.gameMode==='rps'?{gameMode:'rps',...(['a','b','fixed'].includes(s.rpsTiming)?{rpsTiming:s.rpsTiming}:{})}:{}),
     seconds: clamp(n('seconds'), LIMITS.seconds),
     hits: clamp(n('hits'), LIMITS.hits),
     maxFingers: clamp(n('maxFingers'), LIMITS.maxFingers),   // quicker matches: both players only use 0..maxFingers
@@ -57,6 +57,10 @@ export function withoutLivePacing(settings){
 export const LIVE_TIMERS = Object.freeze([6,5,5,4,4,3]);
 export function liveRoundSeconds(settings,round){
   return settings.adaptiveTimer===true ? LIVE_TIMERS[Math.min(LIVE_TIMERS.length-1,Math.max(0,round-1))] : normalizeSettings(settings).seconds;
+}
+export function standaloneRpsSeconds(settings,round){
+  if(settings.rpsTiming==='fixed')return settings.seconds;
+  return round===1?4:settings.rpsTiming==='b'?2:3;
 }
 export const SHRINK_FLOOR = 2;
 

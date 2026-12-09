@@ -17,8 +17,8 @@ android {
         applicationId "io.github.ppatsis.fingerfight"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 89
-        versionName "0.2.78-prototype"
+        versionCode 90
+        versionName "0.2.79-prototype"
         manifestPlaceholders = [ffLabel: stagingBuild ? "Finger Fight Staging" : "@string/app_name", ffScheme: stagingBuild ? "fingerfight-stage" : "fingerfight",
             ffJoinHost: stagingBuild ? "fingerfight-stage.fingerfight-ppatsis.workers.dev" : "fingerfight-api.fingerfight-ppatsis.workers.dev"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

@@ -51,18 +51,36 @@ test('practice CPU commits its own gesture, Lightning deals one hit, and normal 
   $('leaveBtn').onclick();
 });
 
-test('standalone CPU RPS advances to another RPS round',async()=>{
+for(const [mode,laterSeconds] of [['a',3],['b',2],['fixed',5]])test('standalone CPU RPS uses camera-gated '+mode+' pacing and keeps its fighter',async()=>{
   await $('computerBtn').onclick();
   $('rpsMode').onclick();
+  $('rpsTiming').value=mode;$('rpsTiming').onchange();
   await $('startBtn').onclick();
   advance(2501);
   advance(1);
   assert.equal($('roundLabel').textContent,'ROUND 1');
   assert.equal($('matchStage').classList.contains('lightning-stage'),false);
-  $('bottomContent').querySelectorAll('[data-rps]').find(b=>b.dataset.rps==='rock').onclick();
-  advance(5001);
+  const cpu=$('topFighter').innerHTML, player=$('bottomFighter').innerHTML;
+  assert.ok(cpu.includes('<svg'));
+  assert.equal($('cpuReaction').hidden,false);
+  const pick=()=>$('bottomContent').querySelectorAll('[data-rps]').find(b=>b.dataset.rps==='rock').onclick();
+  pick();
+  advance((mode==='fixed'?5000:4000)-5);
+  assert.equal($('mid').dataset.phase,'tracking');
+  advance(10);
   assert.equal($('mid').dataset.phase,'result');
-  advance(4600);
+  advance(1250);advance(1400);
+  assert.equal($('topHp').children.filter(i=>i.classList.contains('lost')).length,1);
+  advance(1500);
   assert.equal($('roundLabel').textContent,'ROUND 2');
+  assert.equal($('topFighter').innerHTML,cpu);
+  assert.equal($('bottomFighter').innerHTML,player);
+  advance(1);
+  pick();
+  advance(laterSeconds*1000-5);
+  assert.equal($('mid').dataset.phase,'tracking');
+  advance(10);
+  assert.equal($('mid').dataset.phase,'result');
   $('leaveBtn').onclick();
+  assert.equal($('cpuReaction').hidden,true);
 });

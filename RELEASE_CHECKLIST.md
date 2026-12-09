@@ -70,3 +70,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.78 studio, lobby and terminal presentation — IMPLEMENTED — UNVERIFIED on physical Android. Verify repeated front/rear switching, audible menu music matching its backdrop, full Final Strike gesture flow, CPU defeat timing, live spectator behaviour, and long names on results. P01–P04 outstanding coverage remains open.
 
 - Baseline recovery covers automated regressions. Physical menu audio, front/rear switching, gesture recognition, Final Strike, multiplayer, crossplay and remote privacy remain open. Animation reviews do not change release status.
+
+- 0.2.79 desktop layout, Computer presentation and standalone RPS pacing. Verify physical camera alignment and usability at both pacing presets, live mixed-client compatibility, and existing multiplayer and privacy checks.

@@ -611,3 +611,7 @@ The animation review page is staging-only and loads the same controllers as the 
 ### Baseline recovery
 
 Publish staging source on a separate GitHub branch. Keep menu music scoped to the launch arena. A clean profile or invalid saved soundtrack uses Match arena for gameplay. Preserve valid explicit choices. Tests distinguish local appearance from remote media policy and retain the separate packet-level assertions.
+
+### Desktop layout and standalone RPS pacing
+
+Desktop viewers use viewport bounds and retain the existing contained camera and canvas alignment. The desktop results lane starts beside the sticky identities. A remains the provisional live standalone RPS default, B is opt-in, and changing round seconds selects fixed mode. A capability flag makes mixed builds fall back to fixed pacing. Embedded Lightning, ordinary Finger Fight and Final Strike keep their own clocks. Computer appearance and personality draw independently from gameplay randomness.

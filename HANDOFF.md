@@ -310,3 +310,7 @@ Final Strike now reveals one target at a time, with a six-second challenge, 250 
 ## 0.2.78 baseline recovery
 
 The [regression recovery record](REGRESSION_RECOVERY.md) compares all 17 failures against 0.2.77 and documents the corrections. The staging source is on the dedicated development branch `staging/baseline-recovery`. Experimental animations remain external and were excluded from this assignment.
+
+## 0.2.79 desktop, Computer and RPS
+
+Use staging/desktop-cpu-rps. Test both RPS profiles on real cameras, including the two-second window. The existing camera-ready handshake sets the shared start. Mixed client builds use the configured fixed timer. The Computer rig carries through combat and results, and reactions are local presentation. Browser fixtures and clock tests cannot establish physical camera behaviour or live crossplay.

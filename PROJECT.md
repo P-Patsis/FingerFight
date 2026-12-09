@@ -124,3 +124,7 @@ and Final Strike has a separate preparation interval.
 ## 0.2.78 staging
 
 The [Animation Review Studio](https://fingerfight-stage.fingerfight-ppatsis.workers.dev/animation-preview/) uses the game rigs, scenery and animation controllers without a match, account or camera. Reviews stay in the browser until exported. Menu soundtracks follow the session arena, independently from match music preferences.
+
+## 0.2.79 staging
+
+Wide desktop matches place the two hand viewers alongside the arena. Desktop results place Round 1 directly beside the sticky player identities. Computer matches select a validated fighter preset and personality once per match. Standalone RPS offers A (4s then 3s), B (4s then 2s), and a fixed timer under Match Rules.

@@ -1,3 +1,4 @@
+import { chooseCpuPresentation, cpuReaction } from './cpu-presentation.js';
 import { COMBO_MS as FINAL_COMBO_MS, FINISH_MS, FINISHERS, comboSequence, validCombo, stableComboFrame, chooseFinisher, animateFinisher } from './final-combo.js';
 import {validCommitDigest,roundNonce,lockedValue,peerCommitDigest} from './peer-commit.js';
 import {MatchPrivacy} from './match-privacy.js';
@@ -47,7 +48,7 @@ import { unlockItem, unlockLabel, unlockProviderName } from './unlock.js';
 import { ParticleSystem } from './particles.js';
 import {
   NAME_MAX, DEFAULTS, normalizeSettings, newGame, pointerFor, other, resolveRound, applyResult,
-  sanitizeName, validGuessMsg, validReveal, validPhoto, normalizeView, viewOf, safeViewOf, isSafeView, RANDOM_SLOTS, RUDE_GESTURES, effectiveMax, effectiveMin, liveRoundSeconds, withoutLivePacing, autoCameraWanted, HIT_MS, newIdle, trackIdle, IDLE_ROUNDS, LEGACY_IDLE_ROUNDS,
+  sanitizeName, validGuessMsg, validReveal, validPhoto, normalizeView, viewOf, safeViewOf, isSafeView, RANDOM_SLOTS, RUDE_GESTURES, effectiveMax, effectiveMin, liveRoundSeconds, standaloneRpsSeconds, withoutLivePacing, autoCameraWanted, HIT_MS, newIdle, trackIdle, IDLE_ROUNDS, LEGACY_IDLE_ROUNDS,
 } from './logic.js';
 import { cleanName, uniqueName, flagEmoji, countryCode, countryFromText, isObscene } from './names.js';
 import { FIGHTER_CHOICES, FIGHTER_SHAPES, FIGHTER_HEAD_SIZES, FIGHTER_BODY_SIZES, FIGHTER_PRESETS, cleanFighterLook, fighterColors, fighterSVG, backgroundHTML, BACKGROUNDS, GESTURE_NAMES } from './fighters.js';
@@ -78,7 +79,7 @@ const PROTOCOL = 2;
 let peerNormalCommit=false;
 let peerLightningWindow=3000;
 let finalCombo=null, previousFinisher=null, signatureCleanup=null, pendingComboStart=null;
-let peerStandaloneRps=false, peerFinalCombo=false;
+let peerStandaloneRps=false, peerFinalCombo=false, peerRpsPacing=false;
 let peerLightning=false, lightningPlayed=false, lightningScored=false;
 
 // ---------------------------------------------------------------------------------------------
@@ -1506,7 +1507,7 @@ function traceSelectedTransport(room){
 function onLinkOpen() {
   matchTrace('channel-open');
   traceSelectedTransport(link);
-  if (me === 'guest') send({ t: 'hello', v: PROTOCOL, kind: matchKind, cameraClock:1,inputAck:1,idleFive:true,standaloneRps:1,finalCombo:1,lightning:2,lightningWindow:5000,normalCommit:1, skipIdle:true, name: names.guest, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), token: link?.token || undefined, pair: link?.pairProof?.() });
+  if (me === 'guest') send({ t: 'hello', v: PROTOCOL, kind: matchKind, cameraClock:1,inputAck:1,idleFive:true,standaloneRps:1,rpsPacing:1,finalCombo:1,lightning:2,lightningWindow:5000,normalCommit:1, skipIdle:true, name: names.guest, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), token: link?.token || undefined, pair: link?.pairProof?.() });
   if (me === 'host') {                                     // a connection that never says hello must not hog the room
     clearTimeout(helloTimer);
     helloTimer = setTimeout(() => { if (me === 'host' && !names.guest && !pendingGuest) link?.dropGuest(); }, 8000);
@@ -1598,7 +1599,7 @@ function withoutRoundPhoto(picture){
 function resumableFight(){
   if(!inGame||!peerInputAck||!round||!game||(game.over&&(!round.resolved||!Object.values(game.health).includes(0)))||!['guess','waiting','result'].includes(round.phase))return null;
   const {n,pointer,phase,seconds,endsAt,ticket,resolved,nextAt,inputAcknowledged,inputWaitUntil,usedTransportGrace,rps}=round;
-  return {at:Date.now(),health:{...game.health},idle:{...idle},scoreRounds,idleFive:peerIdleFive,peerLightning,peerStandaloneRps,peerNormalCommit,lightningPlayed,lightningScored,
+  return {at:Date.now(),health:{...game.health},idle:{...idle},scoreRounds,idleFive:peerIdleFive,peerLightning,peerStandaloneRps,peerRpsPacing,peerNormalCommit,lightningPlayed,lightningScored,
     ...(game.over?{terminal:true,statsDone:!!game.statsDone}:{}),
     history:fightLog.slice(-60).map(({reveal,guessMsg,...entry})=>entry.lightning?
       {...entry,players:Object.fromEntries(['host','guest'].map(side=>[side,{value:entry.players[side].value,picture:withoutRoundPhoto(entry.players[side].picture)}]))}:
@@ -1652,7 +1653,7 @@ function hostSeatFreed(reason) {
   if(inGame&&!game?.over&&continueAfterDrop(reason))return;
   const who = names.guest || 'Your opponent';
   names.guest = ''; ready = { host: false, guest: false }; pendingGuest = null; guestToken = null; netBadge('');
-  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;peerIdleFive=false;peerLightning=false;peerStandaloneRps=false;peerFinalCombo=false;peerNormalCommit=false;
+  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;peerIdleFive=false;peerLightning=false;peerStandaloneRps=false;peerRpsPacing=false;peerFinalCombo=false;peerNormalCommit=false;
   const why = reason === 'left' ? who + ' left.' : who + ' disconnected.';
   if (game?.over) {                                  // keep the result screen; the host chooses when to reopen the room
     opponentGone = true;
@@ -1664,6 +1665,7 @@ function hostSeatFreed(reason) {
 }
 
 function backToLobby(msg, keepGuest = false, keepReady = false) {
+  clearCpuReaction();
   if(practicePaused){deadlines.clear();practicePaused=false;sfx.setPracticePaused(false);$('game').classList.remove('practice-paused');}
   privacy.close();photoViews.clear();
   clearLightningUi();
@@ -1697,7 +1699,7 @@ function onReconnected() {
     advanceAfterLock(round);
     return;
   }
-  send({t:'camera-capability',cameraClock:1,inputAck:1,idleFive:true,standaloneRps:1,finalCombo:1,lightning:2,lightningWindow:5000,normalCommit:1});
+  send({t:'camera-capability',cameraClock:1,inputAck:1,idleFive:true,standaloneRps:1,rpsPacing:1,finalCombo:1,lightning:2,lightningWindow:5000,normalCommit:1});
   showBanner('RECONNECTED', '', 1200);
   send({ t: 'ready', ready: ready[me] });
   if (me !== 'host') return;
@@ -1758,11 +1760,14 @@ function restorePrivateFight(snapshot){
   if(!snapshot?.round||Date.now()-snapshot.at>RECONNECT_GRACE_MS)return false;
   const saved=snapshot.round;
   const {n,ticket,seconds,endsAt}=saved;
+  const expectedRpsSeconds=snapshot.peerRpsPacing===true?standaloneRpsSeconds(settings,n):settings.seconds;
+  const validClock=saved.rps?(settings.gameMode==='rps'?seconds===expectedRpsSeconds:[7.4,9.4].includes(seconds)):
+    Number.isInteger(seconds)&&seconds>=3&&seconds<=20;
   const terminal=saved.resolved&&snapshot.terminal&&['host','guest'].filter(side=>snapshot.health?.[side]===0).length===1;
   if(!Number.isInteger(n)||n<1||n>500||!Number.isFinite(endsAt)||typeof ticket!=='string'||ticket.length>48||
-    (saved.rps?![7.4,9.4].includes(seconds):!Number.isInteger(seconds)||seconds<3||seconds>20)||!['guess','waiting','result'].includes(saved.phase)||
+    !validClock||!['guess','waiting','result'].includes(saved.phase)||
     !['host','guest'].every(side=>Number.isInteger(snapshot.health?.[side])&&snapshot.health[side]>=(terminal?0:1)&&snapshot.health[side]<=settings.hits))return false;
-  peerInputAck=true;peerCameraClock=true;peerIdleFive=snapshot.idleFive===true;peerLightning=snapshot.peerLightning===true;peerStandaloneRps=snapshot.peerStandaloneRps===true;peerNormalCommit=snapshot.peerNormalCommit===true;
+  peerInputAck=true;peerCameraClock=true;peerIdleFive=snapshot.idleFive===true;peerLightning=snapshot.peerLightning===true;peerStandaloneRps=snapshot.peerStandaloneRps===true;peerRpsPacing=snapshot.peerRpsPacing===true;peerNormalCommit=snapshot.peerNormalCommit===true;
   startGame(snapshot);
   return true;
 }
@@ -1804,7 +1809,7 @@ async function rejoinPrivateRoom(){
     return;
   }
   enterLobby();
-  if (x.role === 'guest') { void sharePrivateContact(); send({ t: 'rejoined',cameraClock:1,inputAck:1,idleFive:true,standaloneRps:1,finalCombo:1,lightning:2,lightningWindow:5000,normalCommit:1 }); send({t:'fighter-look',fighter:fighterLook}); send({ t: 'ready', ready: ready.guest }); }
+  if (x.role === 'guest') { void sharePrivateContact(); send({ t: 'rejoined',cameraClock:1,inputAck:1,idleFive:true,standaloneRps:1,rpsPacing:1,finalCombo:1,lightning:2,lightningWindow:5000,normalCommit:1 }); send({t:'fighter-look',fighter:fighterLook}); send({ t: 'ready', ready: ready.guest }); }
   else menuMsg('');
   saveSession();
 }
@@ -1820,7 +1825,7 @@ function acceptGuest(name) {
   opponentFighter=pendingFighter;
   link?.setToken(guestToken);
   saveSession();
-  send({ t: 'welcome', v: PROTOCOL, kind: matchKind, cameraClock:1,inputAck:1,idleFive:true,standaloneRps:1,finalCombo:1,lightning:2,lightningWindow:5000,normalCommit:1, skipIdle:skipPrivateIdle, name: names.host, yourName: name, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), settings, ready: ready.host, pair: link?.pairProof?.() });
+  send({ t: 'welcome', v: PROTOCOL, kind: matchKind, cameraClock:1,inputAck:1,idleFive:true,standaloneRps:1,rpsPacing:1,finalCombo:1,lightning:2,lightningWindow:5000,normalCommit:1, skipIdle:skipPrivateIdle, name: names.host, yourName: name, flag: myFlag(), ...(Object.keys(fighterLook).length?{fighter:fighterLook}:{}), settings, ready: ready.host, pair: link?.pairProof?.() });
   hostWaiter?.(true);
   void sharePrivateContact();refreshMatchFriends();
   renderLobby();
@@ -1873,8 +1878,8 @@ function onMessage(m) {
       }
       break;
     case 'rejoined':
-      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerFinalCombo=m.finalCombo===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;
-      send({t:'camera-capability',cameraClock:1,inputAck:1,idleFive:true,standaloneRps:1,finalCombo:1,lightning:2,lightningWindow:5000,normalCommit:1});
+      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerRpsPacing=m.rpsPacing===1;peerFinalCombo=m.finalCombo===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;
+      send({t:'camera-capability',cameraClock:1,inputAck:1,idleFive:true,standaloneRps:1,rpsPacing:1,finalCombo:1,lightning:2,lightningWindow:5000,normalCommit:1});
       send({t:'fighter-look',fighter:fighterLook});
       void sharePrivateContact();                                // host: the guest reloaded their page, so their side of any fight is gone
       if (me === 'host' && inGame && !game?.over) { send({ t: 'abort' }); backToLobby('The fight was cancelled because ' + (names.guest || 'your opponent') + ' reloaded their page. Press ready to start again.', true); }
@@ -1896,7 +1901,7 @@ function onMessage(m) {
       clearTimeout(helloTimer);
       guestToken = validToken(m.token) ? m.token : null;
       skipPrivateIdle=matchKind==='private'&&m.skipIdle===true;
-      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerFinalCombo=m.finalCombo===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;
+      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerRpsPacing=m.rpsPacing===1;peerFinalCombo=m.finalCombo===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;
       pendingFlag = m.flag;
       pendingFighter=cleanFighterLook(m.fighter);
       if (matchKind === 'private') { pendingGuest = cleanName(m.name); renderLobby(); $('joinPrompt').scrollIntoView?.({block:'nearest'}); }
@@ -1905,7 +1910,7 @@ function onMessage(m) {
     case 'welcome':                                 // guest: accepted; here are the host's details
       if (me !== 'guest' || m.kind !== matchKind) break;
       skipPrivateIdle=matchKind==='private'&&m.skipIdle===true;
-      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerFinalCombo=m.finalCombo===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;
+      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerRpsPacing=m.rpsPacing===1;peerFinalCombo=m.finalCombo===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;
       names.host = cleanName(m.name);
       if (typeof m.yourName === 'string') names.guest = cleanName(m.yourName, 20);       // the host may have numbered us ("Pano (2)")
       flags.host = countryCode(m.flag);
@@ -1950,7 +1955,7 @@ function onMessage(m) {
       if(me==='host'&&inGame&&game&&!game.over&&Number.isInteger(m.n)&&m.n===game.round+1&&(!round||round.resolved&&(!round.synced||Date.now()>=round.nextAt)))nextRound();
       break;
     case 'camera-capability':
-      if(!inGame&&names.host&&names.guest){peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerFinalCombo=m.finalCombo===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;}
+      if(!inGame&&names.host&&names.guest){peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerRpsPacing=m.rpsPacing===1;peerFinalCombo=m.finalCombo===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;if(currentScreen==='lobby')renderLobby();}
       break;
     case 'camera-ready':
       if(me==='host'&&round?.synced&&round.phase==='intro'&&m.n===round.n&&m.ticket===round.ticket&&!round.peerReady){
@@ -2298,11 +2303,16 @@ function renderLobby() {
     $(id).setAttribute('aria-pressed',String(selected));
   }
   $('secondsToGuess').hidden=week;
+  const pacingSupported=matchKind==='computer'||!names[other(me)]||peerRpsPacing;
+  $('rpsTimingRow').hidden=!rps||week;
+  $('rpsTiming').disabled=!canEdit||!pacingSupported;
+  $('rpsTiming').value=pacingSupported?(settings.rpsTiming||'a'):'fixed';
+  $('rpsTimingNote').hidden=!rps||week||pacingSupported;
   $('adaptiveTimerRow').hidden=rps||week;
   $('adaptiveTimerBtn').disabled=!canEdit;
   $('adaptiveTimerBtn').textContent=settings.adaptiveTimer?'On':'Off';
   $('adaptiveTimerBtn').classList.toggle('on',!!settings.adaptiveTimer);
-  $('timerModeLabel').textContent=settings.adaptiveTimer?'adaptive · 6 to 3 seconds':'seconds';
+  $('timerModeLabel').textContent=rps&&pacingSupported&&settings.rpsTiming!=='fixed'?'seconds · fixed mode':settings.adaptiveTimer?'adaptive · 6 to 3 seconds':'seconds';
   $('playerActions').hidden=false;
   $('randomNote').hidden = !random;
   $('nameHost').textContent = labelOf('host') || '-';
@@ -2341,7 +2351,7 @@ function renderLobby() {
   renderTileStars();
   filterFavouriteTiles('Arena',$('bgPicker'));filterFavouriteTiles('Music',$('musicPicker'));
   for(const kind of ['Arena','Music'])$('roll'+kind).disabled=!canEdit;
-  $('rulesSummary').textContent=rps?['Rock Paper Scissors',week?'Turn-based':'Live',...(week?[]:[settings.seconds+'s']),settings.hits+' hits'].join(' · '):[week?'Turn-based':settings.adaptiveTimer?'Live · adaptive timer':`Live · ${settings.seconds}s`,`${settings.hits} ${settings.hits===1?'hit':'hits'}`,`${settings.maxFingers} fingers`,settings.shrink?'Progressive':'Fixed'].join(' · ');
+  $('rulesSummary').textContent=rps?['Rock Paper Scissors',week?'Turn-based':'Live',...(week?[]:[pacingSupported&&settings.rpsTiming!=='fixed'?'4s → '+standaloneRpsSeconds(settings,2)+'s':settings.seconds+'s']),settings.hits+' hits'].join(' · '):[week?'Turn-based':settings.adaptiveTimer?'Live · adaptive timer':`Live · ${settings.seconds}s`,`${settings.hits} ${settings.hits===1?'hit':'hits'}`,`${settings.maxFingers} fingers`,settings.shrink?'Progressive':'Fixed'].join(' · ');
   $('arenaPickSummary').textContent=BACKGROUNDS[settings.background];
   $('musicPickSummary').textContent=(settings.musicMode==='arena'?'Match arena · ':settings.musicMode==='random'?'Random · ':'')+TRACK_NAMES[settings.music];
   $('matchArenaMusic').disabled=$('randomMatchMusic').disabled=!canEdit;
@@ -2396,13 +2406,19 @@ $('settingsCard').addEventListener('click', e => {
   const step = e.target.closest?.('[data-step]');
   if (!step) return;
   const [key, delta] = step.dataset.step.split(':');
-  const next=normalizeSettings({...settings,[key]:settings[key]+Number(delta),...(key==='seconds'?{adaptiveTimer:false}:{})});
-  if(next[key]===settings[key]&&next.adaptiveTimer===settings.adaptiveTimer)return;
+  const next=normalizeSettings({...settings,[key]:settings[key]+Number(delta),...(key==='seconds'?{adaptiveTimer:false,...(settings.gameMode==='rps'?{rpsTiming:'fixed'}:{})}:{})});
+  if(next[key]===settings[key]&&next.adaptiveTimer===settings.adaptiveTimer&&next.rpsTiming===settings.rpsTiming)return;
   settings=next;
   invalidateReady();send({ t: 'settings', settings });
   saveTurnRoomSettings();
   renderLobby();
 });
+$('rpsTiming').onchange=()=>{
+  if(me!=='host'||matchKind==='random'||settings.gameMode!=='rps'||turnBasedDraft||
+    matchKind!=='computer'&&names[other(me)]&&!peerRpsPacing)return;
+  settings=normalizeSettings({...settings,rpsTiming:$('rpsTiming').value});
+  invalidateReady();send({t:'settings',settings});renderLobby();
+};
 $('adaptiveTimerBtn').onclick=()=>{
   if(me!=='host'||matchKind==='random')return;
   settings=normalizeSettings({...settings,adaptiveTimer:!settings.adaptiveTimer});
@@ -3994,6 +4010,29 @@ function adoptTrackedMatch(id){
     if(link!==room||game!==currentGame)return;serverMatchId=id;friendOpponentId=record.host;serverMatchUsed=!!game;preparePhotoSession();saveSession();if(!inGame)renderLobby();
   }).catch(()=>{});
 }
+let cpuPresentation;
+let cpuReactionTimer;
+function clearCpuReaction(){
+  clearTimeout(cpuReactionTimer);
+  const badge=$('cpuReaction');
+  badge.hidden=true;
+  badge.textContent='';
+}
+function showCpuReaction(event){
+  clearCpuReaction();
+  if(matchKind!=='computer'||!cpuPresentation||!inGame||practicePaused||appInBackground())return;
+  const text=cpuReaction(cpuPresentation.personality,event);
+  if(!text)return;
+  const badge=$('cpuReaction');
+  badge.textContent=text;
+  badge.hidden=false;
+  cpuReactionTimer=setTimeout(clearCpuReaction,1050);
+}
+function reactToCpuOutcome(result){
+  if(result.target)showCpuReaction(result.target===me?'attack':'hit');
+  else if(result.reason==='miss'||result.move==='Clash')showCpuReaction('draw');
+}
+
 function startGame(restored=null) {
   closePlayerReport();
   music.preloadLightning();
@@ -4014,7 +4053,13 @@ function startGame(restored=null) {
     }
     idle=restored.idle||newIdle();
   }
-  if(matchKind==='computer')computer?.start();
+  clearCpuReaction();
+  if(matchKind==='computer'){
+    computer?.start();
+    cpuPresentation=chooseCpuPresentation(cpuPresentation?.preset);
+    opponentFighter=cpuPresentation.look;
+    $('topName').title='Computer · '+cpuPresentation.personality;
+  }else $('topName').title='';
   round = null;
   lightningPlayed=!!restored?.lightningPlayed;lightningScored=!!restored?.lightningScored;
   lastMatchMax=restored?.round.rps?effectiveMax(settings,game.round):null;
@@ -4195,7 +4240,7 @@ function beginRound(n,clock={}){
   token++;
   clearLightningUi();
   game.round=n;
-  if(matchKind==='computer')computer?.begin(n,settings);
+  if(matchKind==='computer'){computer?.begin(n,settings);showCpuReaction('think');}
   const pointer=pointerFor(n),synced=usesCameraClock();
   const seconds=synced?liveRoundSeconds(settings,n):settings.seconds;
   round={n,pointer,seconds,synced,ticket:clock.ticket,sent:clock.sent,received:Date.now(),
@@ -4303,10 +4348,11 @@ function lightningInstructions(){
 
 function beginLightning(n,message){
   token++;
-  const windowMs=settings.gameMode==='rps'?settings.seconds*1000:matchKind==='computer'||message.window===5000?SHOOT_MS:3000;
+  const windowMs=settings.gameMode==='rps'?(matchKind==='computer'||peerRpsPacing?standaloneRpsSeconds(settings,n):settings.seconds)*1000:matchKind==='computer'||message.window===5000?SHOOT_MS:3000;
   round={n,pointer:pointerFor(n),seconds:windowMs/1000+(settings.gameMode==='rps'?0:(EXPLAIN_MS+CHANT_MS)/1000),synced:true,ticket:message.ticket,sent:message.sent,received:Date.now(),
     phase:'intro',presentationUntil:Date.now()+(settings.gameMode==='rps'?0:WARNING_MS),rps:{}};
   if(matchKind==='computer'){
+    showCpuReaction('think');
     const value=computer.lightning();
     round.rps.cpu={value,picture:lightningPuppet(value,computer?.skin||'cartoon')};
   }
@@ -4587,6 +4633,7 @@ function resolveLightning(active){
 }
 
 function playLightning(result,before){
+  reactToCpuOutcome(result);
   if(game?.over)matchTrace('decisive-attack-started');
   const stage=$('matchStage');
   const a=result.winner?fighterEl(result.winner):null;
@@ -5056,7 +5103,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.78-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.79-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';
@@ -5478,6 +5525,7 @@ function spark(side, strong, damage) {
 }
 
 function playResult(result, reveal, before) {
+  reactToCpuOutcome(result);
   if(game?.over&&result.target)matchTrace('decisive-attack-started');
   if (!result.target) {
     finishRound(round.synced?2100:2800);
@@ -5779,6 +5827,7 @@ function receiveFinalCombo(message){
 
 function afterWinningHit(){
   if(!inGame||!game?.over||game.finalComboDone)return;
+  clearCpuReaction();
   game.finalComboDone=true;
   matchTrace('decisive-attack-completed');
   endOfMatch(game.winner===me);
@@ -5796,6 +5845,7 @@ function afterWinningHit(){
 }
 
 function knockout() {
+  clearCpuReaction();
   matchTrace('knockout-presentation-started');
   clearFinalCombo();
   signatureCleanup?.();signatureCleanup=null;
@@ -5873,6 +5923,7 @@ $('againBtn').onclick = () => {
 // Reset
 // ---------------------------------------------------------------------------------------------
 function resetAll() {
+  clearCpuReaction();
   clearFinalCombo();
   signatureCleanup?.();signatureCleanup=null;
   closePlayerReport();
@@ -5880,7 +5931,7 @@ function resetAll() {
   privacy.close();photoViews.clear();
   quickEmotes.reset();
   clearLightningUi();
-  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;peerIdleFive=false;peerLightning=false;peerStandaloneRps=false;peerFinalCombo=false;peerNormalCommit=false;
+  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;peerIdleFive=false;peerLightning=false;peerStandaloneRps=false;peerRpsPacing=false;peerFinalCombo=false;peerNormalCommit=false;
   peerContactCard=null;myContactCard=null;matchFriends.clear();friendInvites.reset();
   serverMatchId=null;friendOpponentId=null;serverMatchUsed=false;serverStartBusy=false;
   $('matchRecordStatus').hidden=true;$('matchRecordStatus').textContent='';
@@ -6093,6 +6144,7 @@ $('gesturePractice').onclick=async()=>{
 };
 
 const camOff = () => {
+  clearCpuReaction();
   if(finalCombo){if(game?.winner===me)comboPacket('end');endFinalCombo();}
   closeGesturePractice?.();
   privacy.close();

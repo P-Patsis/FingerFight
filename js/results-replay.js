@@ -51,7 +51,8 @@ export class ResultsReplay {
     const first=this.cards[0],last=this.cards.at(-1);
     const labelWidth=this.scroller.querySelector?.('.cg-lab')?.offsetWidth||(first.offsetLeft||0);
     const lane=this.scroller.clientWidth-labelWidth;
-    const lead=Math.max(0,(lane-(first.offsetWidth||0)-14)/2);
+    const leading=globalThis.getComputedStyle?.(this.scroller).getPropertyValue('--replay-leading-align').trim()==='1';
+    const lead=leading?0:Math.max(0,(lane-(first.offsetWidth||0)-14)/2);
     this.scroller.style.setProperty?.('--replay-lead',lead+'px');
     const tail=Math.max(0,lane-lead-(last.offsetWidth||0)-14);
     this.scroller.style.setProperty?.('--replay-tail',tail+'px');
