@@ -2618,7 +2618,7 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 #rpsTiming{max-width:100%;background:#211728;color:#ffe4ad;border:1px solid #866342;border-radius:7px;padding:6px}
 #cpuReaction{position:absolute;bottom:calc(17px + var(--fighter-height)*.76);right:0;z-index:8;max-width:100%;width:max-content;padding:3px 6px;border-radius:6px;background:#201726ed;color:#ffdda0;font:650 11px/1.15 system-ui;text-align:center;pointer-events:none}
 #matchStage:has(#banner:not(:empty)) #cpuReaction{bottom:12px}
-@media (min-width: 1000px) and (min-aspect-ratio: 4/3) {
+@media (min-width: 1000px) and (min-aspect-ratio: 4/3), (orientation: landscape) and (max-height: 550px) and (min-width: 640px) {
   body:not(.animation-studio-arena) #game.screen{
     --desktop-view:min(400px,26vw,62dvh);
     --desktop-fighter-height:min(260px,36dvh);
@@ -2642,6 +2642,47 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
     grid-row:2;grid-column:2;align-self:center;height:min(460px,78dvh);
     --fighter-height:min(var(--desktop-fighter-height),68cqw);
   }
+}
+@media (min-width: 1000px) and (min-aspect-ratio: 4/3){
   #over .collage{width:min(100%,1050px);--replay-leading-align:1}
   #over .cg-col{width:clamp(225px,23vw,320px)}
+}
+
+/* Viewport profiles share the same game DOM and camera surface. */
+#game #camCaption{overflow-wrap:anywhere;pointer-events:none}
+#game #camBox:has(#cameraRetry:not([hidden])) #camCaption{bottom:44px;padding:5px 7px;background:#120d19e8;z-index:4}
+#cameraRetry{position:absolute;bottom:8px;left:8px;z-index:4}
+#game #matchStage:has(#banner.lightning-move:not(:empty)) .match-hud,
+#game #matchStage:has(#banner.lightning-reveal:not(:empty)) .match-hud{visibility:hidden}
+@media (max-width: 699px) and (orientation: portrait){
+  #game.screen{--hand-window:clamp(103px,20dvh,166px)}
+}
+@media (orientation: landscape) and (max-height: 550px){
+  body:not(.animation-studio-arena) #game.screen{--desktop-view:clamp(110px,33dvh,200px);--hand-window:clamp(72px,22dvh,125px)}
+  #game .match-context{padding:4px 7px}
+}
+@media (min-width: 700px) and (max-width: 999px){
+  #game.screen{--hand-window:clamp(130px,19dvh,185px)}
+  #lobbyMain{width:min(100%,540px)}
+}
+@media (min-width: 1000px) and (min-aspect-ratio: 4/3), (orientation: landscape) and (max-height: 550px) and (min-width: 640px){
+  body:not(.animation-studio-arena) #game :is(#top,#bottom){
+    display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--desktop-view) clamp(66px,12dvh,100px);
+    gap:8px;align-self:center;align-items:start;margin-block:0
+  }
+  body:not(.animation-studio-arena) #game .match-context{align-self:start;max-height:100%}
+  body:not(.animation-studio-arena) #game #matchStage{--match-timer-offset:68px}
+}
+@media (min-width: 1000px){
+  #menu > :is(.menu-actions,.menu-dock){width:min(100%,460px)}
+  #menu > .menu-actions .btn{font-size:clamp(17px,1.5vw,23px);min-height:44px}
+  #menu > .menu-duel:not([data-arena="4"]){width:min(92vw,1100px)}
+  #lobbyMain{width:min(100%,610px)}
+  #lobbyMain :is(.lobby-summary,.lobby-tile,.lobby-hand-card){font-size:clamp(14px,1.35vw,18px)}
+  #game .match-context{font-size:clamp(14px,1.4vw,19px)}
+  #game .pname{max-width:100%;font-size:clamp(16px,1.5vw,23px)}
+  #over .cg-cap{font-size:14px}
+}
+@media (hover:hover) and (pointer:fine){
+  #cameraRetry:hover{filter:brightness(1.15)}
 }

@@ -95,3 +95,78 @@ test('if the camera ends by itself (permission revoked, unplugged) the game is t
   assert.equal(cam.cameraOn, false);
   assert.equal(video.srcObject, null);
 });
+
+test('a stalled video clears the old pose, releases the stream and invalidates scheduled inference',async t=>{
+  const {cam,video}=fakeCamera();
+  const callbacks=[];
+  t.mock.method(performance,'now',()=>clock);
+  const previous=globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame=callback=>callbacks.push(callback);
+  t.after(()=>{globalThis.requestAnimationFrame=previous;});
+  let clock=10,inferences=0,clears=0;
+  cam.ctx.clearRect=()=>{clears++;};
+  cam.landmarker={detectForVideo(){inferences++;return {landmarks:[]};}};
+  video.readyState=2;video.currentTime=1;
+  await cam.startCamera();
+  const failures=[],events=[];
+  cam.onFailure=stage=>failures.push(stage);
+  cam.onDiagnostic=event=>events.push(event);
+  cam.run();cam.run();
+  assert.equal(inferences,1);
+  assert.equal(callbacks.length,1);
+  clock+=2600;callbacks.shift()();
+  assert.deepEqual(failures,['frame-stall']);
+  assert.equal(cam.cameraOn,false);
+  assert.equal(cam.running,false);
+  assert.deepEqual(cam.samples,[]);
+  assert.ok(clears>=2);
+  assert.deepEqual(events.map(e=>e.stage),['frame-stall']);
+});
+
+test('a stopped camera cannot reopen in a delayed switch enumeration',async()=>{
+  const {cam}=fakeCamera();
+  await cam.startCamera();
+  let finishEnumeration, attempts=0;
+  navigator.mediaDevices.getUserMedia=async()=>{attempts++;throw Object.assign(Error(),{name:'NotFoundError'});};
+  navigator.mediaDevices.enumerateDevices=()=>new Promise(resolve=>{finishEnumeration=resolve;});
+  const switching=cam.flip();
+  while(!finishEnumeration)await Promise.resolve();
+  cam.release();
+  finishEnumeration([{kind:'videoinput',deviceId:'alternate'}]);
+  assert.equal(await switching,'cancelled');
+  assert.equal(attempts,1);
+  assert.equal(cam.cameraOn,false);
+});
+
+test('a GPU WASM abort falls back once and resumes frames without opening a new stream',async t=>{
+  const {cam,video}=fakeCamera();
+  const callbacks=[];
+  const previous=globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame=callback=>callbacks.push(callback);
+  t.after(()=>{globalThis.requestAnimationFrame=previous;cam.release();});
+  t.mock.timers.enable({apis:['setTimeout']});
+  let closed=0,created=0,frames=0;
+  cam.delegate='GPU';
+  cam.landmarker={detectForVideo(){throw Error('RuntimeError: Aborted()');},close(){closed++;}};
+  cam.make=async delegate=>{
+    assert.equal(delegate,'CPU');created++;
+    return {detectForVideo:()=>({landmarks:[]})};
+  };
+  let diagnostic;
+  cam.onDiagnostic=event=>{if(event.stage==='gpu-fallback')diagnostic=event;};
+  cam.onFrame=()=>frames++;
+  video.readyState=2;video.currentTime=1;
+  await cam.startCamera();
+  const stream=cam.stream;
+  cam.run();
+  await cam.pendingCpu;
+  t.mock.timers.tick(250);
+  video.currentTime=2;
+  callbacks.shift()();
+  assert.equal(closed,1);
+  assert.equal(created,1);
+  assert.equal(frames,1);
+  assert.equal(cam.stream,stream);
+  assert.equal(diagnostic.code,'wasm-abort');
+  assert.equal(diagnostic.delegate,'GPU');
+});

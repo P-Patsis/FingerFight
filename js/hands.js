@@ -20,7 +20,7 @@ const CONN = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5
   [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
 const SAMPLES = 40;         // frames kept for the snap (TUNING.frames of them vote)
 const PHOTO_WIDTH = 240;
-const MAX_BAD_FRAMES = 40;    // consecutive failing frames before the tracking loop gives up and says so
+const MAX_BAD_FRAMES = 5;    // consecutive failing frames before the tracking loop gives up and says so
 
 function imagePoints(hand,w,h,mirror=false){
   return hand.map(p=>({x:(mirror?1-p.x:p.x)*w,y:p.y*h,
@@ -60,14 +60,17 @@ export class HandCam {
     this.onFrame = null;
     this.onError = null;       // called (once per distinct message) if the tracking loop throws: the failure must be visible, not a silent freeze
     this.onLost = null;        // called if the camera stops by itself (permission revoked, another app took it, unplugged)
+    this.releaseId=0;
     this.gen = 0;              // bumped by every start/stop, so a camera that arrives after it was cancelled is switched off again
     this.debug = false;        // when true, every sample also carries the raw numbers behind the decision
     this.fps = 0; this.frameTimes = [];
     this.timing = { detect: 0, draw: 0 };   // milliseconds per frame (smoothed): where the frame time goes, shown in the debug panel
     this.delegate = null; this.make = null; this.backoffMs = 250;
+    this.onDiagnostic=null; this.onFailure=null;
   }
 
   async load() {
+    if(this.pendingCpu)await this.pendingCpu;
     if(this.landmarker)return;
     if(!this.loading)this.loading=this.#load().finally(()=>{this.loading=null;});
     return this.loading;
@@ -84,15 +87,28 @@ export class HandCam {
   /** Some desktop GPUs create the GPU delegate fine and then fail on the first frame: switch to the CPU delegate once. */
   async #fallbackToCpu() {
     if (this.delegate !== 'GPU' || !this.make) return false;
+    this.invalidateTracker();
     this.delegate = 'CPU';
-    try { this.landmarker?.close?.(); } catch { /* ignore */ }
     this.landmarker = await this.make('CPU');
     return true;
   }
 
+  invalidateTracker() {
+    try { this.landmarker?.close?.(); } catch { /* A broken WASM runtime may also fail on close. */ }
+    this.landmarker=null;
+  }
+
+  diagnose(stage,error,elapsedMs=0) {
+    const code=String(error?.message||'').includes('Aborted')?'wasm-abort':
+      ['NotAllowedError','NotReadableError','NotFoundError','AbortError'].includes(error?.name)?error.name:
+      error?'other':'none';
+    this.onDiagnostic?.({stage,code,delegate:this.delegate||'none',elapsedMs,
+      width:this.video.videoWidth||0,height:this.video.videoHeight||0,readyState:this.video.readyState||0});
+  }
+
   /** @returns {Promise<string|null>} an error message, or null when the camera is running */
   async startCamera({playback=true}={}) {
-    if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+    this.stopCamera();
     if (!navigator.mediaDevices?.getUserMedia) return 'The camera needs a secure page (https, or localhost).';
     const gen = ++this.gen;
     let stream;
@@ -100,9 +116,11 @@ export class HandCam {
       stream = await navigator.mediaDevices.getUserMedia({
         video: { ...this.#videoConstraint(), width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30 } }, audio: false });   // the model looks at a 256 px picture anyway: a smaller frame is cheaper to copy and draw
     } catch (e) {
+      if(gen!==this.gen)return 'cancelled';
+      this.diagnose('acquire',e);
       return e.name === 'NotAllowedError' || e.name === 'SecurityError'
         ? 'Camera permission denied. Allow camera access for Finger Fight in your settings, then try again.'
-        : 'Could not open the camera (' + e.name + (e.message ? ': ' + e.message : '') + ').';
+        : 'Could not open the camera. Check that it is available and try again.';
     }
     if (gen !== this.gen) {                    // released (or restarted) while the permission prompt / camera start was pending
       try { stream.getTracks().forEach(t => t.stop()); } catch { /* ignore */ }
@@ -111,13 +129,13 @@ export class HandCam {
     this.stream = stream;
     if(!playback)return null;
     for (const t of stream.getVideoTracks?.() || stream.getTracks()) {
-      t.addEventListener?.('ended', () => { if (this.stream === stream) { this.stopCamera(); this.pause(); this.onLost?.(); } });
+      t.addEventListener?.('ended', () => { if (this.stream === stream) { this.diagnose('track-ended'); this.stopCamera(); this.pause(); this.onLost?.(); } });
     }
     this.video.srcObject = this.stream;
     try { await this.video.play(); } catch (e) {
       if (gen !== this.gen) return 'cancelled';
-      this.stopCamera();
-      return 'The camera opened but the video would not start (' + (e?.name || 'Error') + (e?.message ? ': ' + e.message : '') + ').';
+      this.diagnose('playback',e);this.stopCamera();
+      return 'The camera opened but video playback failed. Try again.';
     }
     if (gen !== this.gen) return 'cancelled';
     const real = stream.getVideoTracks?.()[0]?.getSettings?.().facingMode;     // what the browser really gave us
@@ -140,15 +158,19 @@ export class HandCam {
     if (this.flipping) return null;
     if (!this.stream) return 'The camera is off.';
     this.flipping = true;
+    const releaseId=this.releaseId;
     const before = { facing: this.facing, deviceId: this.deviceId };
     const curId = this.stream.getVideoTracks?.()[0]?.getSettings?.().deviceId;
     const want = this.facing === 'user' ? 'environment' : 'user';
     this.cloak.clear(); // a different camera must never reuse the previous scene's background
     try {
       this.deviceId = null; this.facing = want;
-      let err = await this.#tryFacing();
+      let err=await this.#tryFacing();
+      if(this.releaseId!==releaseId)return 'cancelled';
       if (err && err !== 'cancelled' && navigator.mediaDevices.enumerateDevices) {   // the browser ignored facingMode: pick another camera by id
+        const enumeration=this.gen;
         const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId && d.deviceId !== curId);
+        if(this.gen!==enumeration)return 'cancelled';
         if (cams.length) { this.deviceId = cams[0].deviceId; this.facing = want; err = await this.startCamera(); }
       }
       if (err && err !== 'cancelled') {                                       // nothing worked: go back to the camera that was working
@@ -171,18 +193,22 @@ export class HandCam {
     const runId=this.runId=(this.runId||0)+1;
     this.lastTime=-1;
     this.samples = [];
+    let lastFrame=performance.now(),lastInference=lastFrame;
     const step = () => {
       const v = this.video;
       if (v.readyState >= 2 && v.videoWidth>0 && v.videoHeight>0 && v.currentTime !== this.lastTime) {
         this.lastTime = v.currentTime;
+        lastFrame=performance.now();
         if (this.canvas.width !== v.videoWidth || this.canvas.height !== v.videoHeight) { this.canvas.width = v.videoWidth; this.canvas.height = v.videoHeight; }
         const capturedAt = Date.now();
         const capturedMono = performance.now();
         const t0 = performance.now();
         let res;
         try { res = this.landmarker.detectForVideo(v, t0); } catch (e) {
-          if (this.pendingCpu) throw e;
-          this.pendingCpu = this.#fallbackToCpu().finally(() => { this.pendingCpu = null; }).catch(() => {});   // retried on the next frame with the CPU delegate
+          if (this.delegate==='GPU'&&!this.pendingCpu){
+            this.diagnose('gpu-fallback',e);
+            this.pendingCpu=this.#fallbackToCpu().catch(error=>this.diagnose('tracker-load',error)).finally(()=>{this.pendingCpu=null;});
+          }   // retried on the next frame with the CPU delegate
           throw e;
         }
         const t1 = performance.now();
@@ -224,27 +250,32 @@ export class HandCam {
         s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds);
         const t2 = performance.now();
         this.timing = { detect: this.timing.detect * 0.8 + (t1 - t0) * 0.2, draw: this.timing.draw * 0.8 + (t2 - t1) * 0.2 };
+        lastInference=t2;
         s.timing = this.timing;
         this.onFrame?.(s);
       }
     };
-    let lastErr = '', bad = 0;
-    const loop = () => {
-      if (!this.running || this.runId!==runId) return;
-      let wait = 0;
-      if (this.pendingCpu) wait = 50;        // the CPU delegate is being prepared
-      else try { step(); bad = 0; } catch (e) {   // one bad frame (or a model hiccup) must not stop the tracking for good ...
-        const msg = (e?.name && e.name !== 'Error' ? e.name + ': ' : '') + String(e?.message || e);
-        if (msg !== lastErr) { lastErr = msg; try { this.onError?.(msg); } catch { /* ignore */ } }
-        bad++;
-        if (bad >= MAX_BAD_FRAMES) {         // ... but an error on EVERY frame must not spin the page forever
-          this.running = false;
-          try { this.onError?.(lastErr + ' (tracking stopped after repeated errors; reload the page)'); } catch { /* ignore */ }
-          return;
-        }
-        wait = bad > 3 ? this.backoffMs : 0;            // back off while it keeps failing
+    let bad=0;
+    const fail=(stage,error,elapsed)=>{
+      this.diagnose(stage,error,elapsed);
+      this.pause();
+      if(stage==='frame-stall')this.stopCamera();
+      else if(!this.pendingCpu)this.invalidateTracker();
+      if(this.onFailure)this.onFailure(stage);
+      else this.onError?.('Hand tracking stopped. Retry the camera.');
+    };
+    const loop=()=>{
+      if(!this.running||this.runId!==runId)return;
+      const now=performance.now();
+      if(this.flipping||globalThis.document?.hidden){lastFrame=lastInference=now;}
+      else if(now-lastFrame>2500&&!this.pendingCpu){fail('frame-stall',null,now-lastFrame);return;}
+      else if(now-lastInference>8000){fail('inference-stall',null,now-lastInference);return;}
+      else if(!this.pendingCpu)try{step();bad=0;}catch(error){
+        if(!bad)this.diagnose('inference',error,now-lastInference);
+        if(++bad>=MAX_BAD_FRAMES){fail('tracker-stopped',error,now-lastInference);return;}
       }
-      if (wait) setTimeout(() => requestAnimationFrame(loop), wait); else requestAnimationFrame(loop);
+      if(this.pendingCpu||bad)setTimeout(()=>requestAnimationFrame(loop),this.backoffMs);
+      else requestAnimationFrame(loop);
     };
     loop();
   }
@@ -345,6 +376,7 @@ export class HandCam {
     this.cloak.clear();
     this.comic.clear();
     this.particles.clear(); this.lastPaint = 0; this.lastDraw = 0; this.lastPts = null;
+    this.samples=[];this.hd=[];
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
@@ -358,6 +390,7 @@ export class HandCam {
 
   /** Pause + camera off + forget the frames. The camera is opened again (startCamera) only for the next guess window. */
   release() {
+    this.releaseId++;
     this.setMatchPreview(false);
     this.pause();
     this.stopCamera();

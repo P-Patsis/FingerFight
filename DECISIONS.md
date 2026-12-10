@@ -615,3 +615,7 @@ Publish staging source on a separate GitHub branch. Keep menu music scoped to th
 ### Desktop layout and standalone RPS pacing
 
 Desktop viewers use viewport bounds and retain the existing contained camera and canvas alignment. The desktop results lane starts beside the sticky identities. A remains the provisional live standalone RPS default, B is opt-in, and changing round seconds selects fixed mode. A capability flag makes mixed builds fall back to fixed pacing. Embedded Lightning, ordinary Finger Fight and Final Strike keep their own clocks. Computer appearance and personality draw independently from gameplay randomness.
+
+### Viewport profiles and camera recovery
+
+Layout uses CSS viewport and pointer queries, with matching video and canvas fit and no resize-driven camera lifecycle changes. Static previews render at lobby entry and canvas restoration. The tracking loop uses separate frame and inference freshness checks. An active acquisition gets one automatic recovery and one manual retry while the existing clock continues. Previously accepted input belongs to the round and survives brief interruptions.

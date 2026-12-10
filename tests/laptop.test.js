@@ -49,14 +49,15 @@ test('a puppet that throws while drawing is caught: skeleton instead, the error 
 });
 
 test('an error on every frame is rate-limited and the loop gives up with a visible message instead of spinning', async () => {
-  const video = videoEl(); const errors = []; let calls = 0;
+  const video = videoEl(); const errors = [],diagnostics=[]; let calls = 0;
   const cam = await camWith(video, () => { calls++; const e = new Error('GPU exploded'); e.name = 'RuntimeError'; throw e; });
   cam.onError = e => errors.push(e);
+  cam.onDiagnostic=event=>diagnostics.push(event);
   cam.backoffMs = 1; frames(video, 100000); cam.run();
   await until(() => !cam.running, 'the loop stops', 15000);
-  assert.ok(calls <= 45, 'bounded attempts: ' + calls);
-  assert.match(errors[0], /RuntimeError: GPU exploded/);
-  assert.match(errors.at(-1), /tracking stopped after repeated errors/);
+  assert.ok(calls <= 5, 'bounded attempts: ' + calls);
+  assert.deepEqual(diagnostics.map(event=>event.stage),['inference','tracker-stopped']);
+  assert.deepEqual(errors,['Hand tracking stopped. Retry the camera.']);
 });
 
 test('a GPU delegate that fails on the first frame is replaced by the CPU one', async () => {
@@ -79,15 +80,17 @@ test('the live picture is hidden for skeleton and puppet and shown only for the 
   });
 });
 
-test('a camera whose video will not play, or is refused, gives a message with the error name instead of hanging', async () => {
+test('a camera whose video will not play, or is refused, gives a readable message and a separate diagnostic', async () => {
   const { HandCam } = await import('../js/hands.js');
   const video = videoEl(); video.play = async () => { throw Object.assign(new Error('no way'), { name: 'NotSupportedError' }); };
   const track = { stop() {}, addEventListener() {}, getSettings: () => ({}) };
   globalThis.navigator.mediaDevices = { getUserMedia: async () => ({ getTracks: () => [track], getVideoTracks: () => [track] }) };
   const cam = new HandCam(video, { width: 1, height: 1, getContext: () => ({}), classList: { toggle() {} } });
-  assert.match(await cam.startCamera(), /NotSupportedError: no way/);
+  const diagnostics=[];cam.onDiagnostic=event=>diagnostics.push(event);
+  assert.match(await cam.startCamera(), /video playback failed/);
   globalThis.navigator.mediaDevices = { getUserMedia: async () => { throw Object.assign(new Error('Requested device not found'), { name: 'NotFoundError' }); } };
-  assert.match(await cam.startCamera(), /NotFoundError: Requested device not found/);
+  assert.match(await cam.startCamera(), /Could not open the camera/);
+  assert.deepEqual(diagnostics.map(({stage,code})=>[stage,code]),[['playback','other'],['acquire','NotFoundError']]);
 });
 
 test('settings cards: the slot wrappers span the screen so every card has the same width and sits centred', async () => {

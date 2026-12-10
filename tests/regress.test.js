@@ -48,7 +48,7 @@ test('sound effects make sound once the context exists', () => {
 });
 
 // ---- the hand-tracking loop
-test('a throwing frame is reported on screen and the loop keeps running (it used to die silently)', async () => {
+test('a throwing frame is recorded for diagnostics and the loop keeps running (it used to die silently)', async () => {
   const { HandCam } = await import('../js/hands.js');
   const video = $('video'); video.videoWidth = 640; video.videoHeight = 480; video.readyState = 4; video.currentTime = 0;
   const ctx2d = { clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, arc() {}, fill() {} };
@@ -57,12 +57,12 @@ test('a throwing frame is reported on screen and the loop keeps running (it used
   let calls = 0;
   cam.landmarker = { detectForVideo() { calls++; if (calls === 1) throw new Error('model hiccup'); return { landmarks: [makeHand(ALL)] }; } };
   const errors = [], frames = [];
-  cam.onError = e => errors.push(e); cam.onFrame = s => frames.push(s);
+  cam.onDiagnostic = e => errors.push(e.stage); cam.onFrame = s => frames.push(s);
   let raf = 0; globalThis.requestAnimationFrame = f => { if (raf++ < 6) setTimeout(() => { video.currentTime += 0.1; f(); }, 1); };
   cam.run();
   await until(() => frames.length >= 2, 'frames keep coming after the error', 2000);
   cam.running = false;
-  assert.deepEqual(errors, ['model hiccup']);
+  assert.deepEqual(errors, ['inference']);
   assert.equal(frames[0].count, 5);
 });
 

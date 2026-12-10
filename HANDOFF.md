@@ -314,3 +314,9 @@ The [regression recovery record](REGRESSION_RECOVERY.md) compares all 17 failure
 ## 0.2.79 desktop, Computer and RPS
 
 Use staging/desktop-cpu-rps. Test both RPS profiles on real cameras, including the two-second window. The existing camera-ready handshake sets the shared start. Mixed client builds use the configured fixed timer. The Computer rig carries through combat and results, and reactions are local presentation. Browser fixtures and clock tests cannot establish physical camera behaviour or live crossplay.
+
+## 0.2.80 responsive presentation and tracking
+
+The frozen-overlay failure path was reproducible with a stalled synthetic video clock. The precise cause of the owner's MediaPipe runtime abort remains unconfirmed. Camera telemetry records bounded stage, error category, delegate, video readiness, dimensions and elapsed time. It includes no imagery, landmarks or device identifiers.
+
+For physical acceptance, open a narrow desktop window, enter a CPU round, resize it during tracking and confirm that the puppet follows the hand without a camera restart. Repeat with a second camera application, suspend/resume and switch cameras. Photograph reveals should remain frozen. If tracking stops, confirm the old puppet clears and Retry camera restores a fresh live view. Copy match diagnostics after the failure. Test saved Photo + Puppet on a cold launch, first with camera permission denied and then granted. Verify iOS Safari and Android orientation separately.

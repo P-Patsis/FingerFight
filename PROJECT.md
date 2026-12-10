@@ -128,3 +128,7 @@ The [Animation Review Studio](https://fingerfight-stage.fingerfight-ppatsis.work
 ## 0.2.79 staging
 
 Wide desktop matches place the two hand viewers alongside the arena. Desktop results place Round 1 directly beside the sticky player identities. Computer matches select a validated fighter preset and personality once per match. Standalone RPS offers A (4s then 3s), B (4s then 2s), and a fixed timer under Match Rules.
+
+## 0.2.80 staging candidate
+
+Viewport-driven match presentation uses compact portrait, compact landscape, medium and wide profiles. The wide profile keeps equal camera panels beside the combat lane. Static Hand Appearance renders independently of camera permission. Camera diagnostics distinguish stream acquisition, playback, missing frame progress and inference failures.

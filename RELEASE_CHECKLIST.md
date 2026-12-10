@@ -72,3 +72,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - Baseline recovery covers automated regressions. Physical menu audio, front/rear switching, gesture recognition, Final Strike, multiplayer, crossplay and remote privacy remain open. Animation reviews do not change release status.
 
 - 0.2.79 desktop layout, Computer presentation and standalone RPS pacing. Verify physical camera alignment and usability at both pacing presets, live mixed-client compatibility, and existing multiplayer and privacy checks.
+
+- 0.2.80 responsive presentation and camera recovery. Verify the original WASM abort on a physical webcam, concurrent camera use, recognizer recovery after backgrounding, physical orientation and safe areas, and real Safari/iOS. Simulated stall and permission tests are insufficient for those gates.

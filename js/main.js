@@ -350,6 +350,7 @@ function show(id) {
     renderFav();
 
   }
+  if(id==='lobby')renderViewPreview(style.mode);
   navSync(id);
 }
 
@@ -2200,9 +2201,18 @@ function renderViewPreview(mode) {
     if(!ctx)continue;
     try {
       drawViewPreview(ctx,canvas.width,canvas.height,mode,rec.skin,{...rec,backs:[true]},style.skel||SKELETON_COLOR,style.skelStyle||undefined);
-    } catch { /* Decorative previews cannot block entry to a match. */ }
+    } catch (error) {
+      matchTrace('appearance-preview-fallback',error);
+      try{drawViewPreview(ctx,canvas.width,canvas.height,mode,resolveLoadout('cartoon',[]).skin);}catch{
+        drawSkeletonPicture(ctx,canvas.width,canvas.height,sampleLandmarks(),[],1,false);
+      }
+    }
   }
   $('viewPreviewLabel').textContent = 'Preview: ' + ({ skeleton: 'skeleton of your hand', puppet: 'your puppet', 'photo-skeleton': 'camera picture + skeleton', 'photo-puppet': 'camera picture + puppet' }[mode] || '');
+}
+
+for(const id of ['lobbyHandMini','profileHandMini','viewPreview']){
+  $(id).addEventListener('contextrestored',()=>renderViewPreview(style.mode));
 }
 
 function renderStyle() {
@@ -3702,7 +3712,7 @@ $('fighterOptions').ontoggle=()=>{
 /** The Skeleton category's colour: the colour of the selected skeleton style's lines (plain #rrggbb, `sk`), remembered on this phone. */
 function skeletonColorRow(box) {
   const set = c => { style.skel = cleanColor(c); store.set('ff-skel', style.skel || ''); };
-  colorRow(box, 'skeleton', style.skel || SKELETON_COLOR, c => { set(c); renderStyle(); renderProfileItems(); }, c => { set(c); renderViewPreview(effectiveStyle().mode); applyOverlay(); });
+  colorRow(box, 'skeleton', style.skel || SKELETON_COLOR, c => { set(c); renderStyle(); renderProfileItems(); }, c => { set(c); renderViewPreview(style.mode); applyOverlay(); });
 }
 
 /**
@@ -3888,7 +3898,7 @@ function liveColor() {
   liveTimer = setTimeout(() => {
     if (!$('store').hidden) renderPuppetPacks();
     if (inProfileCust() && profileView.layer !== 'base') fillGrid($('profileGrid'), filterCatalog(catalog(), { layer: profileView.layer }).filter(e => inv.owns(e.id)));
-    renderViewPreview(effectiveStyle().mode);
+    renderViewPreview(style.mode);
   }, 250);
 }
 
@@ -3915,10 +3925,16 @@ async function startTryOn(inline=false) {
     if (err === 'cancelled' || stale()) { if (err !== 'cancelled') { cam.release(); } return false; }
     if (err) { msg(err); return false; }
     stopPreviewAnimation();tryOn.on = true;redrawThumbnails();
-    cam.onError = e => msg('Hand tracking error: ' + e);
-    cam.onLost = () => { stopTryOn(); msg('The camera stopped. Check the browser camera permission, then tap the camera button to try again.'); };
+    cam.onError = () => msg('Hand preview was interrupted.');
+    cam.onFailure = () => {
+      stopTryOn();
+      msg('Hand tracking stopped. Retry camera to restore the preview.');
+      if(inline)$('lobbyHandTry').textContent='Retry camera';
+    };
+    cam.onLost=cam.onFailure;
     applyOverlay();                                                    // tryOn.on: the puppet with everything worn, over the live picture
     const box = $('camBox');
+    $('cameraRetry').hidden=true;
     if(inline){$('camCaption').textContent='Camera active';$('lobbyHandLive').append(box);$('lobbyHandLive').hidden=false;$('lobbyHandArt').hidden=true;$('flipBtn').disabled=false;}
     else if (previewScreen()) $('liveBox').append(box); else { $('wearBox').append(box); $('storePreview').hidden = true; }     // Profile: the top window; Store: the Wearing card
     box.hidden = false;
@@ -3947,7 +3963,7 @@ function stopTryOn() {
   const box = $('camBox');
   box.hidden = true; if (box.parentElement !== document.body) document.body.append(box);
   $('storePreview').hidden = false;
-  if (was) { hookCamera();redrawThumbnails();renderViewPreview(effectiveStyle().mode);layoutPreview(); applyOverlay(); $('wearMsg').textContent = ''; updateTryOnButtons(); if (wearVisible()) startStoreAnim(); }
+  if (was) { hookCamera();redrawThumbnails();renderViewPreview(style.mode);layoutPreview(); applyOverlay(); $('wearMsg').textContent = ''; updateTryOnButtons(); if (wearVisible()) startStoreAnim(); }
 }
 function updateTryOnButtons() {
   $('lobbyHandTry').textContent=tryOn.inline&&(tryOn.on||tryOn.busy)?'Close preview':'Try on';
@@ -4941,6 +4957,7 @@ function setupCameraUI() {
   cam.setMatchPreview?.(true);
   camBox.classList.add('camera-starting');
   cameraFrame('local','initialising');
+  $('cameraRetry').hidden=true;
   $('camCaption').textContent = '';
   $('camCaption').className = pointing ? 'point' : 'guess';
   showDetectedHand(false,0);
@@ -4972,6 +4989,7 @@ $('flipBtn').onclick = async () => {
   const cap = $('camCaption'), old = cap.textContent;
   try {
     const e = await target.flip();
+    if(e&&active()&&inline&&!target.cameraOn){target.onFailure?.('camera-switch');return;}
     if(e&&active()&&round?.synced&&!target.cameraOn){if(peerInputAck)void recoverRoundCamera();else abortCameraRound('Camera could not be switched. Press Ready to retry.');return;}
     if (e&&active()) {
       cap.textContent = e;
@@ -4995,12 +5013,15 @@ const debugPanel = () => (dbg = dbg || createDebugPanel(document.body));
 function hookCamera() {
   if (!cam || SIM) return;
   applyOverlay();
-  cam.onError = e => {
-    if(round?.synced&&['intro','armed'].includes(round.phase)&&/tracking stopped/i.test(e)){
-      if(peerInputAck&&round.phase==='guess'){void recoverRoundCamera();return;}
+  observeCamera(cam);
+  cam.onError=()=>{ $('camCaption').textContent='The puppet preview switched to the fallback view.'; };
+  cam.onFailure=()=>{
+    if(round?.synced&&['intro','armed'].includes(round.phase)){
       abortCameraRound('Hand tracking stopped. Press Ready to retry.');return;
     }
-    $('camCaption').textContent = 'Hand tracking error: ' + e;
+    if(round?.phase!=='guess')return;
+    setCameraInterrupted();
+    void recoverRoundCamera();
   };
   cam.onLost = () => {
     camIndicator(false);
@@ -5010,7 +5031,7 @@ function hookCamera() {
     if (round?.phase === 'guess') {
       if(round.acceptedInput&&!round.rps)$('liveCountLabel').textContent='SELECTED · Camera interrupted';
       else if(!round.rps)showDetectedHand(false,0);
-      $('camCaption').textContent = 'Camera stopped. Check camera permission.';
+      setCameraInterrupted('Camera stopped. Check camera permission.');
       showBanner('CAMERA STOPPED', 'Check camera permission.', 2500);
       $('flipBtn').disabled = true;
     } else $('camBox').hidden = true;
@@ -5018,29 +5039,68 @@ function hookCamera() {
   };
 }
 
-async function recoverRoundCamera(){
+function observeCamera(camera){
+  camera.onDiagnostic=details=>matchTrace('camera-pipeline',null,details);
+}
+function setCameraInterrupted(message='Hand tracking interrupted.'){
+  camIndicator(false);
+  if(round?.acceptedInput&&!round.rps)$('liveCountLabel').textContent='SELECTED · Camera interrupted';
+  cameraFrame('local','unavailable');
+  $('camCaption').textContent=message;
+  $('cameraRetry').hidden=false;
+  $('flipBtn').disabled=true;
+}
+$('cameraRetry').onclick=()=>void recoverRoundCamera(true);
+
+async function recoverRoundCamera(manual=false){
   const active=round,target=cam;
-  if(!active||!target||active.cameraRecovered||document.hidden)return;
-  active.cameraRecovered=true;
+  if(!active||!target||active.phase!=='guess'||active.cameraRecovering||
+     active[manual?'cameraManualRetry':'cameraRecovered']||appInBackground())return;
+  active[manual?'cameraManualRetry':'cameraRecovered']=true;
   active.cameraRecovering=true;
+  const current=()=>round===active&&active.phase==='guess'&&cam===target&&!appInBackground();
   camIndicator(false);
   cameraFrame('local','reconnecting');
-  $('camCaption').textContent='Camera interrupted. Trying to restore it…';
+  $('cameraRetry').hidden=true;
+  $('camCaption').textContent='Restoring hand tracking…';
   matchTrace('camera-recovering');
+  const onFrame=target.onFrame;
+  let timeout;
   try{
     target.pause();
-    const error=await target.startCamera();
-    if(practicePaused||round!==active||active.phase!=='guess'||cam!==target)return;
-    if(error){cameraFrame('local','unavailable');$('camCaption').textContent='Camera unavailable for this round.';return;}
-    target.run();
+    const recovery=(async()=>{
+      if(target.pendingCpu)await target.pendingCpu;
+      if(!current()||!active.cameraRecovering)return;
+      await target.load();
+      if(!current()||!active.cameraRecovering)return;
+      const error=target.cameraOn?null:await target.startCamera();
+      if(!current()||!active.cameraRecovering)return;
+      if(error)throw Error('Camera unavailable');
+      await new Promise(resolve=>{
+        target.onFrame=sample=>{
+          if(!current()||!active.cameraRecovering)return;
+          target.onFrame=onFrame;
+          onFrame?.(sample);
+          resolve();
+        };
+        target.run();
+      });
+    })();
+    await Promise.race([recovery,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Camera recovery timed out')),4500);})]);
+    if(!current())return;
     camIndicator(true);
     $('camCaption').textContent='';
+    $('flipBtn').disabled=false;
     cameraFrame('local','ready');
     matchTrace('camera-restored');
   }catch(error){
     matchTrace('camera-recovery-failed',error);
-    if(round===active&&active.phase==='guess'){cameraFrame('local','unavailable');$('camCaption').textContent='Camera unavailable for this round.';}
-  }finally{active.cameraRecovering=false;}
+    if(current()){
+      target.release();target.onFrame=onFrame;target.setMatchPreview?.(true);applyOverlay();
+      setCameraInterrupted(manual?'Camera unavailable. The next round will try again.':'Could not restore tracking. Retry camera.');
+      $('cameraRetry').hidden=manual;
+    }
+  }finally{clearTimeout(timeout);active.cameraRecovering=false;}
 }
 
 const matchDebug=DEVELOPMENT_TOOLS&&new URLSearchParams(location.search).get('dev')==='1';
@@ -5082,6 +5142,9 @@ const MATCH_DIAGNOSTICS_LIMIT=180;
 const matchDiagnostics=[];
 const diagnosticFields={
   value:['rock','paper','scissors','none'],
+  stage:['acquire','playback','track-ended','gpu-fallback','tracker-load','frame-stall','inference-stall','inference','tracker-stopped'],
+  code:['wasm-abort','NotAllowedError','NotReadableError','NotFoundError','AbortError','other','none'],
+  delegate:['GPU','CPU','none'],
   local:['host','srflx','prflx','relay'],remote:['host','srflx','prflx','relay'],
   mode:['direct','relay','unknown'],side:['host','guest'],
   state:['new','checking','connected','completed','disconnected','failed','closed'],
@@ -5089,7 +5152,7 @@ const diagnosticFields={
 };
 function matchTrace(event,error,details){
   const entry={at:Date.now(),kind:matchKind,side:me,round:round?.n,phase:round?.phase,event};
-  for(const key of ['elapsedMs','wallMs','remainingMs','damage','frames','hands','recognized','rejected','maxLatencyMs','confidence','no-hand','multiple-hands','invalid-landmarks','degenerate-hand','ambiguous-fingers','after-deadline']){
+  for(const key of ['width','height','readyState','elapsedMs','wallMs','remainingMs','damage','frames','hands','recognized','rejected','maxLatencyMs','confidence','no-hand','multiple-hands','invalid-landmarks','degenerate-hand','ambiguous-fingers','after-deadline']){
     if(Number.isFinite(details?.[key]))entry[key]=key==='confidence'?Math.round(details[key]*100)/100:Math.round(details[key]);
   }
   for(const [key,allowed] of Object.entries(diagnosticFields)){
@@ -5103,7 +5166,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.79-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.80-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';
@@ -6114,6 +6177,8 @@ $('gesturePractice').onclick=async()=>{
     if(/tracking stopped/i.test(message))fail(message);
     else status.textContent='Tracking retry · '+message;
   };
+  observeCamera(camera);
+  camera.onFailure=()=>fail('Hand tracking stopped. Retry to resume recognition.');
   camera.onLost=()=>fail('Camera stopped. Retry to resume recognition.');
   async function openCamera(switching=false){
     invalidate();
@@ -6182,7 +6247,7 @@ function resumeMatchView(){
   roundTick?.();
   link?.nudge?.();
   redrawThumbnails();
-  renderViewPreview(effectiveStyle().mode);
+  renderViewPreview(style.mode);
 }
 document.addEventListener?.('visibilitychange',()=>{if(appInBackground())camOff();else resumeMatchView();});
 globalThis.addEventListener?.('pagehide',()=>{saveSession();camOff();});

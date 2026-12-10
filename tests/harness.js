@@ -42,7 +42,7 @@ class El {
   closest(sel) { for (let n = this; n; n = n.parentElement) if (n.matches(sel)) return n; return null; }
   querySelectorAll(sel) { const out = []; const walk = n => { for (const c of n.children) { if (c.matches(sel)) out.push(c); walk(c); } }; walk(this); return out; }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
-  getContext() { return new Proxy({}, { get: () => () => {}, set: () => true }); }
+  getContext() { return new Proxy({}, { get: (_,key) => key==='createLinearGradient'||key==='createRadialGradient'?()=>({addColorStop(){}}):()=>{}, set: () => true }); }
   toDataURL() { return 'data:image/jpeg;base64,AAAA'; }
   /** Test helper: fire a registered listener. */
   fire(type, ev = {}) { for (const f of this.listeners[type] || []) f({ target: this, ...ev }); }
