@@ -627,3 +627,7 @@ Separate cold first-frame readiness from running stream stalls. RPS retains the 
 ### Match startup and menu rotation
 
 Retain the match tracker in memory for the page lifetime. Release the stream, callbacks and sampled frames at the same lifecycle boundaries. Overlap the permission probe and model preparation, and preserve the introduction and rendered-frame gate. Keep title arena rotation scoped to navigation back to the title screen and cold launch.
+
+## 0.2.84 Final Strike observations and title preference
+
+Use the existing RPS observation tolerance in Final Strike while requiring fresh evidence for each step. The challenge retains its own hold duration, evidence count, transition delay and deadline. Title arena pinning stores a concrete arena separately from match settings and follows that arena's soundtrack. Switching it off restores rotation on each genuine return to the title.

@@ -109,7 +109,7 @@
         <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.83-prototype</p>
+        <p>Version: 0.2.84-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
@@ -291,13 +291,14 @@
     <section id="lobbyArena" class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="arenaHeading" hidden>
       <div class="lobby-panel"><header><h2 id="arenaHeading">Arena</h2><div class="arena-preview-actions"><button id="randomArena" class="btn tiny ghost arena-dice" type="button" aria-label="Randomise match arena"></button><button id="randomFavArena" class="btn tiny ghost arena-dice" type="button" aria-label="Select a random default arena" hidden></button></div><button id="closeArena" class="btn small ghost" type="button">Done</button></header>
       <div class="lobby-panel-body">
+        <div class="selector-option"><label id="menuArenaLabel">Use selected arena in main menu</label><button id="pinMenuArena" class="toggle" type="button" role="switch" aria-labelledby="menuArenaLabel" aria-checked="false">Off</button></div>
         <button id="filterArena" type="button" class="btn small ghost" aria-pressed="false">Show favourites</button><div id="bgPicker" class="bg-picker hrow" aria-label="Arenas"></div>
         <div id="favBgPicker" class="bg-picker hrow fav-row" aria-label="Favourite arena" hidden></div>
       </div></div>
     </section>
     <section id="lobbyMusic" class="lobby-overlay lobby-sheet" role="dialog" aria-modal="true" aria-labelledby="musicHeading" hidden>
       <div class="lobby-panel"><header><h2 id="musicHeading">Music</h2><button id="closeMusic" class="btn small ghost" type="button">Done</button></header>
-      <div class="lobby-panel-body"><p id="musicPreviewNote" class="lobby-panel-note" role="status" hidden></p><button id="filterMusic" type="button" class="btn small ghost" aria-pressed="false">Show favourites</button><div class="row wrap"><button id="matchArenaMusic" class="btn tiny ghost" type="button">Match arena</button><button id="randomMatchMusic" class="btn tiny ghost" type="button">Random music</button></div><div id="musicPicker" class="chips hrow"></div><div id="favSongPicker" class="chips hrow fav-row" aria-label="Favourite music" hidden></div></div></div>
+      <div class="lobby-panel-body"><div class="selector-option"><label for="selectorMusicVolume">Music volume</label><input id="selectorMusicVolume" type="range" min="0" max="100" step="5"></div><p id="musicPreviewNote" class="lobby-panel-note" role="status" hidden></p><button id="filterMusic" type="button" class="btn small ghost" aria-pressed="false">Show favourites</button><div class="row wrap"><button id="matchArenaMusic" class="btn tiny ghost" type="button">Match arena</button><button id="randomMatchMusic" class="btn tiny ghost" type="button">Random music</button></div><div id="musicPicker" class="chips hrow"></div><div id="favSongPicker" class="chips hrow fav-row" aria-label="Favourite music" hidden></div></div></div>
     </section>
     <section id="fighterOverlay" class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="fighterHeading" hidden>
       <div class="lobby-panel"><header><h2 id="fighterHeading">Customise Fighter</h2><button id="closeFighter" class="btn small ghost" type="button">Done</button></header>

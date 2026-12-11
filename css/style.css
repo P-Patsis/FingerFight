@@ -35,7 +35,7 @@ input:focus { outline: none; border-color: var(--cyan); }
 
 .btn { font: 400 20px var(--display); letter-spacing: 1px; color: #111; background: linear-gradient(#fde047, #f59e0b); border: 0; border-radius: 12px;
   padding: 12px 22px; box-shadow: 0 5px 0 #92400e, 0 8px 14px #0008; cursor: pointer; }
-.btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #92400e; }
+.btn:not(:disabled,[aria-disabled="true"]):active { transform: translateY(3px); box-shadow: 0 2px 0 #92400e; }
 .btn.big { font-size: 26px; padding: 14px 34px; min-width: 240px; }
 .btn.small { font-size: 16px; padding: 8px 14px; box-shadow: 0 3px 0 #92400e; }
 .btn.ghost { background: #1e293b; color: var(--ink); box-shadow: 0 3px 0 #0f172a; }
@@ -2707,3 +2707,37 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 .lobby-versus.players{height:auto;grid-template-rows:clamp(124px,22dvh,188px) auto}
 #lobbyMain .lobby-versus #playerActions{grid-column:1/-1;padding:0 10px 9px;min-width:0}
 .lobby-versus .lobby-vs{top:calc(clamp(124px,22dvh,188px) * .43)}
+
+/* The sticky cast also masks the optional caption below the second result. */
+.cg-lab {
+  align-self:stretch;
+  background:linear-gradient(140deg,#211a24,#17141b 72%);
+  box-shadow:none;
+}
+.cg-lab::after {
+  content:"";position:absolute;inset:0 auto 0 100%;width:9px;pointer-events:none;
+  background:linear-gradient(to right,#17141b,transparent);
+}
+.selector-option {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-block:2px 8px;font-size:13px;}
+.selector-option input[type="range"] {width:min(52%,190px);accent-color:var(--gold);}
+:where(.btn,.toggle,.duration-choice,.favourite-icon,.tile-shortcuts button):not(:disabled,[aria-disabled="true"]) {
+  transition:translate 90ms ease-out,scale 90ms ease-out,box-shadow 90ms ease-out;
+}
+.btn:not(:disabled,[aria-disabled="true"]):active {transform:none;translate:0 2px;scale:.985;box-shadow:0 1px 0 #92400e;}
+:is(.toggle,.duration-choice,.favourite-icon,.tile-shortcuts button):not(:disabled,[aria-disabled="true"]):active {
+  translate:0 1px;scale:.96;box-shadow:none;
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(.btn,.toggle,.duration-choice,.favourite-icon,.tile-shortcuts button):not(:disabled,[aria-disabled="true"]) {
+    transition:none;
+  }
+  :is(.btn,.toggle,.duration-choice,.favourite-icon,.tile-shortcuts button):not(:disabled,[aria-disabled="true"]):active {
+    translate:none;scale:none;
+  }
+}
+#menu > .menu-actions {margin-block:0;padding-block-start:clamp(10px,5dvh,48px);}
+#menu > .menu-duel[data-arena="4"] {
+  position:relative;inset:auto;height:clamp(126px,23dvh,205px);flex-shrink:0;
+}
+#menu > .menu-duel[data-arena="4"] :is(.menu-fighter,.menu-foe) {height:62%;}
+#menu > .menu-dock,#menu:has(.menu-duel[data-arena="4"]) > .menu-dock {margin-top:auto;}

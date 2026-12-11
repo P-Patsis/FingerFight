@@ -248,10 +248,12 @@ function openLobbyPanel(name,trigger){
   if(body)body.scrollTop=0;
   const profile=currentScreen==='profile';
   if(name==='arena'){
+    renderMenuArenaPreference();
     for(const id of ['randomArena','bgPicker'])$(id).hidden=profile;
     for(const id of ['randomFavArena','favBgPicker'])$(id).hidden=!profile;
   }
   if(name==='music'){
+    $('matchArenaMusic').setAttribute('aria-pressed',String(profile?fav.music<0:settings.musicMode==='arena'));
     for(const id of ['musicPreviewNote','musicPicker'])$(id).hidden=profile;
     $('favSongPicker').hidden=!profile;
   }
@@ -377,8 +379,25 @@ const fav=initialFavourites(store_get,BACKGROUNDS.length,TRACK_NAMES.length,
 const savedArena=store_get('ff-favbg')??store_get('ff-bg');
 fav.bg=savedArena===null||savedArena==='-1'?-1:playableArena(fav.bg);
 let menuArena=Number(store_get('ff-last-menu-arena')??-1);
+let pinnedMenuArena=Number(store_get('ff-pinned-menu-arena')??-1);
+if(!PLAYABLE_ARENAS.includes(pinnedMenuArena))pinnedMenuArena=-1;
+function renderMenuArenaPreference(){
+  const button=$('pinMenuArena');
+  button.textContent=pinnedMenuArena<0?'Off':'On';
+  button.setAttribute('aria-checked',String(pinnedMenuArena>=0));
+  button.disabled=currentScreen==='lobby'&&(me!=='host'||matchKind==='random');
+}
+function pinMenuArena(arena){
+  pinnedMenuArena=arena;
+  store.set('ff-pinned-menu-arena',String(arena));
+  renderMenuArenaPreference();
+}
+$('pinMenuArena').onclick=()=>{
+  if($('pinMenuArena').disabled)return;
+  pinMenuArena(pinnedMenuArena>=0?-1:currentScreen==='profile'?(fav.bg<0?currentBg:fav.bg):settings.background);
+};
 function rotateMenuArena(){
-  menuArena=pickDifferent(PLAYABLE_ARENAS,menuArena);
+  menuArena=pinnedMenuArena>=0?pinnedMenuArena:pickDifferent(PLAYABLE_ARENAS,menuArena);
   store.set('ff-last-menu-arena',String(menuArena));
 }
 rotateMenuArena();
@@ -393,6 +412,7 @@ function appScene() {
 function setFav(change) {
   if ('bg' in change) { fav.bg = change.bg===-1?-1:playableArena(change.bg); store.set('ff-favbg', String(fav.bg)); }
   if ('music' in change) { fav.music = Number.isInteger(change.music) && change.music >= 0 && change.music < TRACK_NAMES.length ? arenaTrack(change.music) : -1; store.set('ff-favsong', String(fav.music)); }
+  if('bg' in change&&fav.bg>=0&&pinnedMenuArena>=0)pinMenuArena(fav.bg);
   if('bg' in change){setBackground(fav.bg<0?menuArena:fav.bg);if(fav.music<0)playArenaMusic(arenaTrack(currentBg));}
   if('music' in change){sfx.unlock();playArenaMusic(fav.music<0?arenaTrack(fav.bg<0?menuArena:fav.bg):fav.music);}
   // An explicit Profile change also updates previously saved match defaults.
@@ -421,8 +441,7 @@ function renderFav() {
     b.onclick=()=>setFav({bg:i});
     bgBox.append(b);
   });
-  const none = el('button', 'song' + (fav.music < 0 ? ' sel' : ''), 'Match arena'); none.type = 'button'; none.dataset.value = '-1'; none.onclick = () => setFav({ music: -1 });
-  songBox.append(none);
+
   PLAYABLE_ARENAS.forEach(i=>{
     const name=TRACK_NAMES[i];
     const s = el('button', 'song' + (i === fav.music ? ' sel' : ''), name); s.type = 'button'; s.dataset.value = String(i); s.onclick = () => setFav({ music: i });
@@ -527,8 +546,13 @@ $('volSlider').oninput = e => { sfx.unlock(); sfx.setVolume(Number(e.target.valu
 $('volSlider').onchange = () => sfx.ui();
 for(const [key,id] of Object.entries({music:'mixMusic',effects:'mixEffects',announcer:'mixAnnouncer'})){
   $(id).value=String(Math.round(sfx.level(key)*100));
-  $(id).oninput=event=>{sfx.unlock();sfx.setLevel(key,Number(event.target.value)/100);};
+  $(id).oninput=event=>{sfx.unlock();sfx.setLevel(key,Number(event.target.value)/100);if(key==='music')$('selectorMusicVolume').value=event.target.value;};
 }
+$('selectorMusicVolume').value=$('mixMusic').value;
+$('selectorMusicVolume').oninput=event=>{
+  $('mixMusic').value=event.target.value;
+  $('mixMusic').oninput(event);
+};
 for(const [key,name] of Object.entries(VOICES)){const option=el('option','',name);option.value=key;$('voiceStyle').append(option);}
 $('voiceStyle').onchange=event=>{announcer.setStyle(event.target.value);renderVoicePreference();};
 function renderVoicePreference(){
@@ -2085,8 +2109,8 @@ $('randomArena').onclick=()=>{
   const background=pickDifferent(pool.length?pool:PLAYABLE_ARENAS,settings.background);
   setArena({background});
 };
-$('matchArenaMusic').onclick=()=>{setArena({musicMode:'arena'});sfx.unlock();playArenaMusic(settings.music);};
-$('randomMatchMusic').onclick=()=>{setArena({musicMode:'random',music:pickDifferent(PLAYABLE_ARENAS,settings.music)});sfx.unlock();playArenaMusic(settings.music);};
+$('matchArenaMusic').onclick=()=>{if(currentScreen==='profile'){setFav({music:-1});return;}setArena({musicMode:'arena'});sfx.unlock();playArenaMusic(settings.music);};
+$('randomMatchMusic').onclick=()=>{if(currentScreen==='profile'){sfx.unlock();playArenaMusic(pickDifferent(PLAYABLE_ARENAS,fav.music));return;}setArena({musicMode:'random',music:pickDifferent(PLAYABLE_ARENAS,settings.music)});sfx.unlock();playArenaMusic(settings.music);};
 function buildBgPicker() {
   const box = $('bgPicker'), tracks = $('musicPicker');
   for(const [kind,picker] of [['Arena',box],['Music',tracks]]){
@@ -2101,7 +2125,10 @@ function buildBgPicker() {
   PLAYABLE_ARENAS.forEach(i => {
     const name=BACKGROUNDS[i];
     const b=arenaPreviewButton(name,i);
-    b.onclick = () => setArena({background:i});
+    b.onclick = () => {
+      setArena({background:i});
+      if(pinnedMenuArena>=0&&me==='host'&&matchKind!=='random')pinMenuArena(i);
+    };
     box.append(wrapCatalogueFavourite('Arena',i,b));
   });
   PLAYABLE_ARENAS.forEach(i=>{
@@ -5229,7 +5256,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.83-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,recognition:recognitionFrames,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.84-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,recognition:recognitionFrames,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';

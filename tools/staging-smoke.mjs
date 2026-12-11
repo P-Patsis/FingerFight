@@ -26,7 +26,7 @@ async function player(name){
   tokens.add(user.token);
   return user;
 }
-assert.match(await (await fetch(url('/'))).text(),/0\.2\.83-prototype/);
+assert.match(await (await fetch(url('/'))).text(),/0\.2\.84-prototype/);
 assert.match(await (await fetch(url('/js/service-config.js'))).text(),/STAGING = true/);
 for(const path of ['/backend/schema.sql','/backend/worker.mjs','/tools/android-build.sh','/js/debug.js','/tests/helpers.js']){
   const response=await fetch(url(path));

@@ -1,4 +1,4 @@
-import {RPS} from './lightning-round.js';
+import {RPS, observeRps} from './lightning-round.js';
 export const COMBO_MS=6000;
 export const FINISH_MS=3450;
 export const FINISHERS=Object.freeze(['Pancake','Rocket Launch','Deep Freeze','Tornado','Bubble Trouble','Giant Hammer','Alien Abduction','Gift Wrapped','Black Hole','Mini-Me Explosion']);
@@ -28,7 +28,6 @@ export function comboObservationReason(state,value,at){
   if(state.step>=3)return 'complete';
   if(value==null)return 'unclassified';
   if(value!==state.values[state.step])return 'wrong-target';
-  if(at-(state.frameAt??-Infinity)>180)return 'new-hold-after-gap';
   return 'holding';
 }
 
@@ -39,12 +38,12 @@ export function comboStep(state,count,at){
 
 export function stableComboFrame(state,count,at){
   const reason=comboObservationReason(state,count,at);
-  if(!['unclassified','wrong-target','new-hold-after-gap','holding'].includes(reason))return state;
-  const correct=count===state.values[state.step];
-  const since=correct&&at-(state.frameAt??-Infinity)<=180?state.heldAt??at:correct?at:null;
-  const next={...state,frameAt:at,heldAt:since};
-  if(since===null||at-since<250)return next;
-  return {...comboStep(next,count,at),heldAt:null,nextAt:at+150};
+  if(!['unclassified','wrong-target','holding'].includes(reason))return state;
+  // The same bounded tolerance used by ordinary RPS applies to either target type.
+  const observation=reason==='wrong-target'?null:observeRps(state.observation,count,at);
+  const next={...state,frameAt:at,observation};
+  if(reason!=='holding'||observation.frames<2||at-observation.first<250)return next;
+  return {...comboStep(next,count,at),observation:null,nextAt:at+150};
 }
 
 export function chooseFinisher(previous,random=Math.random){
