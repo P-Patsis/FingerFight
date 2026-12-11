@@ -2686,3 +2686,12 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 @media (hover:hover) and (pointer:fine){
   #cameraRetry:hover{filter:brightness(1.15)}
 }
+
+#lobbyMain #playerActions{background:none;padding-bottom:0}
+#appCard .audio-levels{grid-template-columns:max-content minmax(55px,1fr) minmax(38px,auto);align-items:center;gap:8px}
+#appCard .audio-levels label,#appCard .audio-levels #voicePreview{grid-column:auto}
+#appCard .audio-levels input{width:100%;min-width:0}
+#appCard .audio-levels button{justify-self:end}
+#appCard #voiceStyle{grid-column:2/-1;min-width:0}
+#recognitionReadout{position:absolute;right:0;bottom:0;z-index:21;max-width:48%;max-height:42%;overflow:auto;background:#150f20ee;color:#ffdda0;margin:0;padding:5px;font:11px monospace;pointer-events:auto}
+.combo-poses b{font-size:clamp(10px,2.8vw,15px)}

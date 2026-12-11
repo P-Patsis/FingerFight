@@ -50,7 +50,7 @@ test('joining: the guest says hello and waits for the host to accept; a decline 
   await until(() => hello, 'hello reaches the host');
   assert.match(hello.token, /^[A-Z0-9]{24}$/, 'a resume token is offered');
   delete hello.token;
-  assert.deepEqual(hello, { t: 'hello', v: 2, kind: 'private', cameraClock: 1, inputAck: 1, idleFive: true, standaloneRps: 1, rpsPacing: 1, finalCombo: 1, lightning: 2, lightningWindow: 5000, normalCommit: 1, skipIdle: true, name: 'Gina' });
+  assert.deepEqual(hello, { t: 'hello', v: 2, kind: 'private', cameraClock: 1, inputAck: 1, idleFive: true, standaloneRps: 1, rpsPacing: 1, finalCombo: 1, rpsStrike: 1, lightning: 2, lightningWindow: 5000, normalCommit: 1, skipIdle: true, name: 'Gina' });
   assert.equal($('lobbyMsg').textContent, 'Waiting for the host to accept you…');
   hostConn.send({ t: 'rejected' });
   await until(() => b.visible()[0] === 'menu', 'declined: back to the menu');

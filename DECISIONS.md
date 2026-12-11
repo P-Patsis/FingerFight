@@ -619,3 +619,7 @@ Desktop viewers use viewport bounds and retain the existing contained camera and
 ### Viewport profiles and camera recovery
 
 Layout uses CSS viewport and pointer queries, with matching video and canvas fit and no resize-driven camera lifecycle changes. Static previews render at lobby entry and canvas restoration. The tracking loop uses separate frame and inference freshness checks. An active acquisition gets one automatic recovery and one manual retry while the existing clock continues. Previously accepted input belongs to the round and survives brief interruptions.
+
+### Gameplay recovery
+
+Separate cold first-frame readiness from running stream stalls. RPS retains the existing finger-extension geometry and reports current observation independently of the last accepted input. Final Strike keeps its existing 250 ms hold, 150 ms inter-step transition and six-second window. A standalone RPS challenge requires both peers to advertise named-gesture support. The winner generates the one shared sequence.

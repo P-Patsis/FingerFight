@@ -132,3 +132,7 @@ Wide desktop matches place the two hand viewers alongside the arena. Desktop res
 ## 0.2.80 staging candidate
 
 Viewport-driven match presentation uses compact portrait, compact landscape, medium and wide profiles. The wide profile keeps equal camera panels beside the combat lane. Static Hand Appearance renders independently of camera permission. Camera diagnostics distinguish stream acquisition, playback, missing frame progress and inference failures.
+
+## 0.2.81 gameplay recovery
+
+Cold camera startup has its own bounded first-frame budget. Live RPS displays the current observation separately from the accepted input. Final Strike uses 1–5 for Finger Fight and named gestures for standalone RPS. Optional in-match diagnostics export recent numeric observations and rejection reasons.

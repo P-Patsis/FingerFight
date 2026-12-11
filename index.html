@@ -109,7 +109,7 @@
         <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.80-prototype</p>
+        <p>Version: 0.2.81-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
@@ -261,8 +261,7 @@
       <div id="maxFingersRow" class="set"><span>Max fingers</span>
         <div class="stepper"><button type="button" data-step="maxFingers:-1" class="step" aria-label="Decrease max fingers">−</button><b id="valMax">5</b><button type="button" data-step="maxFingers:1" class="step" aria-label="Increase max fingers">+</button></div></div>
       <div id="progressiveRow" class="set"><span>Progressive difficulty <small>Fewer fingers in later rounds</small></span><button id="shrinkBtn" class="toggle on">On</button></div>
-      <div class="set"><label>Announcer <select id="matchVoice"></select></label><button id="matchVoicePreview" type="button" class="btn small ghost">Preview voice</button></div>
-      <div class="set"><label>Announcer volume <input id="matchVoiceVolume" type="range" min="0" max="100" step="5"></label></div>
+
       <div class="set"><button id="saveMatchDefaults" class="btn small" type="button">Save as default match settings</button><button id="resetMatchDefaults" class="btn small ghost" type="button">Reset to defaults</button><small id="matchDefaultsStatus" role="status"></small></div>
       <div class="set" id="finalComboRow"><span>Final Strike <small>Optional victory challenge</small></span><button id="finalComboBtn" class="toggle on" type="button" aria-pressed="true">On</button></div>
       <div class="set" id="lightningRow"><span>Lightning Round <small>Rock Paper Scissors</small></span><button id="lightningBtn" class="toggle on" type="button" aria-pressed="true">On</button></div>
@@ -270,13 +269,12 @@
     </div></div>
         <h3 class="lobby-group-title">App Settings</h3>
     <div id="appSlot"><div class="card" id="appCard">
-      <div class="sound-row"><span>Master sound</span><button id="muteBtn" class="toggle on">On</button><label class="vol">Volume <input id="volSlider" type="range" min="0" max="100" step="5" value="45" aria-label="Master volume"></label></div>
       <div class="audio-levels">
-        <label>Music <input id="mixMusic" type="range" min="0" max="100" step="5"></label><button id="musicMuteBtn" class="toggle" type="button" role="switch" aria-label="Music enabled">On</button>
-        <label>Effects <input id="mixEffects" type="range" min="0" max="100" step="5"></label><button id="effectsMuteBtn" class="toggle" type="button" role="switch" aria-label="Effects enabled">On</button>
-        <label>Announcer <input id="mixAnnouncer" type="range" min="0" max="100" step="5"></label>
-        <label>Voice <select id="voiceStyle"></select></label>
-        <button id="voicePreview" class="btn small ghost" type="button">Preview voice</button>
+        <label for="volSlider">Master sound</label><input id="volSlider" type="range" min="0" max="100" step="5" value="45"><button id="muteBtn" class="toggle on" type="button">On</button>
+        <label for="mixMusic">Music</label><input id="mixMusic" type="range" min="0" max="100" step="5"><button id="musicMuteBtn" class="toggle" type="button" role="switch" aria-label="Music enabled">On</button>
+        <label for="mixEffects">Effects</label><input id="mixEffects" type="range" min="0" max="100" step="5"><button id="effectsMuteBtn" class="toggle" type="button" role="switch" aria-label="Effects enabled">On</button>
+        <label for="mixAnnouncer">Announcer</label><input id="mixAnnouncer" type="range" min="0" max="100" step="5"><button id="voicePreview" class="btn tiny ghost" type="button" aria-label="Preview announcer">▶</button>
+        <select id="voiceStyle" aria-label="Announcer voice"></select>
       </div>
       <div id="privacyControls"><div class="set"><span>Hide rude gestures</span><button id="rudeBtn" class="toggle on">On</button></div>
       <div class="set" id="photoRow"><span>Receive camera snapshots from friends</span><button id="photoBtn" class="toggle">Off</button></div>
@@ -354,7 +352,7 @@
       <span id="roundLabel">ROUND 1</span>
       <div id="matchCameraSlot"></div>
     </header>
-    <div id="gameMenuShade" hidden></div><div id="gameMenu" class="game-menu card" hidden><button id="practicePause" class="btn ghost" type="button" hidden>Pause practice</button><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="copyMatchDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button><label class="emote-mute"><input id="muteEmotes" type="checkbox"> Mute opponent emotes</label><button id="gameReport" class="btn ghost" type="button" hidden>Report or block player</button><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><button id="gameReconnect" class="btn ghost" type="button" hidden>Check connection / Reconnect</button><div class="set" id="gamePhotoSettings" hidden><button id="gameStopSharing">Stop sharing snapshots</button><button id="gameStopReceiving">Stop receiving snapshots</button></div><p id="gameMenuHint" class="fine">The round timer keeps running.</p></div>
+    <div id="gameMenuShade" hidden></div><div id="gameMenu" class="game-menu card" hidden><button id="practicePause" class="btn ghost" type="button" hidden>Pause practice</button><button id="gameResume" class="btn" type="button">Continue match</button><button id="gameAddFriend" class="btn ghost" hidden>Add friend</button><p id="gameFriendMsg" class="msg" role="status"></p><button id="copyMatchDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button><label class="emote-mute"><input id="recognitionDiagnostics" type="checkbox"> Gesture diagnostics</label><label class="emote-mute"><input id="muteEmotes" type="checkbox"> Mute opponent emotes</label><button id="gameReport" class="btn ghost" type="button" hidden>Report or block player</button><button id="gameForfeit" class="btn danger" type="button">Forfeit and leave</button><button id="gameReconnect" class="btn ghost" type="button" hidden>Check connection / Reconnect</button><div class="set" id="gamePhotoSettings" hidden><button id="gameStopSharing">Stop sharing snapshots</button><button id="gameStopReceiving">Stop receiving snapshots</button></div><p id="gameMenuHint" class="fine">The round timer keeps running.</p></div>
     <div id="top" class="panel opp">
       <div class="match-context" id="opponentContext"></div>
       <div class="content" id="topContent"></div>
@@ -374,7 +372,7 @@
       </div>
       <div id="matchGround" aria-hidden="true"></div>
       <div id="banner" role="status" aria-live="polite"></div>
-      <div id="fx"></div>
+      <div id="fx"></div><pre id="recognitionReadout" hidden></pre>
       <div class="match-actor" id="localMatchEmote"><div class="fighter" id="bottomFighter"></div><button id="gameEmote" class="emote-trigger fighter-chat" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden><i></i></button><button id="fighterEmote" class="fighter-emote-trigger" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden></button></div>
       <div class="match-actor" id="remoteMatchEmote"><div class="fighter" id="topFighter"></div><span id="cpuReaction" hidden></span></div>
     </div>

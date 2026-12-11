@@ -74,3 +74,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.79 desktop layout, Computer presentation and standalone RPS pacing. Verify physical camera alignment and usability at both pacing presets, live mixed-client compatibility, and existing multiplayer and privacy checks.
 
 - 0.2.80 responsive presentation and camera recovery. Verify the original WASM abort on a physical webcam, concurrent camera use, recognizer recovery after backgrounding, physical orientation and safe areas, and real Safari/iOS. Simulated stall and permission tests are insufficient for those gates.
+
+- 0.2.81 FF-043 through FF-049. Physical Android acceptance remains required for cold first match, live counts, Rock/Paper/Scissors transitions, both Final Strike modes, third-step completion, rematches and background recovery. Experimental animation integration remains gated on owner acceptance.

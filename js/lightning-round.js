@@ -111,9 +111,10 @@ export function acceptInput(previous, value, sample, at, start, end) {
 // observation if it is weak, or changes between the two opposite poses.
 export function confirmRpsChange(previous, pending, reading, at){
   const value=reading.value;
-  if(!value||value===previous)return {value,pending:null};
+  if(!value)return {value,pending:pending&&at-pending.at<=350?pending:null};
+  if(value===previous)return {value,pending:null};
   const opposite=(previous==='rock'&&value==='paper')||(previous==='paper'&&value==='rock');
-  if(!previous||(!opposite&&reading.confidence>=.9)||pending?.value===value&&at>=pending.at&&at-pending.at<=170)
+  if(!previous||(!opposite&&reading.confidence>=.9)||pending?.value===value&&at>=pending.at&&at-pending.at<=350)
     return {value,pending:null};
   return {value:null,pending:{value,at}};
 }

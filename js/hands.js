@@ -187,18 +187,19 @@ export class HandCam {
     try { return await this.startCamera(); } finally { this.exact = false; }
   }
 
-  run() {
+  run({startupMs=8000}={}) {
     if (this.running || !this.landmarker) return;
     this.running = true;
     const runId=this.runId=(this.runId||0)+1;
     this.lastTime=-1;
     this.samples = [];
     let lastFrame=performance.now(),lastInference=lastFrame;
+    let receivedFrame=false, inferred=false;
     const step = () => {
       const v = this.video;
       if (v.readyState >= 2 && v.videoWidth>0 && v.videoHeight>0 && v.currentTime !== this.lastTime) {
         this.lastTime = v.currentTime;
-        lastFrame=performance.now();
+        lastFrame=performance.now();receivedFrame=true;
         if (this.canvas.width !== v.videoWidth || this.canvas.height !== v.videoHeight) { this.canvas.width = v.videoWidth; this.canvas.height = v.videoHeight; }
         const capturedAt = Date.now();
         const capturedMono = performance.now();
@@ -250,7 +251,7 @@ export class HandCam {
         s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds);
         const t2 = performance.now();
         this.timing = { detect: this.timing.detect * 0.8 + (t1 - t0) * 0.2, draw: this.timing.draw * 0.8 + (t2 - t1) * 0.2 };
-        lastInference=t2;
+        lastInference=t2;inferred=true;
         s.timing = this.timing;
         this.onFrame?.(s);
       }
@@ -268,8 +269,8 @@ export class HandCam {
       if(!this.running||this.runId!==runId)return;
       const now=performance.now();
       if(this.flipping||globalThis.document?.hidden){lastFrame=lastInference=now;}
-      else if(now-lastFrame>2500&&!this.pendingCpu){fail('frame-stall',null,now-lastFrame);return;}
-      else if(now-lastInference>8000){fail('inference-stall',null,now-lastInference);return;}
+      else if(now-lastFrame>(receivedFrame?2500:startupMs)&&!this.pendingCpu){fail('frame-stall',null,now-lastFrame);return;}
+      else if(now-lastInference>(inferred?8000:startupMs)){fail('inference-stall',null,now-lastInference);return;}
       else if(!this.pendingCpu)try{step();bad=0;}catch(error){
         if(!bad)this.diagnose('inference',error,now-lastInference);
         if(++bad>=MAX_BAD_FRAMES){fail('tracker-stopped',error,now-lastInference);return;}

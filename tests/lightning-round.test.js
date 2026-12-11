@@ -124,3 +124,12 @@ test('RPS follows same-frame counting evidence even when world coordinates disag
   assert.equal(confirmRpsChange('rock',first.pending,rock,130).value,'rock');
   assert.equal(confirmRpsChange('rock',first.pending,open,140).value,'paper');
 });
+
+test('valid replacement survives one ambiguous read and a mobile inference gap',async()=>{
+ const {confirmRpsChange}=await import('../js/lightning-round.js');
+ const first=confirmRpsChange('rock',null,{value:'paper',confidence:1},0);
+ assert.equal(first.value,null);
+ const unclear=confirmRpsChange('rock',first.pending,{value:null},100);
+ assert.equal(confirmRpsChange('rock',unclear.pending,{value:'paper',confidence:1},230).value,'paper');
+ assert.equal(confirmRpsChange('rock',null,{value:'scissors',confidence:.93},230).value,'scissors');
+});

@@ -170,3 +170,29 @@ test('a GPU WASM abort falls back once and resumes frames without opening a new 
   assert.equal(diagnostic.code,'wasm-abort');
   assert.equal(diagnostic.delegate,'GPU');
 });
+
+test('cold camera may wait for its first video frame without triggering the running stall watchdog',async t=>{
+  const {cam,video}=fakeCamera();
+  let clock=0;
+  const callbacks=[];
+  t.mock.method(performance,'now',()=>clock);
+  const previous=globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame=callback=>callbacks.push(callback);
+  t.after(()=>{globalThis.requestAnimationFrame=previous;cam.release();});
+  cam.landmarker={detectForVideo:()=>({landmarks:[]})};
+  cam.onFailure=stage=>assert.fail(stage);
+  let frames=0;cam.onFrame=()=>frames++;
+  for(let round=0;round<2;round++){
+    await cam.startCamera();
+    video.readyState=1;
+    cam.run();
+    clock+=3000;
+    while(callbacks.length>1)callbacks.shift()();
+    callbacks.shift()();
+    assert.equal(cam.running,true);
+    video.readyState=2;video.currentTime=round+1;
+    clock+=500;callbacks.shift()();
+    assert.equal(frames,round+1);
+    cam.release();
+  }
+});

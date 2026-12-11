@@ -1,19 +1,35 @@
+import {RPS} from './lightning-round.js';
 export const COMBO_MS=6000;
 export const FINISH_MS=3450;
 export const FINISHERS=Object.freeze(['Pancake','Rocket Launch','Deep Freeze','Tornado','Bubble Trouble','Giant Hammer','Alien Abduction','Gift Wrapped','Black Hole','Mini-Me Explosion']);
 
-export function comboSequence(random=Math.random){
+const COUNTS=[1,2,3,4,5];
+const targetsFor=mode=>mode==='rps'?RPS:COUNTS;
+
+export function comboSequence(random=Math.random,mode='finger'){
   const values=[];
   for(let i=0;i<3;i++){
-    const previous=values.at(-1);
-    const roll=Math.floor(random()*(i?5:6));
-    values.push(i&&roll>=previous?roll+1:roll);
+    const candidates=targetsFor(mode).filter(value=>value!==values.at(-1));
+    values.push(candidates[Math.floor(random()*candidates.length)]);
   }
   return values;
 }
 
-export function validCombo(values){
-  return Array.isArray(values)&&values.length===3&&values.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=5&&n!==values[i-1]);
+export function validCombo(values,mode='finger'){
+  return Array.isArray(values)&&values.length===3&&values.every((value,i)=>targetsFor(mode).includes(value)&&value!==values[i-1]);
+}
+
+export function comboObservationReason(state,value,at){
+  if(!Number.isFinite(at))return 'invalid-timestamp';
+  if(at<state.start)return 'preparation';
+  if(at>=state.end)return 'deadline';
+  if(at<state.nextAt)return 'transition';
+  if(at<=(state.frameAt??-Infinity))return 'duplicate-frame';
+  if(state.step>=3)return 'complete';
+  if(value==null)return 'unclassified';
+  if(value!==state.values[state.step])return 'wrong-target';
+  if(at-(state.frameAt??-Infinity)>180)return 'new-hold-after-gap';
+  return 'holding';
 }
 
 export function comboStep(state,count,at){
@@ -22,8 +38,8 @@ export function comboStep(state,count,at){
 }
 
 export function stableComboFrame(state,count,at){
-  if(!Number.isFinite(at)||at<state.start||at>=state.end||at<state.nextAt||
-    at<= (state.frameAt??-Infinity)||state.step>=3)return state;
+  const reason=comboObservationReason(state,count,at);
+  if(!['unclassified','wrong-target','new-hold-after-gap','holding'].includes(reason))return state;
   const correct=count===state.values[state.step];
   const since=correct&&at-(state.frameAt??-Infinity)<=180?state.heldAt??at:correct?at:null;
   const next={...state,frameAt:at,heldAt:since};

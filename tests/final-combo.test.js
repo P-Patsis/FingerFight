@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {comboSequence,validCombo,comboStep,stableComboFrame,chooseFinisher,FINISHERS} from '../js/final-combo.js';
 import {resolveRps} from '../js/lightning-round.js';
-test('Final Combo sequences include zero and skip adjacent repeats',()=>{
-  assert.deepEqual(comboSequence(()=>0),[0,1,0]);
+test('Final Combo sequences start at one and skip adjacent repeats',()=>{
+  assert.deepEqual(comboSequence(()=>0),[1,2,1]);
   for(let n=0;n<100;n++)assert.ok(validCombo(comboSequence()));
   for(const move of FINISHERS)assert.notEqual(chooseFinisher(move,()=>0),move);
 });
@@ -35,4 +35,22 @@ test('Final Strike requires a continuous hold, fresh frames and a gap between ta
   frame(3,610);frame(3,735);frame(3,860);assert.equal(state.step,2);
   frame(1,5750);frame(1,5875);frame(1,6099);assert.equal(state.step,2);
   frame(1,6100);assert.equal(state.step,2);
+});
+
+test('every legal target completes in every position and third steps can finish one millisecond before deadline',()=>{
+ for(const mode of ['finger','rps']){
+  const domain=mode==='finger'?[1,2,3,4,5]:['rock','paper','scissors'];
+  for(let i=0;i<domain.length;i++){
+   const values=[0,1,2].map(offset=>domain[(i+offset)%domain.length]);
+   assert.ok(validCombo(values,mode));
+   let state={values,start:0,end:6000,step:0,last:-Infinity};
+   for(const [step,begin] of [0,500,5749].entries()){
+    for(const dt of [0,125,250])state=stableComboFrame(state,values[step],begin+dt);
+    assert.equal(state.step,step+1);
+   }
+  }
+ }
+ assert.equal(validCombo([0,1,2]),false);
+ assert.equal(validCombo(['rock','rock','paper'],'rps'),false);
+ assert.deepEqual(comboSequence(()=>0,'rps'),['rock','paper','rock']);
 });
