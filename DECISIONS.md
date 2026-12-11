@@ -635,3 +635,7 @@ Use the existing RPS observation tolerance in Final Strike while requiring fresh
 ## 0.2.85 UI and gesture diagnostics
 
 Keep one set of application preferences under Profile App Settings. Use explicit random-match mode selection before queue admission and remember the last mode locally. Extend the opt-in gesture trace with hand counts before and after filtering and preview composition status. Retain the current camera and recognition policy pending physical evidence.
+
+## 0.2.86 presentation and animation handoff
+
+Share the lobby mode button styles with random search. Keep the Start Fight action within the VS panel as the mobile lobby tightens, and use the carousel material for the full-height sticky identities and their fade. Deliver the presentation candidate before applying the separately approved animation archive.

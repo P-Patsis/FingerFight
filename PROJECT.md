@@ -144,3 +144,7 @@ The title arena rotates when returning to the main menu and sets the menu soundt
 ## 0.2.84 staging
 
 Final Strike tolerates irregular inference and brief ambiguous reads while retaining fresh observations, a 250 ms hold and the six-second challenge. The results identity panel covers both rows and the finishing-move caption. Music selector volume shares the app mixer. The Arena selector can pin a concrete title-screen arena and its soundtrack independently of match settings. Title controls use a consistent viewport anchor, including in Space Station.
+
+## 0.2.86 staging recovery
+
+The recovered presentation candidate reuses the lobby mode button styling in random search, compacts the mobile lobby with Start Fight in the VS panel, and uses matching carousel and sticky identity colors with the existing edge fade. Delivery status and the approved animation archive are tracked in HANDOFF.md.

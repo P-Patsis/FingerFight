@@ -281,7 +281,8 @@ input:focus { outline: none; border-color: var(--cyan); }
 .collage {
   --result-tile: clamp(94px, 19dvh, 168px);
   width: min(100%, 640px); flex: none; overflow-x: auto; overflow-y: hidden;
-  background: #0f172a; border-radius: 14px; isolation: isolate; overscroll-behavior-inline: contain;
+  --collage-material: 15 23 42;
+  background: rgb(var(--collage-material) / .94); border-radius: 14px; isolation: isolate; overscroll-behavior-inline: contain;
 }
 .cg { display: flex; gap: 6px; align-items: flex-start; width: max-content; min-width: 100%; padding: 8px 8px 8px 0; }
 .cg-lab { position: sticky; left: 0; z-index: 2; display: flex; flex-direction: column; gap: 6px; background: #0f172a; padding: 0 6px 0 8px; }
@@ -1332,11 +1333,11 @@ button.pack-item {cursor:pointer;}
 #lobby .lobby-panel #settingsCard .step {width:36px;height:35px;border:1px solid #63738b;border-radius:5px;font-size:23px;}
 #lobby .lobby-panel #settingsCard .stepper b {min-width:37px;color:var(--lobby-gold);font:700 29px/1 var(--display);}
 .lobby-duration {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:1px;}
-#lobby .lobby-duration > button {
+:is(#lobby,#randomModePicker) .lobby-duration > button {
   display:grid;gap:4px;min-height:54px;min-width:0;padding:8px;border:1px solid var(--lobby-edge);
   border-radius:4px 9px;background:#182236;text-align:left;color:#f3f5fa;cursor:pointer;
 }
-#lobby .lobby-duration > button[aria-pressed="true"] {border-color:var(--lobby-gold);color:var(--lobby-gold);background:#282631;}
+:is(#lobby,#randomModePicker) .lobby-duration > button[aria-pressed="true"] {border-color:var(--lobby-gold);color:var(--lobby-gold);background:#282631;}
 .lobby-duration small {color:#b4c0d3;font:600 10px/1.2 system-ui;}
 .lobby-duration strong {font:750 15px/1.15 system-ui;}
 #lobby .lobby-panel #fighterOptions,#lobby .lobby-panel #styleCard,#lobby .lobby-panel #appCard {width:100%;margin:0;}
@@ -2596,9 +2597,9 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 #lobbyHandLive :is(#liveCount,#liveGesture,#dbgBtn){display:none}
 .lobby-hand-identity{margin-right:auto;min-width:0}
 .lobby-hand-identity small{display:block;font-size:.65rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cbbbaf}
-.cg-name{grid-template-rows:auto auto;align-content:center;gap:2px;padding:4px 0}
+.cg-name{grid-template-rows:auto auto;align-content:center;gap:2px;padding:2px 0}
 .cg-name+.cg-name{border-top:1px solid #bf92514d}
-.cg-name .result-emote-player{height:clamp(42px,10dvh,82px);align-self:center}
+.cg-name .result-emote-player{height:clamp(48px,12dvh,96px);align-self:center}
 .cg-name>span{line-height:1.2;text-align:center}
 #over .result-custom-thumb{display:inline-grid;place-items:center;width:28px;height:28px;flex:none}
 .result-custom-thumb svg{display:block;width:100%;height:100%}
@@ -2711,12 +2712,12 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 /* The sticky cast also masks the optional caption below the second result. */
 .cg-lab {
   align-self:stretch;
-  background:linear-gradient(140deg,#211a24,#17141b 72%);
+  background:rgb(var(--collage-material));
   box-shadow:none;
 }
 .cg-lab::after {
   content:"";position:absolute;inset:0 auto 0 100%;width:9px;pointer-events:none;
-  background:linear-gradient(to right,#17141b,transparent);
+  background:linear-gradient(to right,rgb(var(--collage-material)),transparent);
 }
 .selector-option {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-block:2px 8px;font-size:13px;}
 .selector-option input[type="range"] {width:min(52%,190px);accent-color:var(--gold);}
@@ -2756,11 +2757,18 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 }
 .fighter-preview-actions svg,.fighter-tabs svg {width:18px;height:18px;}
 .fighter-tabs .btn {display:grid;grid-template-columns:18px minmax(0,1fr);gap:6px;align-items:center;text-align:left;}
-#randomModePicker {width:min(100%,330px);padding:8px;display:grid;justify-items:center;gap:8px;
-  background:#231c2c;border:1px solid #926644;border-radius:10px;}
+/* Anchor the chooser beneath the action without reflowing the title dock. */
+.random-search-action {position:relative;width:max-content;max-width:100%;}
+.random-search-action:has(#randomBtn[hidden]) {display:none;}
+#randomModePicker {
+  --lobby-gold:#f8c466;--lobby-edge:#48536b;
+  position:absolute;z-index:5;inset:calc(100% + 8px) auto auto 50%;
+  translate:-50% 0;width:min(86vw,300px);display:grid;
+  grid-template-columns:1fr;justify-items:center;gap:6px;
+  background:#251a27;
+}
 #randomModePicker[hidden] {display:none;}
-#randomModePicker .lobby-duration {grid-template-columns:1fr 1fr;width:100%;}
-#randomModePicker .duration-choice {min-height:44px;}
+#randomModePicker .lobby-duration {width:100%;}
 #lobbyMain {gap:clamp(5px,1dvh,9px);}
 #lobbyMain .lobby-header {margin-block:0;}
 #lobby.screen {padding-top:max(10px,env(safe-area-inset-top));}
@@ -2772,4 +2780,21 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 .btn.ghost:not(:disabled,[aria-disabled="true"]):is(:active,.is-pressed) {box-shadow:0 1px 0 #0f172a;}
 @media (prefers-reduced-motion:reduce) {
   .btn:not(:disabled,[aria-disabled="true"]):is(:active,.is-pressed) {translate:none;scale:none;}
+}
+
+@media (max-width:599px) {
+  #lobby.screen {padding-block-start:max(5px,env(safe-area-inset-top));}
+  #lobbyMain {gap:5px;}
+  #lobbyMain > #lobbyMsg:empty {display:none;}
+  #lobbyJoinSlot:not(:has(#joinPrompt:not([hidden]))) {display:none;}
+  .lobby-versus.players {--compact-versus-row:clamp(120px,18dvh,154px);grid-template-rows:var(--compact-versus-row) auto;}
+  .lobby-versus .lobby-vs {top:calc(var(--compact-versus-row) * .43);}
+  .lobby-versus .lobby-player,.lobby-versus .lobby-player:last-child {grid-template-rows:minmax(0,1fr) 1.85rem 1rem;padding-bottom:4px;}
+  :is(#lobby,#randomModePicker) .lobby-mode-card .duration-choice,
+  #randomModePicker .duration-choice {min-height:34px;padding-block:2px;}
+  #lobbyMain #openRules {min-height:40px;padding-block:4px;}
+  #lobbyMain .lobby-tile {padding-block:2px 3px;}
+  #lobbyMain .lobby-tile :is(.lobby-tile-art,#arenaMini) {height:44px;}
+  #lobbyMain .tile-shortcuts {padding-block:2px;}
+  #lobbyMain .lobby-hand-card {gap:5px;padding:7px 9px;}
 }

@@ -41,14 +41,14 @@
         <button id="joinBtn" class="btn">Join</button>
       </div>
       <button id="activeGamesBtn" class="btn" hidden>Active Games</button><button id="computerBtn" class="btn">Play against computer</button>
-      <button id="randomBtn" class="btn" aria-expanded="false" aria-controls="randomModePicker">Find a random opponent</button>
-      <div id="randomModePicker" hidden>
+      <div class="random-search-action"><button id="randomBtn" class="btn" aria-expanded="false" aria-controls="randomModePicker">Find a random opponent</button>
+      <div id="randomModePicker" class="lobby-mode-card" hidden>
         <div class="lobby-duration" aria-label="Random match game mode">
           <button id="randomFinger" class="duration-choice" type="button">Finger Fight</button>
           <button id="randomRps" class="duration-choice" type="button">Rock Paper Scissors</button>
         </div>
         <button id="randomModeCancel" class="btn tiny ghost" type="button">Cancel</button>
-      </div>
+      </div></div>
       <button id="rejoinBtn" class="btn small ghost" hidden>Rejoin your last match</button>
       <button id="cancelBtn" class="btn ghost" hidden>Cancel search</button>
       <p id="menuMsg" class="msg" role="status"></p>
@@ -115,7 +115,7 @@
         <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.85-prototype</p>
+        <p>Version: 0.2.86-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
