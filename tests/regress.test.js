@@ -62,7 +62,7 @@ test('a throwing frame is recorded for diagnostics and the loop keeps running (i
   cam.run();
   await until(() => frames.length >= 2, 'frames keep coming after the error', 2000);
   cam.running = false;
-  assert.deepEqual(errors, ['inference']);
+  assert.deepEqual(errors, ['first-frame','inference','first-inference']);
   assert.equal(frames[0].count, 5);
 });
 

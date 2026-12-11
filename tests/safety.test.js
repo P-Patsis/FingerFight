@@ -120,7 +120,7 @@ test('a stalled video clears the old pose, releases the stream and invalidates s
   assert.equal(cam.running,false);
   assert.deepEqual(cam.samples,[]);
   assert.ok(clears>=2);
-  assert.deepEqual(events.map(e=>e.stage),['frame-stall']);
+  assert.deepEqual(events.map(e=>e.stage),['first-frame','first-inference','frame-stall']);
 });
 
 test('a stopped camera cannot reopen in a delayed switch enumeration',async()=>{
