@@ -13,7 +13,7 @@ const databaseName='fingerfight-stage';
 const assetRoot=new URL('dist/staging-web/',root);
 const assetFiles=await readdir(assetRoot,{recursive:true,withFileTypes:true});
 const manifest={},files=new Map();
-const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',webmanifest:'application/manifest+json',json:'application/json',css:'text/css; charset=utf-8',webp:'image/webp',png:'image/png',svg:'image/svg+xml',ogg:'audio/ogg',wav:'audio/wav',txt:'text/plain; charset=utf-8'};
+const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',webmanifest:'application/manifest+json',json:'application/json',css:'text/css; charset=utf-8',webp:'image/webp',png:'image/png',svg:'image/svg+xml',ogg:'audio/ogg',wav:'audio/wav',txt:'text/plain; charset=utf-8'};
 for(const entry of assetFiles.filter(file=>file.isFile())){
   const path="/"+relative(assetRoot.pathname,join(entry.parentPath,entry.name));
   const type=mime[path.split('.').at(-1)];

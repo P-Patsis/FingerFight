@@ -119,6 +119,12 @@ function applyVolume() {
   if (master) master.gain.value = muted ? 0 : volume * (.55+.45*volume);     // squared: the slider feels even to the ear
 }
 
+export const animationEffects = {
+  getContext: () => ctx,
+  getDestination: () => sfxBus,
+  isEnabled: () => allowed('effects', 'animation-cue'),
+};
+
 export const sfx = {
   get muted() { return muted; },
   get effectsMuted() { return effectsMuted; },

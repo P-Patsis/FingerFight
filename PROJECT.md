@@ -148,3 +148,7 @@ Final Strike tolerates irregular inference and brief ambiguous reads while retai
 ## 0.2.86 staging recovery
 
 The recovered presentation candidate reuses the lobby mode button styling in random search, compacts the mobile lobby with Start Fight in the VS panel, and uses matching carousel and sticky identity colors with the existing edge fade. The source was pushed and released to staging, and the signed APK is in Android Downloads. The integration archive and verification evidence are tracked in HANDOFF.md.
+
+## 0.2.87 staging animation candidate
+
+Standalone RPS uses the approved gesture-specific attacks. Lightning keeps its three original signature moves with their approved choreography and cues. Final Strike selects from the approved finishers after the current challenge succeeds. The Animation Review Studio exposes the same playback code, with Piano Drop V5 and a local Ghost Hand camera preview available for acceptance.

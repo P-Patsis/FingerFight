@@ -2,6 +2,7 @@
 // every import resolves, and every CSS class the markup/JS relies on is defined.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {browserModules} from './source-files.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -26,8 +27,10 @@ test('data-step buttons name real settings', () => {
 });
 
 test('imports resolve to files', () => {
-  for (const f of fs.readdirSync(path.join(root, 'js'))) {
-    for (const m of read('js/' + f).matchAll(/from\s+'(\.\/[^']+)'/g)) assert.ok(fs.existsSync(path.join(root, 'js', m[1])), f + ' imports ' + m[1]);
+  for (const f of browserModules()) {
+    for (const m of read(f).matchAll(/from\s+['"](\.\.?\/[^'"]+)['"]/g)) {
+      assert.ok(fs.statSync(path.resolve(root,path.dirname(f),m[1]),{throwIfNoEntry:false})?.isFile(), f + ' imports ' + m[1]);
+    }
   }
   for (const m of html.matchAll(/(?:src|href)="((?:js|css|vendor)\/[^"]+)"/g)) assert.ok(fs.existsSync(path.join(root, m[1])), 'index.html references ' + m[1]);
 });

@@ -84,3 +84,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.85. Physical Android acceptance remains open for sustained button press feedback, the reported standalone RPS missing-puppet round and APK installation. Capture an opt-in gesture diagnostic export if the missed detection recurs. Preserve all earlier physical multiplayer and privacy gates.
 
 - 0.2.86 presentation recovery. The three corrections are deployed to staging. Application (550/550), backend (73/73), staging smoke, responsive browser checks and signed APK verification passed. Physical Android and crossplay acceptance remain open. The animation archive passed integrity verification and is a separate integration task.
+
+- 0.2.87 staging animation candidate. Archive and imported package tests passed (20/20). Firefox exercised all 39 entries in both winner positions, including Piano V5 layer order and cleanup. Normal matches use the 37 approved entries. Physical Android performance and audio, real camera Ghost Hand response and timeout, and live peer recovery remain open. Piano V5 and Ghost Hand are available for review in the Studio.

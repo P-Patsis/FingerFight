@@ -1,3 +1,5 @@
+import {APPROVED_IDS, getAnimation, createGhostHandAdapter} from '../js/animations/registry.mjs';
+import {PIANO_PREVIEW_ID, GHOST_PREVIEW_ID} from '../js/combat-animation.js';
 // Appended to the staging-only arena module, where it can invoke the real controllers.
 const studioCatalogue=[];
 function studioItem(category,id,name,duration,run,reason){
@@ -49,13 +51,17 @@ for(const move of ['slump','stomp'])studioItem('Standard combat','defeat-'+move,
 for(const [key,label] of Object.entries(FIGHTER_CHOICES.victory)){
   studioItem('Standard combat','victory-'+key,'Victory · '+label,2750,winner=>playFighterOutcome(fighterEl(winner),'victory',key));
 }
-for(const [gesture,name,duration] of [['rock','Meteor Crush',2500],['paper','Mummy Wrap',3200],['scissors','Phantom Slice',2050]]){
-  studioItem('RPS signature attacks',gesture,name,duration+200,winner=>playLightning({gesture,winner,target:other(winner),move:name,damage:1},{host:3,guest:3}));
+// Each selectable entry starts the same renderer, rig adapter and audio bridge as matches.
+for(const id of [...APPROVED_IDS,PIANO_PREVIEW_ID,GHOST_PREVIEW_ID]){
+  const entry=getAnimation(id);
+  const category=entry.family==='rps'?'RPS signature attacks':entry.family==='signature'?'Lightning signature attacks':'Generic finishers';
+  studioItem(category,id,entry.name,entry.duration,side=>studioPlayCombat(entry,side));
 }
-studioItem('RPS signature attacks','clash','Draw clash',2300,()=>playLightning({winner:null,damage:0},{host:3,guest:3}));
-for(const move of FINISHERS)studioItem('Generic finishers','finish-'+move.toLowerCase().replaceAll(' ','-'),move,FINISH_MS+100,winner=>{
-  studioCleanup=animateFinisher($('matchStage'),fighterEl(other(winner)),move,{reduced:fx.reducedMotion(),impact:playFinisherBeat});
+studioItem('Generic finishers','ghost-hand-camera', 'Ghost Hand Slap · live camera',getAnimation(GHOST_PREVIEW_ID).duration,side=>{
+  void studioGhostCamera(side,studioRun);
 });
+studioCatalogue.at(-1).liveCamera=true;
+studioItem('RPS signature attacks','clash','Draw clash',2300,()=>playLightning({winner:null,damage:0},{host:3,guest:3}));
 studioItem('Special events','lightning-intro','Lightning introduction',2150,()=>{
   lightningInstructions();showBanner('WARNING','STORM INCOMING',650,'lightning-warning');sfx.stormWarning();
   later(650,()=>{showBanner('LIGHTNING ROUND','ROCK PAPER SCISSORS',1350,'lightning-title');void announcer.play('lightning');sfx.noise(.65,.36,540,.7,'lowpass',82);});
@@ -76,7 +82,7 @@ function studioStrike(winner, steps=0, finish=false){
   for(let i=1;i<=steps;i++)later(1750+i*700,()=>{
     finalCombo.state.step=i;drawCombo(finalCombo);
     sfx.tone(450+i*160,.12,'triangle',.17);
-    if(i===3&&finish)finishComboMove('Giant Hammer');
+    if(i===3&&finish)finishComboMove('Giant Hammer','final-strike-hammer-v4');
   });
 }
 studioItem('Special events','strike-intro','Final Strike introduction',1950,winner=>studioStrike(winner));
@@ -93,7 +99,7 @@ for(const [arena,name,move] of [
   ['Open Ocean','Tidal Wave'],['Endless Staircase','Black Hole','Black Hole'],
 ]){
   studioItem('Arena finishers','arena-'+arena,arena+' · '+name,FINISH_MS+100,move?
-    winner=>{studioCleanup=animateFinisher($('matchStage'),fighterEl(other(winner)),move,{reduced:fx.reducedMotion(),impact:playFinisherBeat});}:null,
+    winner=>{studioPlayCombat(APPROVED_IDS.map(getAnimation).find(entry=>entry.family==='final-strike'&&entry.name===move),winner);}:null,
     'No shared arena animation exists yet.');
   studioCatalogue.at(-1).arena=BACKGROUNDS.indexOf(arena);
 }
@@ -101,9 +107,86 @@ function studioAudio(options){
   sfx.setMuted(!options.effects&&!options.music&&!options.voice,false);
   sfx.setEffectsMuted(!options.effects,false);music.setMuted(!options.music,false);
   announcer.setStyle(options.voice?'dragon':'off',false);
+  activeCombatAnimation?.refreshAudio();
 }
+function studioPlayCombat(entry,side,options={}){
+  const run=studioRun;
+  const rig=document.createElement('template');
+  rig.innerHTML=fighterSVG(side,fighterPreset(FIGHTER_PRESETS[run.options.winner]),{effects:false,grounded:true,mood:'defeat'});
+  run.controller=startMountedCombat(entry,side,{
+    seed:0, initialSpeed:run.options.rate, moodHead:rig.content.querySelector('.head')?.innerHTML,
+    autoGhostDemo:entry.id===GHOST_PREVIEW_ID, ...options,
+    onComplete:event=>{
+      if(studioRun!==run)return;
+      run.ended=true;
+      options.onComplete?.(event);
+    },
+  });
+  return run.controller;
+}
+
+async function studioGhostCamera(side,run){
+  const camera=cam??=getMatchCamera();
+  run.pending=true;
+  run.status='Starting camera. Open your palm and swipe when the hand appears.';
+  const stop=()=>{
+    studioNativeClear(watchdog);
+    releaseCamera();
+  };
+  const fail=message=>{
+    if(studioRun!==run)return;
+    run.status=message;
+    run.pending=false;
+    run.ended=true;
+    cancelCombatAnimation();
+    stop();
+  };
+  const watchdog=studioNativeTimeout(()=>fail('Camera did not start.'),20000);
+  const stillStarting=()=>studioRun===run&&!run.ended;
+  studioCleanup=stop;
+  try{
+    await camera.load();
+    if(!stillStarting())return;
+    const error=await camera.startCamera();
+    if(!stillStarting())return;
+    if(error)throw Error(error);
+    camera.onLost=camera.onFailure=()=>fail('Camera tracking stopped.');
+    // Start the same approved controller on the first sample from HandCam.
+    camera.onFrame=sample=>{
+      if(!stillStarting())return;
+      try{
+        studioNativeClear(watchdog);
+        run.pending=false;
+        run.status='Open your palm and swipe.';
+        studioPlayCombat(getAnimation(GHOST_PREVIEW_ID),side,{
+          autoGhostDemo:false, liveGhost:true,
+          onComplete:event=>{
+            if(event.status==='completed')run.status=run.slapped?'Swipe detected.':'No swipe detected.';
+            stop();
+          },
+        });
+        const aspect=camera.video.videoWidth/camera.video.videoHeight||1;
+        const adapter=createGhostHandAdapter($('matchStage'),{
+          mirror:camera.facing==='user',
+          isOpenPalm:(hand,frame)=>readRps(frame,aspect).value==='paper',
+          mapPoint:(x,y,{width,height})=>{
+            const fittedWidth=Math.min(width,height*aspect);
+            const fittedHeight=fittedWidth/aspect;
+            return [(width-fittedWidth)/2+x*fittedWidth,(height-fittedHeight)/2+y*fittedHeight];
+          },
+        });
+        camera.onFrame=frame=>{
+          if(stillStarting()&&!run.slapped)run.slapped=adapter.update(frame);
+        };
+        camera.onFrame(sample);
+      }catch(error){fail(error.message||'Camera preview could not start.');}
+    };
+    camera.run();
+  }catch(error){fail(error.message||'Camera unavailable.');}
+}
+
 function studioStop(){
-  studioRun=null;studioCleanup?.();studioCleanup=null;
+  studioRun=null;cancelCombatAnimation();studioCleanup?.();studioCleanup=null;
   signatureCleanup?.();signatureCleanup=null;
   clearFinalCombo();clearLightningUi();deadlines.clear();studioTimers.clear();studioClock=null;
   sfx.stopMatch();fx.clearFx();
@@ -144,7 +227,7 @@ function studioAdvance(to){
 }
 function studioFrame(at){
   const run=studioRun;
-  if(run&&!run.paused&&!run.ended){
+  if(run&&!run.controller&&!run.pending&&!run.paused&&!run.ended){
     studioAdvance(Math.min(run.item.duration,studioClock.now+Math.min(100,at-run.previous)*run.options.rate));
     for(const animation of document.getAnimations())animation.playbackRate=run.options.rate;
     if(studioClock.now>=run.item.duration){run.ended=true;studioCleanup?.();signatureCleanup?.();sfx.stopMatch();}
@@ -161,21 +244,27 @@ window.animationStudio={
   fighters:Object.entries(FIGHTER_PRESETS).map(([id,preset])=>[id,preset.label||id]),
   play(id,options){const item=studioCatalogue.find(i=>i.id===id);if(item?.ready)studioStart(item,options);},
   stop:studioStop,audio:studioAudio,
-  state:()=>({progress:studioRun?studioClock.now/studioRun.item.duration:0,ended:!studioRun||studioRun.ended}),
-  speed(rate){if(studioRun){studioRun.options.rate=rate;for(const animation of document.getAnimations())animation.playbackRate=rate;}},
+  state:()=>({
+    progress:studioRun?(studioRun.controller?.elapsed??studioClock.now)/studioRun.item.duration:0,
+    ended:!studioRun||studioRun.ended,status:studioRun?.status,
+  }),
+  speed(rate){if(studioRun){studioRun.options.rate=rate;studioRun.controller?.setSpeed(rate);for(const animation of document.getAnimations())animation.playbackRate=rate;}},
   pause(){
     if(!studioRun||studioRun.ended)return false;
+    if(studioRun.pending||studioRun.item.liveCamera)return false;
     studioRun.paused=!studioRun.paused;
+    if(studioRun.controller)studioRun.paused?studioRun.controller.pause():studioRun.controller.resume();
     for(const animation of document.getAnimations())studioRun.paused?animation.pause():animation.play();
     if(studioRun.paused)sfx.stopMatch();
     return studioRun.paused;
   },
   seek(fraction){
-    if(!studioRun)return;
+    if(!studioRun||studioRun.item.liveCamera)return;
     const {item,options}=studioRun;
     studioStart(item,{...options,effects:false,voice:false});
-    studioAdvance(item.duration*fraction);
-    studioRun.options=options;studioRun.paused=true;
+    if(studioRun.controller)studioRun.controller.seek(item.duration*fraction);
+    else studioAdvance(item.duration*fraction);
+    studioRun.options=options;studioRun.paused=true;studioAudio(options);
     for(const animation of document.getAnimations()){
       animation.pause();
       const timing=animation.effect?.getComputedTiming();

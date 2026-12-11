@@ -639,3 +639,9 @@ Keep one set of application preferences under Profile App Settings. Use explicit
 ## 0.2.86 presentation and animation handoff
 
 Share the lobby mode button styles with random search. Keep the Start Fight action within the VS panel as the mobile lobby tightens, and use the carousel material for the full-height sticky identities and their fade. Deliver the presentation candidate before applying the separately approved animation archive.
+
+## 0.2.87 approved combat animation integration
+
+Use the combined P03-R7 and P04-R6 package and its stable IDs. In a compatible live match the host draws from the winning-gesture pools at round start and shares the choices with the round ticket. The winner selects the Final Strike animation after the existing challenge succeeds and sends it with the existing finish packet. The round ticket and ID determine the visual and audio seed. Previous gestures, health, and camera observations keep their existing message formats. Older peers use the existing presentation timing and effects.
+
+Keep the reviewed visual modules and cue generators in their original namespaces. Render Earthquake against the current scenery through the stage adapter and play procedural cues on the existing effects bus. Keep Piano Drop V5 in the Studio pending staging acceptance. Ghost Hand uses the existing tracker in an explicit Studio camera preview. Live match selection requires physical camera and multiplayer acceptance.

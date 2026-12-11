@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {browserModules} from './source-files.js';
 import { readFileSync } from 'node:fs';
 import { versionFor } from '../tools/stamp.mjs';
 
@@ -15,9 +16,8 @@ test('the worker takes over at once, cleans old caches, and refreshes the shell 
   assert.ok(sw.includes("c.add(new Request(u, { cache: 'reload' }))") || sw.includes("cache: 'reload'"), 'precache bypasses the HTTP cache');
 });
 
-test('every js/*.js module is precached (a missing one breaks the offline start)', async () => {
-  const { readdirSync } = await import('node:fs');
+test('every browser module under js is precached (a missing one breaks the offline start)', async () => {
   const { shellFiles } = await import('../tools/stamp.mjs');
   const listed = new Set(shellFiles());
-  for (const f of readdirSync(new URL('../js/', import.meta.url))) assert.ok(listed.has('js/' + f), 'js/' + f + ' is missing from SHELL in sw.js');
+  for (const path of browserModules()) assert.ok(listed.has(path), path + ' is missing from SHELL in sw.js');
 });

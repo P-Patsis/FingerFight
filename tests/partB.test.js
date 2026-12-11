@@ -1,6 +1,7 @@
 // Part B: scissor blades, hook hand (one hook per raised finger), long claws, chrome skeleton removed, full flame hand.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {browserModules} from './source-files.js';
 import fs from 'node:fs';
 import { installBrowser } from './harness.js';
 
@@ -24,7 +25,7 @@ test('the Chrome skeleton is gone: file, manifest, service worker, tools, code, 
   assert.ok(!read('assets/skins/manifest.json').skins.includes('chrome'));
   assert.equal(C.entryOf('chrome'), null); assert.equal(S.hasSkin('chrome'), false);
   assert.equal(S.skinIdOf('chrome'), S.DEFAULT_SKIN_ID, 'a phone that saved or received "chrome" draws the default hand');
-  for (const f of ['sw.js', 'tools/make_batch3.py', ...fs.readdirSync(new URL('../js/', import.meta.url)).map(x => 'js/' + x)]) {
+  for (const f of ['sw.js', 'tools/make_batch3.py', ...browserModules()]) {
     const src = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/^\s*(#|\/\/).*$/gm, '');
     assert.ok(!/chrome[_ ]?(skeleton|palm|seg)|CHROME_T|skins\/chrome|'chrome'/i.test(src), f + ' has no chrome-skeleton reference');
   }

@@ -1,0 +1,631 @@
+[
+  {
+    "file": "assets/sfx/charge.ogg",
+    "generator": "charge",
+    "seconds": 0.6,
+    "seed": 0,
+    "usage": [
+      "signature-meteor-polish-v1",
+      "final-strike-giant-step-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/meteorEntry.ogg",
+    "generator": "meteorEntry",
+    "seconds": 0.85,
+    "seed": 0,
+    "usage": [
+      "signature-meteor-polish-v1"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/meteorCrash.ogg",
+    "generator": "meteorCrash",
+    "seconds": 0.84,
+    "seed": 0,
+    "usage": [
+      "signature-meteor-polish-v1"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/shatter.ogg",
+    "generator": "shatter",
+    "seconds": 0.58,
+    "seed": 0,
+    "usage": [
+      "signature-meteor-polish-v1",
+      "final-strike-ice-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/clothRoll.ogg",
+    "generator": "clothRoll",
+    "seconds": 0.48,
+    "seed": 0,
+    "usage": [
+      "signature-mummy-polish-v1"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/clothTug.ogg",
+    "generator": "clothTug",
+    "seconds": 0.22,
+    "seed": 0,
+    "usage": [
+      "signature-mummy-polish-v1",
+      "final-strike-rocket-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/clothRelease.ogg",
+    "generator": "clothRelease",
+    "seconds": 0.47,
+    "seed": 0,
+    "usage": [
+      "signature-mummy-polish-v1"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/katanaDraw.ogg",
+    "generator": "katanaDraw",
+    "seconds": 0.34,
+    "seed": 0,
+    "usage": [
+      "signature-phantom-quickdraw-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/katanaSwoosh.ogg",
+    "generator": "katanaSwoosh",
+    "seconds": 0.42,
+    "seed": 0,
+    "usage": [
+      "signature-phantom-quickdraw-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/katanaRing.ogg",
+    "generator": "katanaRing",
+    "seconds": 0.62,
+    "seed": 0,
+    "usage": [
+      "signature-phantom-quickdraw-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/pressMotor.ogg",
+    "generator": "pressMotor",
+    "seconds": 0.64,
+    "seed": 0,
+    "usage": [
+      "final-strike-press-polish-v1"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/pressClang.ogg",
+    "generator": "pressClang",
+    "seconds": 0.48,
+    "seed": 0,
+    "usage": [
+      "final-strike-press-polish-v1"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/comicimpact.ogg",
+    "generator": "comicimpact",
+    "seconds": 0.38,
+    "seed": 0,
+    "usage": [
+      "final-strike-press-polish-v1",
+      "final-strike-giant-step-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/mechanical.ogg",
+    "generator": "mechanical",
+    "seconds": 0.62,
+    "seed": 0,
+    "usage": [
+      "final-strike-rocket-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/rocketIgnition.ogg",
+    "generator": "rocketIgnition",
+    "seconds": 0.42,
+    "seed": 0,
+    "usage": [
+      "final-strike-rocket-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/rocketJet.ogg",
+    "generator": "rocketJet",
+    "seconds": 1.2,
+    "seed": 0,
+    "usage": [
+      "final-strike-rocket-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/iceGrow.ogg",
+    "generator": "iceGrow",
+    "seconds": 0.66,
+    "seed": 0,
+    "usage": [
+      "final-strike-ice-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/crack.ogg",
+    "generator": "crack",
+    "seconds": 0.22,
+    "seed": 0,
+    "usage": [
+      "final-strike-ice-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/iceBreak.ogg",
+    "generator": "iceBreak",
+    "seconds": 0.53,
+    "seed": 0,
+    "usage": [
+      "final-strike-ice-v3",
+      "final-strike-ufo-laser-v1"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/tornadoWind.ogg",
+    "generator": "tornadoWind",
+    "seconds": 1.1,
+    "seed": 0,
+    "usage": [
+      "final-strike-wind-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/returnwhoosh.ogg",
+    "generator": "returnwhoosh",
+    "seconds": 0.46,
+    "seed": 0,
+    "usage": [
+      "final-strike-wind-v3",
+      "final-strike-bubble-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/bubbleInflate.ogg",
+    "generator": "bubbleInflate",
+    "seconds": 0.63,
+    "seed": 0,
+    "usage": [
+      "final-strike-bubble-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/hammerSwing.ogg",
+    "generator": "hammerSwing",
+    "seconds": 0.47,
+    "seed": 0,
+    "usage": [
+      "final-strike-hammer-v4",
+      "final-strike-giant-step-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/hammerThump.ogg",
+    "generator": "hammerThump",
+    "seconds": 0.48,
+    "seed": 0,
+    "usage": [
+      "final-strike-hammer-v4",
+      "final-strike-giant-step-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/hammerBong.ogg",
+    "generator": "hammerBong",
+    "seconds": 0.88,
+    "seed": 0,
+    "usage": [
+      "final-strike-hammer-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/birdChirp.ogg",
+    "generator": "birdChirp",
+    "seconds": 0.48,
+    "seed": 0,
+    "usage": [
+      "final-strike-hammer-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/ufoLift.ogg",
+    "generator": "ufoLift",
+    "seconds": 0.75,
+    "seed": 0,
+    "usage": [
+      "final-strike-ufo-abduction-v3",
+      "final-strike-ufo-laser-v1"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/ufoBeam.ogg",
+    "generator": "ufoBeam",
+    "seconds": 1.03,
+    "seed": 0,
+    "usage": [
+      "final-strike-ufo-abduction-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/ufoLaserCharge.ogg",
+    "generator": "ufoLaserCharge",
+    "seconds": 0.72,
+    "seed": 0,
+    "usage": [
+      "final-strike-ufo-laser-v1"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/ufoLaser.ogg",
+    "generator": "ufoLaser",
+    "seconds": 0.66,
+    "seed": 0,
+    "usage": [
+      "final-strike-ufo-laser-v1"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/boxDrop.ogg",
+    "generator": "boxDrop",
+    "seconds": 0.27,
+    "seed": 0,
+    "usage": [
+      "final-strike-gift-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/paperfoley.ogg",
+    "generator": "paperfoley",
+    "seconds": 0.43,
+    "seed": 0,
+    "usage": [
+      "final-strike-gift-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/giftClose.ogg",
+    "generator": "giftClose",
+    "seconds": 0.31,
+    "seed": 0,
+    "usage": [
+      "final-strike-gift-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/ribbon.ogg",
+    "generator": "ribbon",
+    "seconds": 0.33,
+    "seed": 0,
+    "usage": [
+      "final-strike-gift-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/confettipop.ogg",
+    "generator": "confettipop",
+    "seconds": 0.43,
+    "seed": 0,
+    "usage": [
+      "final-strike-gift-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/portalOpen.ogg",
+    "generator": "portalOpen",
+    "seconds": 0.82,
+    "seed": 0,
+    "usage": [
+      "final-strike-portal-polish-v2"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/portalSuck.ogg",
+    "generator": "portalSuck",
+    "seconds": 0.95,
+    "seed": 0,
+    "usage": [
+      "final-strike-portal-polish-v2"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/bubblePop.ogg",
+    "generator": "bubblePop",
+    "seconds": 0.26,
+    "seed": 0,
+    "usage": [
+      "final-strike-portal-polish-v2"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/footstep.ogg",
+    "generator": "footstep",
+    "seconds": 0.12,
+    "seed": 0,
+    "usage": [
+      "final-strike-giant-step-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/gloveSpring.ogg",
+    "generator": "gloveSpring",
+    "seconds": 0.46,
+    "seed": 0,
+    "usage": [
+      "final-strike-f01-boxing-glove-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/springBoing.ogg",
+    "generator": "springBoing",
+    "seconds": 0.62,
+    "seed": 0,
+    "usage": [
+      "final-strike-f01-boxing-glove-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/glovePunch.ogg",
+    "generator": "glovePunch",
+    "seconds": 0.4,
+    "seed": 0,
+    "usage": [
+      "final-strike-f01-boxing-glove-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/elasticStretch.ogg",
+    "generator": "elasticStretch",
+    "seconds": 0.78,
+    "seed": 0,
+    "usage": [
+      "final-strike-f06-rubber-band-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/elasticSnap.ogg",
+    "generator": "elasticSnap",
+    "seconds": 0.34,
+    "seed": 0,
+    "usage": [
+      "final-strike-f06-rubber-band-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/elasticLaunch.ogg",
+    "generator": "elasticLaunch",
+    "seconds": 0.62,
+    "seed": 0,
+    "usage": [
+      "final-strike-f06-rubber-band-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/orchestraRise.ogg",
+    "generator": "orchestraRise",
+    "seconds": 1.55,
+    "seed": 0,
+    "usage": [
+      "final-strike-f09-grand-finale-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/cymbalCrash.ogg",
+    "generator": "cymbalCrash",
+    "seconds": 0.95,
+    "seed": 0,
+    "usage": [
+      "final-strike-f09-grand-finale-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/finalHit.ogg",
+    "generator": "finalHit",
+    "seconds": 0.55,
+    "seed": 0,
+    "usage": [
+      "final-strike-f09-grand-finale-v4"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/pianoFall.ogg",
+    "generator": "pianoFall",
+    "seconds": 1.05,
+    "seed": 0,
+    "usage": [
+      "final-strike-f10-piano-drop-v5"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/pianoCrash.ogg",
+    "generator": "pianoCrash",
+    "seconds": 0.78,
+    "seed": 0,
+    "usage": [
+      "final-strike-f10-piano-drop-v5"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/pianoMelody.ogg",
+    "generator": "pianoMelody",
+    "seconds": 1.76,
+    "seed": 0,
+    "usage": [
+      "final-strike-f10-piano-drop-v5"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/airComboWhoosh.ogg",
+    "generator": "airComboWhoosh",
+    "seconds": 0.3,
+    "seed": 0,
+    "usage": [
+      "final-strike-f11-airborne-beatdown-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/airComboHit.ogg",
+    "generator": "airComboHit",
+    "seconds": 0.25,
+    "seed": 0,
+    "usage": [
+      "final-strike-f11-airborne-beatdown-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/airComboFinal.ogg",
+    "generator": "airComboFinal",
+    "seconds": 0.58,
+    "seed": 0,
+    "usage": [
+      "final-strike-f11-airborne-beatdown-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/arcCharge.ogg",
+    "generator": "arcCharge",
+    "seconds": 0.92,
+    "seed": 0,
+    "usage": [
+      "final-strike-f12-arc-pulse-v2"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/arcRelease.ogg",
+    "generator": "arcRelease",
+    "seconds": 0.56,
+    "seed": 0,
+    "usage": [
+      "final-strike-f12-arc-pulse-v2"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/arcImpact.ogg",
+    "generator": "arcImpact",
+    "seconds": 0.68,
+    "seed": 0,
+    "usage": [
+      "final-strike-f12-arc-pulse-v2"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/shurikenThrow.ogg",
+    "generator": "shurikenThrow",
+    "seconds": 0.28,
+    "seed": 0,
+    "usage": [
+      "final-strike-f13-shuriken-storm-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/shurikenImpact.ogg",
+    "generator": "shurikenImpact",
+    "seconds": 0.34,
+    "seed": 0,
+    "usage": [
+      "final-strike-f13-shuriken-storm-v3"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/ghostSummon.ogg",
+    "generator": "ghostSummon",
+    "seconds": 0.78,
+    "seed": 0,
+    "usage": [
+      "final-strike-f14-ghost-hand-slap-v2"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/ghostMove.ogg",
+    "generator": "ghostMove",
+    "seconds": 0.52,
+    "seed": 0,
+    "usage": [
+      "final-strike-f14-ghost-hand-slap-v2"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  },
+  {
+    "file": "assets/sfx/ghostSlap.ogg",
+    "generator": "ghostSlap",
+    "seconds": 0.62,
+    "seed": 0,
+    "usage": [
+      "final-strike-f14-ghost-hand-slap-v2"
+    ],
+    "origin": "Original procedural synthesis; reviewed default is runtime generation"
+  }
+]

@@ -26,8 +26,12 @@ async function player(name){
   tokens.add(user.token);
   return user;
 }
-assert.match(await (await fetch(url('/'))).text(),/0\.2\.86-prototype/);
+assert.match(await (await fetch(url('/'))).text(),/0\.2\.87-prototype/);
 assert.match(await (await fetch(url('/js/service-config.js'))).text(),/STAGING = true/);
+const animationModule=await fetch(url('/js/animations/registry.mjs'));
+assert.equal(animationModule.status,200);
+assert.match(animationModule.headers.get('content-type'),/javascript/);
+assert.match(await animationModule.text(),/APPROVED_IDS/);
 for(const path of ['/backend/schema.sql','/backend/worker.mjs','/tools/android-build.sh','/js/debug.js','/tests/helpers.js']){
   const response=await fetch(url(path));
   assert.ok([401,404].includes(response.status),path);

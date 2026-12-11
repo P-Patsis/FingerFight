@@ -2798,3 +2798,7 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
   #lobbyMain .tile-shortcuts {padding-block:2px;}
   #lobbyMain .lobby-hand-card {gap:5px;padding:7px 9px;}
 }
+
+/* Keep the reviewed rear effects below the rigs and front effects above them. */
+.match-stage[data-approved-animation] .fighter {z-index:2;}
+.match-stage[data-approved-animation] .match-actor:has(.ff-rps-fixed-shadow)::before {display:none;}

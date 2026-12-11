@@ -1,0 +1,662 @@
+[
+  {
+    "file": "assets/sfx/laneroll.ogg",
+    "generator": "laneroll",
+    "seconds": 1.1,
+    "seed": 0,
+    "usage": [
+      "rps-rock-boulder-bowling-v3"
+    ],
+    "revision": 7,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/pincrash.ogg",
+    "generator": "pincrash",
+    "seconds": 0.7,
+    "seed": 0,
+    "usage": [
+      "rps-rock-boulder-bowling-v3"
+    ],
+    "revision": 7,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/scissorcut.ogg",
+    "generator": "scissorcut",
+    "seconds": 0.24,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-giant-scissors-v3"
+    ],
+    "revision": 7,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/scissorfine.ogg",
+    "generator": "scissorfine",
+    "seconds": 0.11,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-giant-scissors-v3"
+    ],
+    "revision": 7,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/paperfoley.ogg",
+    "generator": "paperfoley",
+    "seconds": 0.43,
+    "seed": 0,
+    "usage": [
+      "rps-paper-storm-v1",
+      "rps-paper-gift-wrapped-v3",
+      "rps-paper-origami-prison-v4-crane",
+      "rps-paper-origami-prison-v4-frog",
+      "rps-paper-origami-prison-v4-flower"
+    ],
+    "revision": 7,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/papercrease.ogg",
+    "generator": "papercrease",
+    "seconds": 0.31,
+    "seed": 0,
+    "usage": [
+      "rps-paper-storm-v1",
+      "rps-paper-gift-wrapped-v3",
+      "rps-paper-origami-prison-v4-crane",
+      "rps-paper-origami-prison-v4-frog",
+      "rps-paper-origami-prison-v4-flower"
+    ],
+    "revision": 7,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/paperwindfoley.ogg",
+    "generator": "paperwindfoley",
+    "seconds": 1.2,
+    "seed": 0,
+    "usage": [
+      "rps-paper-storm-v1"
+    ],
+    "revision": 7,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/planepass.ogg",
+    "generator": "planepass",
+    "seconds": 0.56,
+    "seed": 0,
+    "usage": [
+      "rps-paper-air-force-v1"
+    ],
+    "revision": 7,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/planefinal.ogg",
+    "generator": "planefinal",
+    "seconds": 0.85,
+    "seed": 0,
+    "usage": [
+      "rps-paper-air-force-v1"
+    ],
+    "revision": 7,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/charge.ogg",
+    "generator": "charge",
+    "seconds": 0.6,
+    "seed": 0,
+    "usage": [
+      "rps-rock-stone-curse-v1",
+      "rps-rock-star-v3",
+      "rps-scissors-extreme-haircut-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/stoneform.ogg",
+    "generator": "stoneform",
+    "seconds": 0.74,
+    "seed": 0,
+    "usage": [
+      "rps-rock-stone-curse-v1"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/rumble.ogg",
+    "generator": "rumble",
+    "seconds": 1.04,
+    "seed": 0,
+    "usage": [
+      "rps-rock-stone-curse-v1",
+      "rps-rock-earthquake-v2"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/crack.ogg",
+    "generator": "crack",
+    "seconds": 0.22,
+    "seed": 0,
+    "usage": [
+      "rps-rock-stone-curse-v1",
+      "rps-rock-earthquake-v2"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/shatter.ogg",
+    "generator": "shatter",
+    "seconds": 0.58,
+    "seed": 0,
+    "usage": [
+      "rps-rock-stone-curse-v1",
+      "rps-rock-barrage-v1"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/rockwhoosh.ogg",
+    "generator": "rockwhoosh",
+    "seconds": 0.25,
+    "seed": 0,
+    "usage": [
+      "rps-rock-barrage-v1",
+      "rps-rock-boulder-bowling-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/rockhit.ogg",
+    "generator": "rockhit",
+    "seconds": 0.27,
+    "seed": 0,
+    "usage": [
+      "rps-rock-barrage-v1"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/rockheavy.ogg",
+    "generator": "rockheavy",
+    "seconds": 0.5,
+    "seed": 0,
+    "usage": [
+      "rps-rock-barrage-v1",
+      "rps-rock-star-v3",
+      "rps-rock-earthquake-v2"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/guitar1.ogg",
+    "generator": "guitar1",
+    "seconds": 0.42,
+    "seed": 0,
+    "usage": [
+      "rps-rock-star-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/guitar2.ogg",
+    "generator": "guitar2",
+    "seconds": 0.42,
+    "seed": 0,
+    "usage": [
+      "rps-rock-star-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/guitar3.ogg",
+    "generator": "guitar3",
+    "seconds": 0.42,
+    "seed": 0,
+    "usage": [
+      "rps-rock-star-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/guitar4.ogg",
+    "generator": "guitar4",
+    "seconds": 0.42,
+    "seed": 0,
+    "usage": [
+      "rps-rock-star-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/guitar5.ogg",
+    "generator": "guitar5",
+    "seconds": 0.64,
+    "seed": 0,
+    "usage": [
+      "rps-rock-star-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/ampimpact.ogg",
+    "generator": "ampimpact",
+    "seconds": 0.36,
+    "seed": 0,
+    "usage": [
+      "rps-rock-star-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/ballrelease.ogg",
+    "generator": "ballrelease",
+    "seconds": 0.25,
+    "seed": 0,
+    "usage": [
+      "rps-rock-boulder-bowling-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/rolling.ogg",
+    "generator": "rolling",
+    "seconds": 1.2,
+    "seed": 0,
+    "usage": [],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/bowlinghit.ogg",
+    "generator": "bowlinghit",
+    "seconds": 0.56,
+    "seed": 0,
+    "usage": [],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/stomp.ogg",
+    "generator": "stomp",
+    "seconds": 0.35,
+    "seed": 0,
+    "usage": [
+      "rps-rock-stone-curse-v1",
+      "rps-rock-earthquake-v2"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/quake.ogg",
+    "generator": "quake",
+    "seconds": 1.46,
+    "seed": 0,
+    "usage": [
+      "rps-rock-earthquake-v2"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/debris.ogg",
+    "generator": "debris",
+    "seconds": 0.3,
+    "seed": 0,
+    "usage": [
+      "rps-rock-boulder-bowling-v3",
+      "rps-rock-earthquake-v2"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/footstep.ogg",
+    "generator": "footstep",
+    "seconds": 0.12,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-clumsy-snip-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/stumble.ogg",
+    "generator": "stumble",
+    "seconds": 0.4,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-clumsy-snip-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/metalwhoosh.ogg",
+    "generator": "metalwhoosh",
+    "seconds": 0.62,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-clumsy-snip-v3",
+      "rps-scissors-giant-scissors-v3",
+      "rps-scissors-boomerang-v1",
+      "rps-scissors-snip-trap-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/comicimpact.ogg",
+    "generator": "comicimpact",
+    "seconds": 0.38,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-clumsy-snip-v3",
+      "rps-scissors-extreme-haircut-v3",
+      "rps-paper-origami-prison-v4-frog"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/heavysnip.ogg",
+    "generator": "heavysnip",
+    "seconds": 0.24,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-boomerang-v1"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/slice.ogg",
+    "generator": "slice",
+    "seconds": 0.25,
+    "seed": 0,
+    "usage": [],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/reassemble.ogg",
+    "generator": "reassemble",
+    "seconds": 0.38,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-giant-scissors-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/spinwhoosh.ogg",
+    "generator": "spinwhoosh",
+    "seconds": 0.5,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-boomerang-v1"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/returnwhoosh.ogg",
+    "generator": "returnwhoosh",
+    "seconds": 0.46,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-boomerang-v1"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/hairsnip.ogg",
+    "generator": "hairsnip",
+    "seconds": 0.105,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-extreme-haircut-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/hairfall.ogg",
+    "generator": "hairfall",
+    "seconds": 0.36,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-extreme-haircut-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/mechanical.ogg",
+    "generator": "mechanical",
+    "seconds": 0.62,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-clumsy-snip-v3",
+      "rps-scissors-snip-trap-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/metalsnap.ogg",
+    "generator": "metalsnap",
+    "seconds": 0.25,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-boomerang-v1",
+      "rps-scissors-snip-trap-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/confettipop.ogg",
+    "generator": "confettipop",
+    "seconds": 0.43,
+    "seed": 0,
+    "usage": [
+      "rps-scissors-giant-scissors-v3",
+      "rps-scissors-snip-trap-v3",
+      "rps-paper-gift-wrapped-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/flutter.ogg",
+    "generator": "flutter",
+    "seconds": 0.4,
+    "seed": 0,
+    "usage": [
+      "rps-paper-origami-prison-v4-crane",
+      "rps-paper-newspaper-attack-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/paperwind.ogg",
+    "generator": "paperwind",
+    "seconds": 1.2,
+    "seed": 0,
+    "usage": [],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/wrap.ogg",
+    "generator": "wrap",
+    "seconds": 0.53,
+    "seed": 0,
+    "usage": [],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/crease.ogg",
+    "generator": "crease",
+    "seconds": 0.22,
+    "seed": 0,
+    "usage": [],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/ribbon.ogg",
+    "generator": "ribbon",
+    "seconds": 0.33,
+    "seed": 0,
+    "usage": [
+      "rps-paper-gift-wrapped-v3",
+      "rps-paper-origami-prison-v4-flower"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/planeswoop.ogg",
+    "generator": "planeswoop",
+    "seconds": 0.52,
+    "seed": 0,
+    "usage": [],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/paperhit.ogg",
+    "generator": "paperhit",
+    "seconds": 0.2,
+    "seed": 0,
+    "usage": [
+      "rps-paper-air-force-v1"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/paperheavy.ogg",
+    "generator": "paperheavy",
+    "seconds": 0.48,
+    "seed": 0,
+    "usage": [
+      "rps-paper-air-force-v1"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/flatten.ogg",
+    "generator": "flatten",
+    "seconds": 0.45,
+    "seed": 0,
+    "usage": [
+      "rps-paper-origami-prison-v4-crane",
+      "rps-paper-origami-prison-v4-frog",
+      "rps-paper-origami-prison-v4-flower"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/paperfold.ogg",
+    "generator": "paperfold",
+    "seconds": 0.33,
+    "seed": 0,
+    "usage": [],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/origamifinal.ogg",
+    "generator": "origamifinal",
+    "seconds": 0.38,
+    "seed": 0,
+    "usage": [
+      "rps-paper-origami-prison-v4-crane",
+      "rps-paper-origami-prison-v4-frog",
+      "rps-paper-origami-prison-v4-flower"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/newsrustle.ogg",
+    "generator": "newsrustle",
+    "seconds": 0.44,
+    "seed": 0,
+    "usage": [
+      "rps-paper-newspaper-attack-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/newssting.ogg",
+    "generator": "newssting",
+    "seconds": 0.75,
+    "seed": 0,
+    "usage": [
+      "rps-paper-newspaper-attack-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/headlinetick.ogg",
+    "generator": "headlinetick",
+    "seconds": 0.14,
+    "seed": 0,
+    "usage": [
+      "rps-paper-newspaper-attack-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  },
+  {
+    "file": "assets/sfx/paperburst.ogg",
+    "generator": "paperburst",
+    "seconds": 0.48,
+    "seed": 0,
+    "usage": [
+      "rps-paper-storm-v1",
+      "rps-paper-air-force-v1",
+      "rps-paper-origami-prison-v4-crane",
+      "rps-paper-origami-prison-v4-frog",
+      "rps-paper-origami-prison-v4-flower",
+      "rps-paper-newspaper-attack-v3"
+    ],
+    "revision": 5,
+    "origin": "original procedural"
+  }
+]

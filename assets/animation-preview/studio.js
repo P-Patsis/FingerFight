@@ -22,8 +22,8 @@ function select(indexValue){
   $('animation').value=item.id;$('name').textContent=item.name;$('status').value=review.status||statuses[0];
   $('comments').value=review.comment||'';
   for(const select of $('ratings').querySelectorAll('select'))select.value=review.ratings?.[select.dataset.field]||'';
-  $('hint').textContent=item.ready?'Uses the current shared game animation.':'Outstanding · '+item.reason;
-  $('play').disabled=!item.ready;$('seek').disabled=!item.ready;
+  $('hint').textContent=item.liveCamera?'Uses the local camera for this preview. Camera data stays on this device.':item.ready?'Uses the current shared game animation.':'Outstanding · '+item.reason;
+  $('play').disabled=!item.ready;$('seek').disabled=!item.ready||item.liveCamera;$('pause').disabled=Boolean(item.liveCamera);
   total();
 }
 function serStop(){serial++;cancelAnimationFrame(clock);engine?.stop();$('seek').value=0;$('pause').textContent='Pause';}
@@ -40,7 +40,7 @@ function category(){
   select(items.indexOf(list[0]));
 }
 function advance(by,onlyReady=false){
-  const list=items.filter(i=>i.category===$('category').value&&(!onlyReady||i.ready));
+  const list=items.filter(i=>i.category===$('category').value&&(!onlyReady||i.ready&&!i.liveCamera));
   if(!list.length)return;
   const i=list.indexOf(items[index]);select(items.indexOf(list[(i+by+list.length)%list.length]));
 }
@@ -52,7 +52,9 @@ function play(){
     const tick=()=>{
       if(run!==serial)return;
       const state=engine.state();$('seek').value=Math.round(state.progress*1000);
+      if(state.status)$('hint').textContent=state.status;
       if(state.ended){
+        if(item.liveCamera)return;
         if($('all').checked){advance(1,true);play();}
         else if($('loop').checked)play();
         return;

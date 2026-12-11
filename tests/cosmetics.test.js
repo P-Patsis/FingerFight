@@ -2,6 +2,7 @@
 // the wire field, the local inventory, and the unlock path being a replaceable stub. Plus the Store screen in the fake browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {browserModules} from './source-files.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -334,7 +335,7 @@ test('unlock: the stub grants at once and can be replaced; a refusing or throwin
 });
 
 test('no ad SDK or payment code anywhere in the web app', () => {
-  const files = ['index.html', ...fs.readdirSync(path.join(root, 'js')).map(f => 'js/' + f)];
+  const files = ['index.html', ...browserModules()];
   for (const f of files) assert.ok(!/adsbygoogle|googletag|admob|ca-app-pub|stripe\.com|paypal|billingclient|googlesyndication/i.test(read(f).replace(/\/\/.*$/gm, '')), f + ' has no ad/payment SDK');
 });
 
