@@ -2741,3 +2741,35 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 }
 #menu > .menu-duel[data-arena="4"] :is(.menu-fighter,.menu-foe) {height:62%;}
 #menu > .menu-dock,#menu:has(.menu-duel[data-arena="4"]) > .menu-dock {margin-top:auto;}
+
+/* Keep scrollable profile and editor content in normal document flow. */
+#profile > * {flex-shrink:0;}
+#profile > .setup-links {margin-block:2px 0;}
+#setupOptions .lobby-panel-body > div > h3 {margin:10px 0 6px;font-size:15px;color:var(--gold);}
+#fighterOptions > details {position:static;margin-block:10px 0;}
+#fighterPalettes {position:static;padding-block-end:4px;}
+.fighter-preview-region {position:relative;min-width:0;}
+.fighter-preview-actions {position:absolute;z-index:3;inset:6px auto auto 6px;display:flex;gap:5px;}
+.fighter-preview-actions :is(#starFighterPreview,#randomFighter) {
+  display:grid;place-items:center;position:static;margin:0;padding:0;
+  width:40px;height:40px;min-width:40px;min-height:40px;
+}
+.fighter-preview-actions svg,.fighter-tabs svg {width:18px;height:18px;}
+.fighter-tabs .btn {display:grid;grid-template-columns:18px minmax(0,1fr);gap:6px;align-items:center;text-align:left;}
+#randomModePicker {width:min(100%,330px);padding:8px;display:grid;justify-items:center;gap:8px;
+  background:#231c2c;border:1px solid #926644;border-radius:10px;}
+#randomModePicker[hidden] {display:none;}
+#randomModePicker .lobby-duration {grid-template-columns:1fr 1fr;width:100%;}
+#randomModePicker .duration-choice {min-height:44px;}
+#lobbyMain {gap:clamp(5px,1dvh,9px);}
+#lobbyMain .lobby-header {margin-block:0;}
+#lobby.screen {padding-top:max(10px,env(safe-area-inset-top));}
+.btn {touch-action:manipulation;--press-depth:3px;}
+.btn:not(.small,.tiny,.ghost) {--press-depth:5px;}
+.btn:not(:disabled,[aria-disabled="true"]):is(:active,.is-pressed) {
+  transform:none;translate:0 var(--press-depth);scale:.98;box-shadow:0 1px 0 #92400e;transition:none;
+}
+.btn.ghost:not(:disabled,[aria-disabled="true"]):is(:active,.is-pressed) {box-shadow:0 1px 0 #0f172a;}
+@media (prefers-reduced-motion:reduce) {
+  .btn:not(:disabled,[aria-disabled="true"]):is(:active,.is-pressed) {translate:none;scale:none;}
+}

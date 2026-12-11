@@ -225,6 +225,7 @@ export class HandCam {
         const t1 = performance.now();
         if(!inferred)this.diagnose('first-inference',null,t1-t0);
         let hands = res.landmarks || [],worlds=res.worldLandmarks||[];
+        const modelHands=hands.length;
         const handed = res.handednesses || res.handedness || [];
         // the model's own confidence for each detected hand (the "raw landmark confidence"), and which hand it thinks it is
         let scores = hands.map((_, i) => ({ score: handed[i]?.[0]?.score ?? null, side: handed[i]?.[0]?.categoryName ?? '?' }));
@@ -237,7 +238,7 @@ export class HandCam {
         const now = performance.now();
         this.frameTimes.push(now); if (this.frameTimes.length > 20) this.frameTimes.shift();
         if (this.frameTimes.length > 1) this.fps = (this.frameTimes.length - 1) * 1000 / (now - this.frameTimes[0]);
-        const s = { capturedAt, capturedMono, inferenceMs:t1-t0, at: now, has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
+        const s = { capturedAt, capturedMono, inferenceMs:t1-t0, modelHands, at: now, has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
         if (this.overlay.skin === 'painting') {
           const dt = this.lastPaint ? (now - this.lastPaint) / 1000 : 0;
           this.lastPaint = now;

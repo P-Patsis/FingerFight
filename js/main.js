@@ -317,6 +317,7 @@ globalThis.addEventListener?.('popstate', () => {
 function show(id) {
   const changed=id!==currentScreen;
   if(changed){
+    closeRandomModePicker();
     sfx.stopMatch();
     setGameMenu(false);
     closePlayerReport();
@@ -385,6 +386,7 @@ function renderMenuArenaPreference(){
   const button=$('pinMenuArena');
   button.textContent=pinnedMenuArena<0?'Off':'On';
   button.setAttribute('aria-checked',String(pinnedMenuArena>=0));
+  button.classList.toggle('on',pinnedMenuArena>=0);
   button.disabled=currentScreen==='lobby'&&(me!=='host'||matchKind==='random');
 }
 function pinMenuArena(arena){
@@ -867,7 +869,7 @@ const refreshInviteDevice=()=>{if(notifications.state().pendingDisable||notifica
 globalThis.addEventListener?.('ff-native-ready',refreshInviteDevice,{once:true});
 if(!notifications.native||typeof globalThis.FF_ANDROID_PUSH_CONFIGURED==='boolean')refreshInviteDevice();
 const accountsAvailable=ACCOUNTS_ENABLED&&service.enabled;
-$('menuSocial').hidden=$('profileAccountSlot').hidden=$('profileNotifySlot').hidden=!accountsAvailable;
+$('menuSocial').hidden=$('profileAccountSlot').hidden=!accountsAvailable;
 const firstRun=$('firstRun');
 let setupProfile=false;
 async function offerInstallSetup(){
@@ -902,14 +904,16 @@ function finishInstallSetup(){
 }
 $('setupDone').onclick=()=>show('menu');
 function openSetupOptions(section,trigger){
-  const titles={Audio:'App settings',Privacy:'Privacy and safety',About:'About Finger Fight'};
-  for(const name of Object.keys(titles))$('setup'+name).hidden=name!==section;
+  const titles={Audio:'App settings',About:'About Finger Fight'};
+  $('setupAudio').hidden=$('setupPrivacy').hidden=section!=='Audio';
+  $('profileNotifySlot').hidden=section!=='Audio'||!accountsAvailable;
+  $('setupAbout').hidden=section!=='About';
+  $('profileNotifySlot').append($('pushPreferences'));
   $('setupOptionsTitle').textContent=titles[section];
   $('setupPrivacySlot').append($('privacyControls'));
   openLobbyPanel('setup',trigger);
 }
 $('profileAppSettings').onclick=()=>openSetupOptions('Audio','profileAppSettings');
-$('profilePrivacy').onclick=()=>openSetupOptions('Privacy','profilePrivacy');
 $('profileAbout').onclick=()=>openSetupOptions('About','profileAbout');
 $('profileAccount').hidden=!accountsAvailable;
 $('profileAccount').onclick=()=>openSocial(false);
@@ -936,7 +940,7 @@ function openSocial(friends=true,revealInvites=false,pushFocus=null){
   $('socialTitle').textContent=friends?'Friends':'Account';
   $('friendsContent').hidden=!friends;
   $('socialAccountSlot').append($('accountOptions'));
-  (friends?$('profileNotifySlot'):$('socialAccountSlot')).append($('pushPreferences'));
+  $('profileNotifySlot').append($('pushPreferences'));
   $('accountOptions').open=!friends;
   return social.open({friends,pushFocus}).then(()=>{if(friends&&$('savedTurns').open)void refreshAsyncMatches();});
 }
@@ -1409,8 +1413,7 @@ async function joinPrivate(rawCode,status=menuMsg,trackedMatch=null) {
 function setSearching(on) {
   searching = on;
   $('randomBtn').hidden = on;
-  $('randomGameMode').hidden=on||!service.enabled;
-  if(!on&&!service.enabled)$('randomGameMode').value='finger';
+  closeRandomModePicker();
   $('cancelBtn').hidden = !on;
   $('createBtn').disabled = on;
   $('joinBtn').disabled = on;
@@ -1482,10 +1485,34 @@ async function findQueuedOpponent(mode) {
   }
 }
 
+let randomMode=store_get('ff-random-game-mode')==='rps'?'rps':'finger';
+function closeRandomModePicker(){
+  $('randomModePicker').hidden=true;
+  $('randomBtn').setAttribute('aria-expanded','false');
+}
+$('randomModeCancel').onclick=()=>{closeRandomModePicker();$('randomBtn').focus?.();};
+for(const [id,mode] of [['randomFinger','finger'],['randomRps','rps']]){
+  $(id).onclick=()=>{
+    randomMode=mode;
+    store.set('ff-random-game-mode',mode);
+    closeRandomModePicker();
+    return findQueuedOpponent(mode);
+  };
+}
 $('randomBtn').onclick = async () => {
   cancelNativeSignIn();
   sfx.unlock();
-  if(service.enabled)return findQueuedOpponent($('randomGameMode').value);
+  if(service.enabled){
+    if(!$('randomModePicker').hidden){closeRandomModePicker();return;}
+    $('randomModePicker').hidden=false;
+    $('randomBtn').setAttribute('aria-expanded','true');
+    for(const [id,mode] of [['randomFinger','finger'],['randomRps','rps']]){
+      $(id).classList.toggle('sel',mode===randomMode);
+      $(id).setAttribute('aria-pressed',String(mode===randomMode));
+    }
+    $(randomMode==='rps'?'randomRps':'randomFinger').focus?.();
+    return;
+  }
   if (hideIp && !hasRelay()) {      // relay-only needs a TURN relay (see ice.js); without one a random match could never connect
     menuMsg('Random matches always hide your IP behind a relay server, and none is set up. Invite a friend with a private match instead.', true);
     return;
@@ -3725,6 +3752,17 @@ function renderFighterEditor(){
     }],
   ].map(([label,key,render])=>{
     const button=el('button','btn small ghost',label),panel=el('div','fighter-section fighter-section-content');
+    const paths={
+      outfits:'M4 3h16v18H4z M8 7h8 M8 11h8 M8 15h5',
+      skin:'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M5 22v-4a7 7 0 0 1 14 0v4',
+      headStyle:'M5 10a7 7 0 0 1 14 0v4a7 7 0 0 1-14 0z M8 11h1 M15 11h1 M10 16h4',
+      topStyle:'m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4c0 4-8 4-8 0Z',
+      bottomStyle:'M6 3h12l2 18h-6l-2-11-2 11H4z',
+      accessories:'M2 9h20 M4 9v5a4 4 0 0 0 8 0v-3h0v3a4 4 0 0 0 8 0V9',
+      victory:'M7 3h10v6a5 5 0 0 1-10 0z M7 5H3v3a4 4 0 0 0 4 4 M17 5h4v3a4 4 0 0 1-4 4 M12 14v6 M8 21h8',
+      outfit:'M12 2 3 6v5c0 5 4 8 9 11 5-3 9-6 9-11V6z M8 11l3 3 5-5',
+    };
+    button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg><span>'+label+'</span>';
     button.type='button';button.dataset.category=key;
     panel.id='fighter-tab-'+key;panel.dataset.category=key;panel.hidden=true;
     button.setAttribute('aria-controls',panel.id);
@@ -5209,7 +5247,7 @@ function recordRecognition(sample,reading,reason,accepted,acceptedAt,end,phase,s
   if(!$('recognitionDiagnostics').checked)return;
   const aspect=cam?.video?.videoWidth/cam?.video?.videoHeight||1;
   const at=sample.capturedMono;
-  const frame={phase,step,target,reason,rawCount:sample.has?sample.count:null,rawRps:reading?.value??null,
+  const frame={phase,step,target,reason,modelHands:sample.modelHands??null,usableHands:sample.hands?.length??null,previewRendered:sample.previewRendered??null,inferenceMs:sample.inferenceMs??null,rawCount:sample.has?sample.count:null,rawRps:reading?.value??null,
     stabilised:stabilised??null,accepted:accepted??null,acceptedAt:Number.isFinite(acceptedAt)?acceptedAt:null,
     captureMono:Number.isFinite(at)?at:null,inferenceMono:Number.isFinite(sample.at)?sample.at:null,
     ageMs:Number.isFinite(at)?Math.round(performance.now()-at):null,
@@ -5256,7 +5294,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.84-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,recognition:recognitionFrames,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.85-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,recognition:recognitionFrames,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';
@@ -6367,3 +6405,20 @@ bindStickyScroll($('stickyTop'),$('profile'));
 
 for(const id of ['storePreview','viewPreview'])bindPreviewDrag($(id),previewMotion,{enabled:()=>!tryOn.on&&wearVisible(),repaint:()=>startStoreAnim()});
 $('viewPreview').onclick=()=>{if(previewMotion.consumeClick())return;if(inv.baseId==='painting'){rerollPainting();liveColor();}};
+
+let arcadePress;
+function clearArcadePress(event){
+  if(!arcadePress||(event?.pointerId!=null&&event.pointerId!==arcadePress.pointerId))return;
+  arcadePress.button.classList.remove('is-pressed');
+  arcadePress=null;
+}
+document.addEventListener?.('pointerdown',event=>{
+  if(event.button!==0||!event.isPrimary)return;
+  clearArcadePress();
+  const button=event.target.closest?.('.btn:not(:disabled,[aria-disabled="true"])');
+  if(!button)return;
+  arcadePress={button,pointerId:event.pointerId};
+  button.classList.add('is-pressed');
+});
+for(const name of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener?.(name,clearArcadePress,true);
+globalThis.addEventListener?.('blur',()=>clearArcadePress());

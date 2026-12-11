@@ -24,7 +24,21 @@ for(const first of ['controller','opponent'])test('game controller uses the shar
  let opponent,otherLink,pair;const got=[];
  try{
   await import('../../js/main.js?queue-controller-'+first);
-  const mine=first==='controller'?browser.byId.get('randomBtn').onclick():null;
+  const picker=browser.byId.get('randomModePicker'), open=browser.byId.get('randomBtn');
+  assert.equal(picker.hidden,true);
+  open.onclick();
+  assert.equal(picker.hidden,false);
+  assert.equal(network.size,0,'opening the mode picker does not join the queue');
+  browser.byId.get('randomModeCancel').onclick();
+  assert.equal(picker.hidden,true);
+  const startSearch=()=>{
+    open.onclick();
+    const attempt=browser.byId.get('randomFinger').onclick();
+    assert.equal(picker.hidden,true);
+    assert.equal(localStorage.getItem('ff-random-game-mode'),'finger');
+    return attempt;
+  };
+  const mine=first==='controller'?startSearch():null;
   if(mine)await until(()=>network.size===1,'controller registers first',5000);
   assert.equal(browser.byId.get('profileAccountSlot').hidden,false,'optional accounts are available alongside guest matching');
   const service=new Service('https://api.test');opponent=new Matchmaker(service,{pollMs:100});
@@ -34,7 +48,7 @@ for(const first of ['controller','opponent'])test('game controller uses the shar
    connect:async p=>{if(p.role==='guest')await otherLink.dialRegistered(p.hostPeer);await until(()=>got.some(m=>['hello','welcome'].includes(m.t)),'peer handshake',5000);},
   });
   if(!mine)await until(()=>network.size===1,'opponent registers first',5000);
-  await Promise.all([mine||browser.byId.get('randomBtn').onclick(),other]);
+  await Promise.all([mine||startSearch(),other]);
   assert.ok(browser.visible().includes('lobby'),browser.byId.get('menuMsg').textContent);
   assert.equal(pair.role,first==='controller'?'guest':'host');
   assert.equal(network.size,2);assert.ok([...network.keys()].every(id=>id.startsWith('ffight-q-')));

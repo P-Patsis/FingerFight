@@ -72,7 +72,8 @@ test('the title fighter opens its editor and normal Profile entry starts collaps
 test('the title duel waits for contact, replaces the defeated opponent, and stops off-screen', () => {
   const scene=$('menuDuel'),first=$('menuFoeArt').innerHTML;
   assert.match(first, /<svg/);
-  const frameBefore=globalThis.requestAnimationFrame,mediaBefore=globalThis.matchMedia;
+  const frameBefore=globalThis.requestAnimationFrame,mediaBefore=globalThis.matchMedia,randomBefore=Math.random;
+  Math.random=()=>0; // Exercise the grounded duel rather than the zero-gravity arena.
   let frame;
   globalThis.requestAnimationFrame=callback=>{frame=callback;return 1;};
   globalThis.matchMedia=()=>({matches:true});
@@ -97,6 +98,7 @@ test('the title duel waits for contact, replaces the defeated opponent, and stop
     assert.equal(frame,null);
     globalThis.requestAnimationFrame=frameBefore;
     globalThis.matchMedia=mediaBefore;
+    Math.random=randomBefore;
     $('profileBack').onclick();
   }
 });

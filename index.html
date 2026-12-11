@@ -41,7 +41,14 @@
         <button id="joinBtn" class="btn">Join</button>
       </div>
       <button id="activeGamesBtn" class="btn" hidden>Active Games</button><button id="computerBtn" class="btn">Play against computer</button>
-      <select id="randomGameMode" class="duration-choice" aria-label="Random match game mode" hidden><option value="finger">Finger Fight</option><option value="rps">Rock Paper Scissors</option></select><button id="randomBtn" class="btn">Find a random opponent</button>
+      <button id="randomBtn" class="btn" aria-expanded="false" aria-controls="randomModePicker">Find a random opponent</button>
+      <div id="randomModePicker" hidden>
+        <div class="lobby-duration" aria-label="Random match game mode">
+          <button id="randomFinger" class="duration-choice" type="button">Finger Fight</button>
+          <button id="randomRps" class="duration-choice" type="button">Rock Paper Scissors</button>
+        </div>
+        <button id="randomModeCancel" class="btn tiny ghost" type="button">Cancel</button>
+      </div>
       <button id="rejoinBtn" class="btn small ghost" hidden>Rejoin your last match</button>
       <button id="cancelBtn" class="btn ghost" hidden>Cancel search</button>
       <p id="menuMsg" class="msg" role="status"></p>
@@ -86,30 +93,29 @@
       <button id="profileArena" class="lobby-tile" type="button" aria-haspopup="dialog"><span id="profileArenaMini" class="lobby-tile-art arena-preview" aria-hidden="true"></span><strong>Arena</strong><small id="profileArenaLabel"></small></button>
       <button id="profileMusic" class="lobby-tile" type="button" aria-haspopup="dialog"><span class="lobby-tile-art lobby-music-art" aria-hidden="true">♫</span><strong>Music</strong><small id="profileMusicLabel"></small></button>
     </div>
-    <div id="fighterSlotProfile" hidden><details id="fighterOptions" class="card"><summary><span id="fighterMini" aria-hidden="true"></span><span>Customise Fighter</span></summary><div class="fighter-preview-layout"><div id="fighterPreview" aria-label="Fighter preview"></div><button id="starFighterPreview" type="button" class="btn tiny ghost" aria-label="Favourite current fighter">☆</button><button id="randomFighter" class="btn tiny ghost" type="button" aria-label="Randomise fighter"></button><div class="fighter-controls"><div id="fighterTabs" class="fighter-tabs" aria-label="Fighter categories"></div></div></div><div id="fighterPalettes"></div><details><summary>Saved fighters</summary><div id="fighterPresets"></div></details></details></div>
+    <div id="fighterSlotProfile" hidden><details id="fighterOptions" class="card"><summary><span id="fighterMini" aria-hidden="true"></span><span>Customise Fighter</span></summary><div class="fighter-preview-layout"><div class="fighter-preview-region"><div id="fighterPreview" aria-label="Fighter preview"></div><div class="fighter-preview-actions"><button id="starFighterPreview" type="button" class="btn tiny ghost" aria-label="Favourite current fighter">☆</button><button id="randomFighter" class="btn tiny ghost" type="button" aria-label="Randomise fighter"></button></div></div><div class="fighter-controls"><div id="fighterTabs" class="fighter-tabs" aria-label="Fighter categories"></div></div></div><div id="fighterPalettes"></div><details><summary>Saved fighters</summary><div id="fighterPresets"></div></details></details></div>
     <button id="profileHand" class="lobby-summary hand-summary" type="button" aria-haspopup="dialog"><canvas id="profileHandMini" width="80" height="60" aria-hidden="true"></canvas><strong>Hand Appearance</strong><span id="profileHandMode"></span><span class="lobby-chevron" aria-hidden="true">›</span></button>
     <div id="styleSlotProfile" hidden></div>
     <nav class="setup-links" aria-label="Setup settings">
       <button id="profileAppSettings" class="btn ghost" type="button">App settings <span>›</span></button>
-      <button id="profilePrivacy" class="btn ghost" type="button">Privacy and safety <span>›</span></button>
       <button id="profileAccount" class="btn ghost" type="button">Account and sync <span>›</span></button>
       <button id="gesturePractice" class="btn ghost" type="button">Gesture practice <span>›</span></button>
       <button id="profileAbout" class="btn ghost" type="button">About Finger Fight <span>›</span></button>
     </nav>
     <div id="profileAccountSlot" hidden></div>
-    <div id="profileNotifySlot" hidden></div>
     <button id="profileStore" class="btn ghost">Open the Store</button>
   </section>
 
   <section id="setupOptions" class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="setupOptionsTitle" hidden>
     <div class="lobby-panel"><header><h2 id="setupOptionsTitle">App settings</h2><button id="setupOptionsDone" class="btn small ghost">Done</button></header>
       <div class="lobby-panel-body">
-        <div id="setupAudio"><div id="appSlotProfile"></div></div>
-        <div id="setupPrivacy"><div id="setupPrivacySlot"></div><button id="firstCamera" class="btn small ghost" type="button">Allow camera</button><p id="firstStatus" class="msg" role="status"></p></div>
+        <div id="setupAudio"><h3>Audio</h3><div id="appSlotProfile"></div></div>
+        <div id="setupPrivacy"><h3>Privacy and safety</h3><div id="setupPrivacySlot"></div><button id="firstCamera" class="btn small ghost" type="button">Allow camera</button><p id="firstStatus" class="msg" role="status"></p></div>
+        <div id="profileNotifySlot"><h3>Notifications</h3></div>
         <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.84-prototype</p>
+        <p>Version: 0.2.85-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
@@ -128,7 +134,7 @@
         <details><summary>Add using a friend code</summary><div class="row"><input id="friendCode" maxlength="12" aria-label="Friend code" placeholder="Friend code"><button id="friendAdd" class="btn small">Add friend</button></div></details>
         <details id="invitationSection"><summary>Invitations <span id="invitationBadge" class="invite-badge" hidden></span></summary><div id="socialInvites"></div></details>
         <details id="friendsListSection"><summary>Friends list <span id="friendRequestBadge" class="invite-badge" hidden></span></summary><div id="socialFriends"></div></details>
-        <div hidden><div id="pushPreferences"><div id="inviteNotifyRow" class="set"><span>Friend and match notifications</span><button id="inviteNotify" class="toggle" role="switch" aria-checked="false">Off</button></div><p id="inviteNotifyStatus" class="hint" role="status" hidden></p></div></div>
+        <div hidden><div id="pushPreferences"><div id="inviteNotifyRow" class="set"><span>Friend and match notifications</span><button id="inviteNotify" class="toggle" role="switch" aria-checked="false">Off</button></div><p id="inviteNotifyError" class="msg err" role="status"></p><p id="inviteNotifyStatus" class="hint" role="status" hidden></p></div></div>
         <button id="socialRefresh" class="btn small ghost" hidden>Refresh</button>
         <details id="savedTurns"><summary>Turn-based matches</summary><div id="asyncMatchList"></div></details>
         <details><summary>Blocked players</summary><div id="socialBlocks"></div></details>

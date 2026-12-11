@@ -118,6 +118,7 @@ export function initSocial(api,{getName,invite,join,onBack,onIdentity=()=>{},lea
   }catch{if(api.user?.id===user)board.replaceChildren(line('Could not load the leaderboard.'));}
  }
  async function renderNotificationToggle(ready,mine){
+  $('inviteNotifyRow').hidden=!ready||!notifications;
   if(!notifications)return;
   const state=ready?(notifications.capabilities?{available:notifications.available,enabled:notifications.enabled}
    :await notifications.load().catch(()=>({available:false,enabled:false}))):{available:false,enabled:false};
@@ -162,6 +163,7 @@ export function initSocial(api,{getName,invite,join,onBack,onIdentity=()=>{},lea
  $('accountDelete').onclick=()=>accountAction(async()=>{if(!globalThis.confirm?.('Delete this profile, its friends and online match history?'))return;try{await api.request('/me','DELETE',{confirm:true});}catch(e){if(e.status!==403)throw e;const target=api.user?.id;msg('Confirm sign-in to delete the account.','accountMsg');await (api.user?.google?api.googleLogin(getName()):api.login());if(api.user?.id!==target){await render();throw new Error('A different account was selected. The original profile was not deleted.');}await api.request('/me','DELETE',{confirm:true});}await notifications?.disable().catch(()=>{});await api.logout();await api.ensurePlayer(getName());await render();msg('Profile deleted.','accountMsg');});
  $('socialRefresh').onclick=()=>run(render);$('socialBack').onclick=()=>{close();onBack();};
  $('friendAdd').onclick=()=>run(async()=>{await api.request('/friends','POST',{code:$('friendCode').value.trim()});await render();msg('Friend request sent.');});
- $('inviteNotify').onclick=()=>run(async()=>{const b=$('inviteNotify');b.disabled=true;try{if(notifications.enabled)await notifications.disable();else await notifications.enable();}finally{await render();}},showFriends?'socialMsg':'accountMsg');
- return{open,close,openLeaderboard,refresh:()=>opened?run(render,showFriends?'socialMsg':'accountMsg'):Promise.resolve()};
+ $('inviteNotify').onclick=()=>run(async()=>{const b=$('inviteNotify');b.disabled=true;try{if(notifications.enabled)await notifications.disable();else await notifications.enable();}finally{await refreshNotifications();}},'inviteNotifyError');
+ function refreshNotifications(){return renderNotificationToggle(!!api.user?.id,revision);}
+ return{open,close,openLeaderboard,refreshNotifications,refresh:()=>opened?run(render,showFriends?'socialMsg':'accountMsg'):Promise.resolve()};
 }

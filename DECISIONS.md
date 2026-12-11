@@ -631,3 +631,7 @@ Retain the match tracker in memory for the page lifetime. Release the stream, ca
 ## 0.2.84 Final Strike observations and title preference
 
 Use the existing RPS observation tolerance in Final Strike while requiring fresh evidence for each step. The challenge retains its own hold duration, evidence count, transition delay and deadline. Title arena pinning stores a concrete arena separately from match settings and follows that arena's soundtrack. Switching it off restores rotation on each genuine return to the title.
+
+## 0.2.85 UI and gesture diagnostics
+
+Keep one set of application preferences under Profile App Settings. Use explicit random-match mode selection before queue admission and remember the last mode locally. Extend the opt-in gesture trace with hand counts before and after filtering and preview composition status. Retain the current camera and recognition policy pending physical evidence.
