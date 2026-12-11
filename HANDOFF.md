@@ -364,3 +364,7 @@ Recovery verification uses `UV_USE_IO_URING=0 node --test --test-concurrency=1` 
 The signed 0.2.86 staging APK is available at `/sdcard/Download/FingerFight-0.2.86-staging.apk`. Its package is `io.github.ppatsis.fingerfight.staging`, version code 97, and its SHA-256 is `14144cddfaa663b83dc53cadf5c89073a5c4c3570e0b9a33ae6e98d0ce841728`. APK contents and APK Signature Scheme v2 verification passed.
 
 The full application suite passed 550/550. The staging APK signature matches the 0.2.85 staging certificate, and the Downloads copy matches the built artifact byte for byte. The existing modified `artifacts/startup-review.png` is a local startup artwork artifact outside the presentation package and has been preserved separately.
+
+Package A shipped from `68b617e1917e6c04fc679506aad1fddddce9e8c7` on `staging/desktop-cpu-rps`. The staging-only deployment and live smoke passed. Firefox at 390 and 1280 px verified dark chooser buttons, Start Fight in the VS panel, and a full-height sticky identity column over the scrolled results. Physical Android and crossplay checks remain open.
+
+The archive later became readable. ZIP integrity passed. Its SHA-256 is `53028cb045a075d49959c9a5428754e662244a0b621d33ff4f47510341b84f94`. It is extracted under `/tmp/fingerfight-approved.KGQdz5/FingerFight_Complete_Animation_Integration`. The manifest approves 37 entries for integration, with Piano Drop V5 conditional on a staging layer check and Ghost Hand Slap pending live camera acceptance. Package B gameplay integration starts after this delivery checkpoint.

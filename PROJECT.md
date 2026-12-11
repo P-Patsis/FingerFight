@@ -147,4 +147,4 @@ Final Strike tolerates irregular inference and brief ambiguous reads while retai
 
 ## 0.2.86 staging recovery
 
-The recovered presentation candidate reuses the lobby mode button styling in random search, compacts the mobile lobby with Start Fight in the VS panel, and uses matching carousel and sticky identity colors with the existing edge fade. Delivery status and the approved animation archive are tracked in HANDOFF.md.
+The recovered presentation candidate reuses the lobby mode button styling in random search, compacts the mobile lobby with Start Fight in the VS panel, and uses matching carousel and sticky identity colors with the existing edge fade. The source was pushed and released to staging, and the signed APK is in Android Downloads. The integration archive and verification evidence are tracked in HANDOFF.md.
