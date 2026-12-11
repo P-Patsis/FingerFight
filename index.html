@@ -86,7 +86,7 @@
       <button id="profileArena" class="lobby-tile" type="button" aria-haspopup="dialog"><span id="profileArenaMini" class="lobby-tile-art arena-preview" aria-hidden="true"></span><strong>Arena</strong><small id="profileArenaLabel"></small></button>
       <button id="profileMusic" class="lobby-tile" type="button" aria-haspopup="dialog"><span class="lobby-tile-art lobby-music-art" aria-hidden="true">♫</span><strong>Music</strong><small id="profileMusicLabel"></small></button>
     </div>
-    <div id="fighterSlotProfile" hidden><details id="fighterOptions" class="card"><summary><span id="fighterMini" aria-hidden="true"></span><span>Customise Fighter</span></summary><div class="fighter-preview-layout"><div id="fighterPreview" aria-label="Fighter preview"></div><button id="starFighterPreview" type="button" class="btn tiny ghost" aria-label="Favourite current fighter">☆</button><div class="fighter-controls"><button id="randomFighter" class="btn small ghost" type="button">Randomise fighter</button><div id="fighterTabs" class="fighter-tabs" aria-label="Fighter categories"></div></div></div><div id="fighterPalettes"></div><details><summary>Saved fighters</summary><div id="fighterPresets"></div></details></details></div>
+    <div id="fighterSlotProfile" hidden><details id="fighterOptions" class="card"><summary><span id="fighterMini" aria-hidden="true"></span><span>Customise Fighter</span></summary><div class="fighter-preview-layout"><div id="fighterPreview" aria-label="Fighter preview"></div><button id="starFighterPreview" type="button" class="btn tiny ghost" aria-label="Favourite current fighter">☆</button><button id="randomFighter" class="btn tiny ghost" type="button" aria-label="Randomise fighter"></button><div class="fighter-controls"><div id="fighterTabs" class="fighter-tabs" aria-label="Fighter categories"></div></div></div><div id="fighterPalettes"></div><details><summary>Saved fighters</summary><div id="fighterPresets"></div></details></details></div>
     <button id="profileHand" class="lobby-summary hand-summary" type="button" aria-haspopup="dialog"><canvas id="profileHandMini" width="80" height="60" aria-hidden="true"></canvas><strong>Hand Appearance</strong><span id="profileHandMode"></span><span class="lobby-chevron" aria-hidden="true">›</span></button>
     <div id="styleSlotProfile" hidden></div>
     <nav class="setup-links" aria-label="Setup settings">
@@ -109,7 +109,7 @@
         <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.81-prototype</p>
+        <p>Version: 0.2.82-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
@@ -289,11 +289,9 @@
   </section>
 
     <section id="lobbyArena" class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="arenaHeading" hidden>
-      <div class="lobby-panel"><header><h2 id="arenaHeading">Arena</h2><button id="closeArena" class="btn small ghost" type="button">Done</button></header>
+      <div class="lobby-panel"><header><h2 id="arenaHeading">Arena</h2><div class="arena-preview-actions"><button id="randomArena" class="btn tiny ghost arena-dice" type="button" aria-label="Randomise match arena"></button><button id="randomFavArena" class="btn tiny ghost arena-dice" type="button" aria-label="Select a random default arena" hidden></button></div><button id="closeArena" class="btn small ghost" type="button">Done</button></header>
       <div class="lobby-panel-body">
-        <button id="randomArena" class="btn small ghost arena-dice" type="button" aria-label="Randomise arena">⚄ Randomise</button>
         <button id="filterArena" type="button" class="btn small ghost" aria-pressed="false">Show favourites</button><div id="bgPicker" class="bg-picker hrow" aria-label="Arenas"></div>
-        <button id="randomFavArena" class="btn small ghost arena-dice" type="button" hidden>⚄ Randomise</button>
         <div id="favBgPicker" class="bg-picker hrow fav-row" aria-label="Favourite arena" hidden></div>
       </div></div>
     </section>

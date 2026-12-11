@@ -76,3 +76,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.80 responsive presentation and camera recovery. Verify the original WASM abort on a physical webcam, concurrent camera use, recognizer recovery after backgrounding, physical orientation and safe areas, and real Safari/iOS. Simulated stall and permission tests are insufficient for those gates.
 
 - 0.2.81 FF-043 through FF-049. Physical Android acceptance remains required for cold first match, live counts, Rock/Paper/Scissors transitions, both Final Strike modes, third-step completion, rematches and background recovery. Experimental animation integration remains gated on owner acceptance.
+
+- 0.2.82 readiness and lobby recovery. Automated tests exercise failed preview composition, invalid dimensions, stale frames, stream generation changes and retry without a scored round. Physical Android acceptance remains open for the first cold start, warm starts, repeated matches, rematches, backgrounding, camera switching, soundtrack previews and footer clearance.

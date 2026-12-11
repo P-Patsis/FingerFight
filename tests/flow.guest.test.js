@@ -63,7 +63,7 @@ test('joining again; accepted; settings shown and locked; guest reports ready', 
   await until(() => hello, 'second hello');
   hostConn.send({ t: 'welcome', v: 2, kind: 'private', name: 'Hank<b>', settings: SETTINGS, ready: true });
   await until(() => $('nameHost').textContent === 'Hankb', 'welcome processed');
-  assert.equal($('stage').className, 'bg-'+localStorage.getItem('ff-last-menu-arena'));
+  assert.equal($('stage').className, 'bg-'+SETTINGS.background);
   assert.equal($('startBtn').hidden, false, 'guest has an explicit Ready control');
   assert.ok($('settingsCard').classList.contains('locked'));
   $('settingsCard').fire('click', { target: { closest: () => ({ dataset: { step: 'hits:1' } }) } });

@@ -270,7 +270,7 @@ function closeLobbyPanel(refresh=true){
   $(id).hidden=true;
   $(currentScreen==='lobby'?'lobbyMain':currentScreen).inert=false;
   if(name==='invite')friendInvites.close();
-  if(name==='music'){lobbyMusicPreview=null;if(currentScreen==='lobby')appScene();}
+  if(name==='music'){lobbyMusicPreview=null;if(['lobby','profile'].includes(currentScreen))playArenaMusic(arenaTrack(menuArena));}
   if(name==='fighter'){
     $('fighterOptions').open=false;
     if(currentScreen==='profile')$('fighterSlotProfile').append($('fighterOptions'));
@@ -346,7 +346,8 @@ function show(id) {
   else if(id==='over'&&!$('overStyleSlot').hidden){$('overStyleSlot').append($('styleCard'));layoutWear('profile');}
   if (id === 'menu') {paintMenuFighters();void recoverContinuation();updateRejoin();void refreshMenuInvites();}
   if (id === 'game' || id === 'over') { if (currentMusic >= 0) playArenaMusic(currentMusic); }   // a match: the arena's loop (lazy, silent if the file is missing)
-  else appScene();
+  else if(id==='lobby'){setScene();playArenaMusic(arenaTrack(menuArena));}
+  else {appScene();if(id==='profile')setBackground(fav.bg<0?menuArena:fav.bg);}
   if (id === 'profile') {
     renderFav();
 
@@ -385,24 +386,35 @@ function appScene() {
 function setFav(change) {
   if ('bg' in change) { fav.bg = change.bg===-1?-1:playableArena(change.bg); store.set('ff-favbg', String(fav.bg)); }
   if ('music' in change) { fav.music = Number.isInteger(change.music) && change.music >= 0 && change.music < TRACK_NAMES.length ? arenaTrack(change.music) : -1; store.set('ff-favsong', String(fav.music)); }
-  appScene(); renderFav();
+  if('bg' in change){setBackground(fav.bg<0?menuArena:fav.bg);if(fav.music<0)playArenaMusic(arenaTrack(currentBg));}
+  if('music' in change){sfx.unlock();playArenaMusic(fav.music<0?arenaTrack(fav.bg<0?menuArena:fav.bg):fav.music);}
+  // An explicit Profile change also updates previously saved match defaults.
+  const defaults=matchDefaults();
+  for(const mode of ['finger','rps']){
+    const saved=defaults[mode]?.settings;
+    if(!saved)continue;
+    if('bg' in change){if(fav.bg<0)delete saved.background;else saved.background=fav.bg;}
+    if('music' in change){saved.musicMode=fav.music<0?'arena':'specific';if(fav.music<0)delete saved.music;else saved.music=fav.music;}
+  }
+  if(defaults.finger||defaults.rps)store.set(MATCH_DEFAULT_KEY,JSON.stringify(defaults));
+  renderFav();
 }
 function renderFav() {
   const bgBox = $('favBgPicker'), songBox = $('favSongPicker');
   $('profileArenaMini').innerHTML=arenaThumbnail(fav.bg<0?menuArena:fav.bg);
   $('profileArenaLabel').textContent=BACKGROUNDS[fav.bg]||'Random';
-  $('profileMusicLabel').textContent=TRACK_NAMES[fav.music]||'No song';
+  $('profileMusicLabel').textContent=TRACK_NAMES[fav.music]||'Match arena';
   const scroll=bgBox.scrollTop, trackScroll=songBox.scrollTop;
   bgBox.replaceChildren(); songBox.replaceChildren();
-  const random=el('button',fav.bg===-1?'sel':'','Random');random.type='button';random.dataset.value='-1';random.onclick=()=>setFav({bg:-1});bgBox.append(random);
+  $('randomFavArena').setAttribute('aria-pressed',String(fav.bg===-1));
   PLAYABLE_ARENAS.forEach(i => {
     const name=BACKGROUNDS[i];
     const b=arenaPreviewButton(name,i);
     b.classList.toggle('sel',i===fav.bg);
-    b.onclick=()=>setFav({bg:i,music:arenaTrack(i)});
+    b.onclick=()=>setFav({bg:i});
     bgBox.append(b);
   });
-  const none = el('button', 'song' + (fav.music < 0 ? ' sel' : ''), 'No song'); none.type = 'button'; none.dataset.value = '-1'; none.onclick = () => setFav({ music: -1 });
+  const none = el('button', 'song' + (fav.music < 0 ? ' sel' : ''), 'Match arena'); none.type = 'button'; none.dataset.value = '-1'; none.onclick = () => setFav({ music: -1 });
   songBox.append(none);
   PLAYABLE_ARENAS.forEach(i=>{
     const name=TRACK_NAMES[i];
@@ -412,8 +424,9 @@ function renderFav() {
   bgBox.scrollTop=scroll;songBox.scrollTop=trackScroll;
 }
 $('randomFavArena').onclick=()=>{
-  const bg=pickDifferent(PLAYABLE_ARENAS,fav.bg);
-  setFav({bg,music:arenaTrack(bg)});
+  setFav({bg:-1});
+  setBackground(pickDifferent(PLAYABLE_ARENAS,currentBg));
+  if(fav.music<0)playArenaMusic(arenaTrack(currentBg));
 };
 function playArenaMusic(index){
   try{
@@ -426,7 +439,7 @@ function setMusic(i) {
   if(currentScreen==='game'||currentScreen==='over')playArenaMusic(i);
 }
 /** Shows the match's background and plays its music: two separate settings. */
-function setScene() { setBackground(inGame?settings.background:menuArena); setMusic(settings.music); }
+function setScene() { setBackground(settings.background); setMusic(settings.music); }
 
 const deadlines=new DeadlineQueue();
 function later(ms,fn){const t=token;deadlines.after(ms,fn,()=>t===token);}
@@ -2064,8 +2077,8 @@ $('randomArena').onclick=()=>{
   const background=pickDifferent(pool.length?pool:PLAYABLE_ARENAS,settings.background);
   setArena({background});
 };
-$('matchArenaMusic').onclick=()=>setArena({musicMode:'arena'});
-$('randomMatchMusic').onclick=()=>setArena({musicMode:'random',music:pickDifferent(PLAYABLE_ARENAS,settings.music)});
+$('matchArenaMusic').onclick=()=>{setArena({musicMode:'arena'});sfx.unlock();playArenaMusic(settings.music);};
+$('randomMatchMusic').onclick=()=>{setArena({musicMode:'random',music:pickDifferent(PLAYABLE_ARENAS,settings.music)});sfx.unlock();playArenaMusic(settings.music);};
 function buildBgPicker() {
   const box = $('bgPicker'), tracks = $('musicPicker');
   for(const [kind,picker] of [['Arena',box],['Music',tracks]]){
@@ -2087,7 +2100,7 @@ function buildBgPicker() {
     const name=TRACK_NAMES[i];
     const m = el('button', '', name); m.type = 'button'; m.dataset.value = String(i);
     m.onclick=()=>{
-      if(me==='host'&&matchKind!=='random'){sfx.unlock();setArena({music:i,musicMode:'specific'});return;}
+      if(me==='host'&&matchKind!=='random'){setArena({music:i,musicMode:'specific'});sfx.unlock();playArenaMusic(i);return;}
       if(lobbyPanel==='music'&&currentScreen==='lobby'){
         lobbyMusicPreview=i;
         sfx.unlock();
@@ -3233,7 +3246,7 @@ for(const [id,mode] of [['lobbyHandView','puppet'],['lobbyHandPhoto','photo-pupp
   $(id).onclick=()=>Array.from($('modePicker').children).find(button=>button.dataset.mode===mode)?.onclick();
 }
 const diceIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h.01m8 0h.01m-4 4h.01m-4 4h.01m8 0h.01" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>';
-for(const id of ['rollFighter','rollArena','rollMusic','lobbyHandRoll'])$(id).innerHTML=diceIcon;
+for(const id of ['rollFighter','rollArena','rollMusic','lobbyHandRoll','randomFighter','randomArena','randomFavArena'])$(id).innerHTML=diceIcon;
 $('lobbyHandArt').onclick=openHandEditor;
 $('lobbyHandTry').onclick=()=>{if(tryOn.on||tryOn.busy)stopTryOn();else void startTryOn(true);};
 
@@ -4742,7 +4755,7 @@ function restoreLightning(){
 
 function startCameraPreparation(){
   later(CAMERA_READY_TIMEOUT_MS,()=>{
-    if(round?.phase==='intro'||round?.phase==='armed')abortCameraRound('Camera readiness timed out. Check camera access and press Ready to retry.');
+    if(round?.phase==='intro'||round?.phase==='armed'){camAutoFailed=true;abortCameraRound('Camera readiness timed out. Retry camera to start.');}
   });
   void prepareUsableCamera(cam,round);
 }
@@ -4764,12 +4777,19 @@ function abortCameraRound(message,notify=true){
   backToLobby(message,true);
 }
 
+function cameraPreviewUsable(target,sample){
+  return !!(target?.running&&target.cameraOn&&target.video.readyState>=2&&
+    target.video.videoWidth>0&&target.video.videoHeight>0&&sample?.previewRendered&&
+    sample.streamGeneration===target.gen&&Number.isFinite(sample.capturedMono)&&
+    performance.now()-sample.capturedMono<=2500);
+}
+
 async function prepareUsableCamera(target,activeRound){
   const attempt=token;
   const active=()=>attempt===token&&round===activeRound&&round.phase==='intro'&&cam===target&&inGame&&!appInBackground()&&!activeRound.rps?.cameraFailed;
   const cameraStart=performance.now();
   const ready=()=>{
-    if(!active()||activeRound.localReady)return;
+    if(!active()||activeRound.localReady||!SIM&&!cameraPreviewUsable(target,activeRound.previewFrame))return;
     activeRound.localReady=true;
     const elapsedMs=Math.round(performance.now()-cameraStart);
     matchTrace('camera-detector-ready',null,{elapsedMs});
@@ -4779,19 +4799,13 @@ async function prepareUsableCamera(target,activeRound){
   };
   const cameraUnavailable=()=>{
     if(!active()||activeRound.localReady)return;
-    if(activeRound.rps||!peerInputAck||activeRound.n===1){abortCameraRound('Camera unavailable. Check access and press Ready to retry.');return;}
-    activeRound.cameraUnavailable=true;
-    cameraFrame('local','unavailable');
-    releaseCamera();
-    $('cameraPrepLine').textContent='Camera unavailable. This round will count as a missed input.';
-    matchTrace('camera-unavailable');
-    ready();
+    camAutoFailed=true;
+    abortCameraRound('Camera unavailable. Retry camera to start.');
   };
   $('cameraPrepLine').hidden=false;
   $('cameraPrepLine').textContent='Camera starting…';
   if(!active()||!target)return;
   if(SIM){setupCameraUI();ready();return;}
-  if((peerInputAck||activeRound.rps)&&activeRound.n>1)later(7000,cameraUnavailable);
   try{
     setupCameraUI();
     hookCamera();
@@ -4804,16 +4818,22 @@ async function prepareUsableCamera(target,activeRound){
     if(error){matchTrace('camera-open-failure');cameraUnavailable();return;}
     const paint=typeof requestAnimationFrame==='function'?requestAnimationFrame:callback=>setTimeout(callback,0);
     const onFrame=target.onFrame;
+    let painting=false;
     target.onFrame=sample=>{
-      if(!active())return;
-      target.onFrame=onFrame;
-      try{onFrame?.(sample);}catch(error){matchTrace('camera-readout-failure',error);}
+      if(!cameraPreviewUsable(target,sample)){
+        activeRound.previewFrame=null;
+        if(activeRound.phase==='guess')onFrame?.(sample);
+        return;
+      }
+      activeRound.previewFrame={previewRendered:true,streamGeneration:sample.streamGeneration,capturedMono:sample.capturedMono};
+      if(activeRound.localReady||!active()){onFrame?.(sample);return;}
+      if(painting)return;
+      painting=true;
       $('camBox').classList.remove('camera-starting');
       cameraFrame('local','ready');
       camIndicator(true);
       $('cameraPrepLine').textContent=matchKind==='computer'?'Get ready…':'Waiting for both cameras…';
-      // The first successful inference also drew the overlay. Allow a browser paint before reporting ready.
-      paint(()=>paint(ready));
+      paint(()=>paint(()=>{painting=false;ready();}));
     };
     target.run();
   }catch(error){
@@ -4854,7 +4874,9 @@ function scheduleCameraRound(start){
     if(me==='host'&&matchKind!=='computer'&&!round.peerArmed){
       abortCameraRound('Your opponent could not start the round. Press Ready to retry.');return;
     }
+    if(!SIM&&!cameraPreviewUsable(cam,round.previewFrame)){camAutoFailed=true;abortCameraRound('Camera preview interrupted. Retry camera to start.');return;}
     if(appInBackground()){abortCameraRound('Camera paused when the app went into the background. Press Ready to retry.');return;}
+    camAutoFailed=false;
     round.phase='guess';
     round.openedAt=performance.now();
     matchTrace('timer-start');
@@ -5024,7 +5046,8 @@ function hookCamera() {
         matchTrace('camera-startup-retry');
         void prepareUsableCamera(cam,active);return;
       }
-      abortCameraRound('Hand tracking stopped. Press Ready to retry.');return;
+      camAutoFailed=true;
+      abortCameraRound('Hand tracking stopped. Retry camera to start.');return;
     }
     if(round?.phase!=='guess')return;
     setCameraInterrupted();
@@ -5033,6 +5056,7 @@ function hookCamera() {
   cam.onLost = () => {
     camIndicator(false);
     if(round?.synced&&['intro','armed'].includes(round.phase)){
+      camAutoFailed=true;
       abortCameraRound('Camera stopped. Check camera access and press Ready to retry.');return;
     }
     if (round?.phase === 'guess') {
@@ -5198,7 +5222,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.81-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,recognition:recognitionFrames,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.82-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,recognition:recognitionFrames,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';

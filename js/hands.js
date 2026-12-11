@@ -239,10 +239,12 @@ export class HandCam {
         this.samples.push(s);
         if (this.samples.length > SAMPLES) this.samples.shift();
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        let previewRendered=false;
         if(this.matchPreview){
           try{
             this.ctx.drawImage(v,0,0,this.canvas.width,this.canvas.height);
             this.canvas.classList?.add('camera-composited');
+            previewRendered=true;
           }catch{
             // Keep drawing the puppet and let the underlying video show through.
             this.canvas.classList?.remove?.('camera-composited');
@@ -253,6 +255,8 @@ export class HandCam {
         this.timing = { detect: this.timing.detect * 0.8 + (t1 - t0) * 0.2, draw: this.timing.draw * 0.8 + (t2 - t1) * 0.2 };
         lastInference=t2;inferred=true;
         s.timing = this.timing;
+        s.previewRendered=previewRendered&&!this.ctx.isContextLost?.();
+        s.streamGeneration=this.gen;
         this.onFrame?.(s);
       }
     };

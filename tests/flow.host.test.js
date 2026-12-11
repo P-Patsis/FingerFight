@@ -86,7 +86,7 @@ test('a friend joins and is accepted; both get ready; the host configures the fi
   selectTrack('bgPicker',4);
   assert.equal(current().background,4);
   assert.equal(current().music,1,'explicit soundtrack survives arena changes');
-  assert.equal($('stage').className,'bg-'+localStorage.getItem('ff-last-menu-arena'));
+  assert.equal($('stage').className,'bg-4');
   $('matchArenaMusic').onclick();
   assert.equal(current().music,4);
   selectTrack('bgPicker',3);

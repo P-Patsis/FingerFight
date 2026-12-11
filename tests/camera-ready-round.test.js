@@ -14,6 +14,7 @@ Date.now=()=>clock;
 HandCam.prototype.load=async function(){camera=this;};
 HandCam.prototype.startCamera=async function(){
   opens++;
+  Object.assign(this.video,{readyState:2,videoWidth:640,videoHeight:480});
   const track={readyState:'live',stop(){this.readyState='ended';}};
   this.stream={getTracks:()=>[track]};
   return null;
@@ -27,8 +28,8 @@ function advance(ms=0, hidden=false){
   document.hidden=hidden;
   for(const fn of listeners.get('visibilitychange')||[])fn();
 }
-const frame=(has=false,count=0)=>{
-  const sample={has,count,gesture:null,hands:[]};
+const frame=(has=false,count=0,proof={})=>{
+  const sample={has,count,gesture:null,hands:[],previewRendered:true,streamGeneration:camera.gen,...(!has&&phase()==='intro'?{capturedMono:performance.now()}:{}),...proof};
   camera.samples=[sample];
   camera.onFrame(sample);
 };
@@ -60,6 +61,10 @@ test('the first displayed inference gates six usable seconds and the next round 
   await until(()=>camera.running,'cold camera running');
   assert.equal(phase(),'intro');
   assert.equal($('camBox').classList.contains('camera-starting'),true);
+  frame(false,0,{previewRendered:false});
+  frame(false,0,{streamGeneration:-1});
+  frame(false,0,{capturedMono:performance.now()-3000});
+  camera.video.videoWidth=0;frame();camera.video.videoWidth=640;
   advance(4700);
   assert.equal(phase(),'intro','stream playback alone cannot start the round');
   advance(0,true);
@@ -179,6 +184,14 @@ test('missing usable video times out and releases the camera without scoring',as
   assert.deepEqual(browser.visible(),['lobby']);
   assert.match($('lobbyMsg').textContent,/readiness timed out/);
   assert.equal(camera.cameraOn,false);
+  assert.equal($('startBtn').textContent,'Retry camera');
+  await $('startBtn').onclick();
+  advance(300);
+  await until(()=>camera.running,'retry starts a new camera attempt');
+  assert.equal($('roundLabel').textContent,'ROUND 1');
+  frame();
+  await until(()=>phase()==='tracking','a usable preview allows the retried round');
+  assert.equal($('timerNum').textContent,'6');
   $('leaveBtn').onclick();
 });
 

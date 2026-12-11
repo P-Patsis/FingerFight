@@ -2695,3 +2695,10 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 #appCard #voiceStyle{grid-column:2/-1;min-width:0}
 #recognitionReadout{position:absolute;right:0;bottom:0;z-index:21;max-width:48%;max-height:42%;overflow:auto;background:#150f20ee;color:#ffdda0;margin:0;padding:5px;font:11px monospace;pointer-events:auto}
 .combo-poses b{font-size:clamp(10px,2.8vw,15px)}
+
+#lobbyMain{min-height:0}
+#lobbyMain #playerActions{margin-top:0;padding:0}
+#lobby{padding-bottom:max(9px,env(safe-area-inset-bottom))}
+#randomFighter{position:absolute;z-index:3;inset:.4rem auto auto calc(.4rem + 46px);min-width:40px;min-height:40px}
+#randomFighter svg,.arena-dice svg{width:19px;height:19px;display:block;margin:auto}
+.arena-dice.btn{min-width:40px;min-height:40px;padding:4px;align-self:start}

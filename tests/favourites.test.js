@@ -29,15 +29,15 @@ test('Profile: two independent horizontally scrolling pickers; any background wi
   $('profileBtn').onclick();
   const bg = $('favBgPicker'), song = $('favSongPicker');
   assert.match(bg.className, /\bhrow\b/); assert.match(song.className, /\bhrow\b/);
-  assert.equal(bg.children.length, PLAYABLE_ARENAS.length+1); assert.equal(song.children.length, PLAYABLE_ARENAS.length+1, 'playable songs plus "No song"');
+  assert.equal(bg.children.length, PLAYABLE_ARENAS.length); assert.equal(song.children.length, PLAYABLE_ARENAS.length+1, 'playable songs plus "No song"');
   assert.deepEqual([bg.children.filter(x => x.classList.contains('sel')).map(x => x.dataset.value), song.children.filter(x => x.classList.contains('sel')).map(x => x.dataset.value)], [['3'], ['2']]);
   bg.children.find(tile=>tile.dataset.value==='1').onclick();                                          // Neon Street background and soundtrack
-  assert.equal($('stage').className, launchBackground, 'the menu session keeps its own backdrop'); assert.equal(ls.getItem('ff-favbg'), '1'); assert.equal(ls.getItem('ff-favsong'), '1', 'the background selects its soundtrack');
+  assert.equal($('stage').className,'bg-1'); assert.equal(ls.getItem('ff-favbg'), '1'); assert.equal(ls.getItem('ff-favsong'), '2', 'an arena selection preserves an explicit soundtrack');
   $('favSongPicker').children[5].onclick();                          // Space Station song with the Neon Street background
-  assert.equal(played.at(-1), menuTrack, 'saving a gameplay track leaves menu music alone'); assert.equal(ls.getItem('ff-favsong'), '4'); assert.equal($('stage').className, launchBackground, 'the background stays');
+  assert.equal(played.at(-1),4,'the chosen track previews immediately'); assert.equal(ls.getItem('ff-favsong'), '4'); assert.equal($('stage').className,'bg-1','the background stays');
   assert.deepEqual($('favBgPicker').children.filter(x => x.classList.contains('sel')).map(x => x.dataset.value), ['1'], 'the picker marks the choice');
   $('favSongPicker').children[0].onclick();
-  assert.equal(ls.getItem('ff-favsong'), '-1'); assert.equal(played.at(-1),menuTrack,'no favourite song does not mute the menu');
+  assert.equal(ls.getItem('ff-favsong'), '-1'); assert.equal(played.at(-1),1,'Match arena previews the profile arena track');
   $('favSongPicker').children[3].onclick();
   $('profileBack').onclick();
   assert.equal($('stage').className, launchBackground, 'back in the menu the favourite background is still on'); assert.equal(played.at(-1), menuTrack, 'and its song plays');
@@ -47,7 +47,7 @@ test('hosting preselects the favourites; the lobby can still override them witho
   $('nameInput').value = 'Hank';
   await $('createBtn').onclick();
   assert.deepEqual(b.visible(), ['lobby']);
-  assert.equal($('stage').className, launchBackground, 'the room starts on my favourite background');
+  assert.equal($('stage').className, 'bg-1', 'the lobby previews the match arena');
   assert.equal(selectedCard('bgPicker'), '1');
   assert.equal(selectedCard('musicPicker'), '2', 'and my favourite song');
   const conn = new Conn(); hostPeer().emit('connection', conn); conn.emit('open');
@@ -55,7 +55,9 @@ test('hosting preselects the favourites; the lobby can still override them witho
   cardButton('bgPicker',12).onclick();
   assert.equal(played.at(-1),menuTrack);
   assert.equal(conn.sent.filter(m=>m.t==='settings').at(-1).settings.music,2,'changing arena preserves the explicit track');
+  assert.equal($('stage').className,'bg-12');
   cardButton('musicPicker',0).onclick();
+  assert.equal(played.at(-1),0);
   assert.deepEqual(conn.sent.filter(m => m.t === 'settings').at(-1).settings.background, 12);
   assert.equal(ls.getItem('ff-favbg'), '1'); assert.equal(ls.getItem('ff-favsong'), '2', 'the favourites are untouched by a lobby change');
   $('matchArenaMusic').onclick();
@@ -76,6 +78,7 @@ test('hosting preselects the favourites; the lobby can still override them witho
 });
 
 test('a favourite song of "none" starts rooms on the arena\'s own track', async () => {
+  ls.setItem('ff-match-defaults',JSON.stringify({finger:{settings:{background:3,music:7,musicMode:'specific'}}}));
   $('profileBtn').onclick(); $('favBgPicker').children.find(tile=>tile.dataset.value==='2').onclick(); $('favSongPicker').children[0].onclick(); $('profileBack').onclick();
   await $('createBtn').onclick();
   assert.equal(selectedCard('musicPicker'), '2', 'no favourite song: the background\'s own track');
