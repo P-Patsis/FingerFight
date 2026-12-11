@@ -56,7 +56,7 @@ test('an error on every frame is rate-limited and the loop gives up with a visib
   cam.backoffMs = 1; frames(video, 100000); cam.run();
   await until(() => !cam.running, 'the loop stops', 15000);
   assert.ok(calls <= 5, 'bounded attempts: ' + calls);
-  assert.deepEqual(diagnostics.map(event=>event.stage),['inference','tracker-stopped']);
+  assert.deepEqual(diagnostics.map(event=>event.stage),['first-frame','inference','tracker-stopped']);
   assert.deepEqual(errors,['Hand tracking stopped. Retry the camera.']);
 });
 
@@ -90,7 +90,7 @@ test('a camera whose video will not play, or is refused, gives a readable messag
   assert.match(await cam.startCamera(), /video playback failed/);
   globalThis.navigator.mediaDevices = { getUserMedia: async () => { throw Object.assign(new Error('Requested device not found'), { name: 'NotFoundError' }); } };
   assert.match(await cam.startCamera(), /Could not open the camera/);
-  assert.deepEqual(diagnostics.map(({stage,code})=>[stage,code]),[['playback','other'],['acquire','NotFoundError']]);
+  assert.deepEqual(diagnostics.map(({stage,code})=>[stage,code]),[['acquire','none'],['playback','other'],['acquire','NotFoundError']]);
 });
 
 test('settings cards: the slot wrappers span the screen so every card has the same width and sits centred', async () => {

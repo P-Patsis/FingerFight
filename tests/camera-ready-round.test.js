@@ -9,9 +9,9 @@ const browser=installBrowser('?'),$=id=>browser.byId.get(id);
 const listeners=new Map();
 document.addEventListener=(name,fn)=>listeners.set(name,[...listeners.get(name)||[],fn]);
 const originalNow=Date.now;
-let clock=1_000_000,camera,opens=0;
+let clock=1_000_000,camera,opens=0,modelReady;
 Date.now=()=>clock;
-HandCam.prototype.load=async function(){camera=this;};
+HandCam.prototype.load=async function(){camera=this;await modelReady;};
 HandCam.prototype.startCamera=async function(){
   opens++;
   Object.assign(this.video,{readyState:2,videoWidth:640,videoHeight:480});
@@ -54,7 +54,14 @@ test('one host schedule maps to both clocks and rejects excessive network latenc
 });
 
 test('the first displayed inference gates six usable seconds and the next round reuses the stream',async()=>{
-  await $('computerBtn').onclick();
+  let finishModel;
+  modelReady=new Promise(resolve=>{finishModel=resolve;});
+  const lobby=$('computerBtn').onclick();
+  await until(()=>opens===1&&camera,'permission probe runs while model is loading');
+  assert.equal($('game').hidden,true);
+  await until(()=>!camera.cameraOn,'permission probe releases its stream while the model loads');
+  finishModel();
+  await lobby;
   await until(()=>!$('startBtn').disabled&&camera,'practice lobby');
   await $('startBtn').onclick();
   advance(300);

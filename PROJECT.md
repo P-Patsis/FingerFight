@@ -136,3 +136,7 @@ Viewport-driven match presentation uses compact portrait, compact landscape, med
 ## 0.2.81 gameplay recovery
 
 Cold camera startup has its own bounded first-frame budget. Live RPS displays the current observation separately from the accepted input. Final Strike uses 1–5 for Finger Fight and named gestures for standalone RPS. Optional in-match diagnostics export recent numeric observations and rejection reasons.
+
+## 0.2.83 staging
+
+The title arena rotates when returning to the main menu and sets the menu soundtrack. The lobby action is inside the VS panel. The match tracker stays warm between matches and lobby permission probing overlaps tracker preparation while the existing rendered-camera readiness gate remains in force.

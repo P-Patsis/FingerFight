@@ -76,12 +76,16 @@ export class HandCam {
     return this.loading;
   }
   async #load() {
+    const started=performance.now();
     const mod = await this.loadVision();
     const fileset = await mod.FilesetResolver.forVisionTasks(MP + '/wasm');
+    const resolved=performance.now();
+    this.diagnose('vision-loaded',null,resolved-started);
     const make = delegate => mod.HandLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numHands: 2 });
     try { this.landmarker = await make('GPU'); this.delegate = 'GPU'; } catch { this.landmarker = await make('CPU'); this.delegate = 'CPU'; }
     this.make = make;
+    this.diagnose('tracker-ready',null,performance.now()-resolved);
   }
 
   /** Some desktop GPUs create the GPU delegate fine and then fail on the first frame: switch to the CPU delegate once. */
@@ -112,12 +116,13 @@ export class HandCam {
     if (!navigator.mediaDevices?.getUserMedia) return 'The camera needs a secure page (https, or localhost).';
     const gen = ++this.gen;
     let stream;
+    const requested=performance.now();
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         video: { ...this.#videoConstraint(), width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30 } }, audio: false });   // the model looks at a 256 px picture anyway: a smaller frame is cheaper to copy and draw
     } catch (e) {
       if(gen!==this.gen)return 'cancelled';
-      this.diagnose('acquire',e);
+      this.diagnose('acquire',e,performance.now()-requested);
       return e.name === 'NotAllowedError' || e.name === 'SecurityError'
         ? 'Camera permission denied. Allow camera access for Finger Fight in your settings, then try again.'
         : 'Could not open the camera. Check that it is available and try again.';
@@ -127,10 +132,12 @@ export class HandCam {
       return 'cancelled';
     }
     this.stream = stream;
+    this.diagnose('acquire',null,performance.now()-requested);
     if(!playback)return null;
     for (const t of stream.getVideoTracks?.() || stream.getTracks()) {
       t.addEventListener?.('ended', () => { if (this.stream === stream) { this.diagnose('track-ended'); this.stopCamera(); this.pause(); this.onLost?.(); } });
     }
+    const playing=performance.now();
     this.video.srcObject = this.stream;
     try { await this.video.play(); } catch (e) {
       if (gen !== this.gen) return 'cancelled';
@@ -138,6 +145,7 @@ export class HandCam {
       return 'The camera opened but video playback failed. Try again.';
     }
     if (gen !== this.gen) return 'cancelled';
+    this.diagnose('playback',null,performance.now()-playing);
     const real = stream.getVideoTracks?.()[0]?.getSettings?.().facingMode;     // what the browser really gave us
     if (real === 'user' || real === 'environment') this.facing = real;
     const mirror = this.facing === 'user';
@@ -199,7 +207,9 @@ export class HandCam {
       const v = this.video;
       if (v.readyState >= 2 && v.videoWidth>0 && v.videoHeight>0 && v.currentTime !== this.lastTime) {
         this.lastTime = v.currentTime;
-        lastFrame=performance.now();receivedFrame=true;
+        lastFrame=performance.now();
+        if(!receivedFrame)this.diagnose('first-frame',null,lastFrame-lastInference);
+        receivedFrame=true;
         if (this.canvas.width !== v.videoWidth || this.canvas.height !== v.videoHeight) { this.canvas.width = v.videoWidth; this.canvas.height = v.videoHeight; }
         const capturedAt = Date.now();
         const capturedMono = performance.now();
@@ -213,6 +223,7 @@ export class HandCam {
           throw e;
         }
         const t1 = performance.now();
+        if(!inferred)this.diagnose('first-inference',null,t1-t0);
         let hands = res.landmarks || [],worlds=res.worldLandmarks||[];
         const handed = res.handednesses || res.handedness || [];
         // the model's own confidence for each detected hand (the "raw landmark confidence"), and which hand it thinks it is

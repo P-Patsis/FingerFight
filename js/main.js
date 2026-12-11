@@ -94,7 +94,10 @@ let pendingFlag = '', peerCameraClock=false,peerInputAck=false,peerIdleFive=fals
 let profile = null;                     // set below: name lives in the input, the rest here (see "Profile")
 let settings = { ...DEFAULTS };                   // replaced by freshSettings() once the profile is read
 let ready = { host: false, guest: false };   // camera + hand model ready on that phone
-let cam = null, camReady = false;
+let cam = null, camReady = false, matchCamera;
+function getMatchCamera(){
+  return matchCamera ??= SIM ? new SimCam() : new HandCam($('video'), $('overlayCanvas'));
+}
 let camBusy = false, camAutoFailed = false, readyRequest = null;
 let game = null;                        // see logic.js newGame()
 let round = null;                       // the round in progress
@@ -344,7 +347,7 @@ function show(id) {
   if (id === 'profile') { $('fighterSlotProfile').append($('fighterOptions'));$('styleSlotProfile').append($('styleCard')); $('appSlotProfile').append($('appCard')); layoutWear('profile'); renderProfileItems(); }
   else if (id === 'lobby') { $('fighterSlotLobby').append($('fighterOptions'));$('fighterOptions').open=lobbyPanel==='fighter';if(!handEditorActive)$('styleSlot').append($('styleCard')); $('appSlot').append($('appCard'));$('appCard').append($('privacyControls'));layoutWear('profile');renderProfileItems(); }
   else if(id==='over'&&!$('overStyleSlot').hidden){$('overStyleSlot').append($('styleCard'));layoutWear('profile');}
-  if (id === 'menu') {paintMenuFighters();void recoverContinuation();updateRejoin();void refreshMenuInvites();}
+  if (id === 'menu') {if(changed)rotateMenuArena();paintMenuFighters();void recoverContinuation();updateRejoin();void refreshMenuInvites();}
   if (id === 'game' || id === 'over') { if (currentMusic >= 0) playArenaMusic(currentMusic); }   // a match: the arena's loop (lazy, silent if the file is missing)
   else if(id==='lobby'){setScene();playArenaMusic(arenaTrack(menuArena));}
   else {appScene();if(id==='profile')setBackground(fav.bg<0?menuArena:fav.bg);}
@@ -373,8 +376,12 @@ const fav=initialFavourites(store_get,BACKGROUNDS.length,TRACK_NAMES.length,
   Math.random,PLAYABLE_ARENAS);
 const savedArena=store_get('ff-favbg')??store_get('ff-bg');
 fav.bg=savedArena===null||savedArena==='-1'?-1:playableArena(fav.bg);
-const menuArena=pickDifferent(PLAYABLE_ARENAS,Number(store_get('ff-last-menu-arena')));
-store.set('ff-last-menu-arena',String(menuArena));
+let menuArena=Number(store_get('ff-last-menu-arena')??-1);
+function rotateMenuArena(){
+  menuArena=pickDifferent(PLAYABLE_ARENAS,menuArena);
+  store.set('ff-last-menu-arena',String(menuArena));
+}
+rotateMenuArena();
 if(fav.music>=0)fav.music=arenaTrack(fav.music);
 if(store_get('ff-favsong')!==String(fav.music))store.set('ff-favsong',String(fav.music));
 /** The scene outside a match (menu, Profile, Store, Stats...): the favourite background, and the favourite song if there is one. */
@@ -1690,6 +1697,7 @@ function backToLobby(msg, keepGuest = false, keepReady = false) {
   fx.clearFx(); $('banner').replaceChildren(); netBadge('');
   setScene();
   show('lobby');
+  matchTrace('lobby-entered');
   renderLobby();
   $('lobbyMsg').textContent = msg || '';
   saveSession();
@@ -2650,24 +2658,24 @@ async function enableCameraNow() {
   const failed = () => { camAutoFailed = true; };
   const status = t => { $('camStatus').textContent = t; };
   status('');
-  cam = cam || (SIM ? new SimCam() : new HandCam($('video'), $('overlayCanvas')));
-  const target=cam;
+  const target=cam??=getMatchCamera();
   hookCamera();
-  try {
-    await target.load();
-  } catch (e) {
-    if(cam!==target)return;
-    status('Could not load the hand model (' + (e.message || e) + '). Check your internet connection (or a VPN / ad-blocker blocking cdn.jsdelivr.net or storage.googleapis.com).');
-    failed();
+  const release=target.releaseId;
+  const current=()=>cam===target&&target.releaseId===release&&currentScreen==='lobby';
+  const model=target.load().then(()=>true,()=>false);
+  let err;
+  try { err = await target.startCamera({playback:false}); }
+  catch { err = 'Could not open the camera. Check camera access and try again.'; }
+  // Lobby permission checks never keep the stream open during model loading.
+  if(!current())return;
+  if(!err)target.stopCamera();
+  if(!err&&!await model){
+    if(current()){status('Could not load the hand model. Retry camera to start.');failed();}
     return;
   }
-  if (cam!==target) return;                           // the player left while the model was loading
-  let err;
-  try { err = await target.startCamera({playback:false}); } catch (e) { err = 'Could not start the camera (' + (e.message || e) + ').'; }
-  if(cam!==target){target.release?.();return;}
+  if(!current())return;
   if (err === 'cancelled') return;
   if (err) { status(err); failed(); return; }
-  cam.stopCamera();                              // permission and model are checked; the camera stays OFF until a guess window opens
   camReady = true;camAutoFailed=false;
   ready[me] = matchKind==='computer'&&!editingMatch;
   status('');
@@ -4119,7 +4127,7 @@ function startGame(restored=null) {
     round={...restored.round,pointer:pointerFor(restored.round.n)};
     setCombatRoles(round.rps?null:round.pointer);
     if(round.rps){restoreLightning();return;}
-    cam||=SIM?new SimCam():new HandCam($('video'),$('overlayCanvas'));
+    cam??=getMatchCamera();
     $('roundLabel').textContent='ROUND '+round.n;
     $('topContent').replaceChildren(el('div','hidden-hand','Opponent’s hand is hidden'));
     matchTrace('local-checkpoint-restored');
@@ -4325,6 +4333,7 @@ function beginRound(n,clock={}){
   if(synced){
     // Let the existing role/reduced-range graphics play while the hardware starts.
     round.presentationUntil=Date.now()+Math.max(teaching,previous>max?RANGE_NOTICE_MS:0);
+    matchTrace('round-introduction',null,{remainingMs:round.presentationUntil-Date.now()});
     startCameraPreparation();
   }else{
     releaseCamera();
@@ -4728,7 +4737,7 @@ function lightningHistory(entry){
 function restoreLightning(){
   const active=round;
   active.rps.digestPending=false;
-  cam||=SIM?new SimCam():new HandCam($('video'),$('overlayCanvas'));
+  cam??=getMatchCamera();
   lightningInstructions();
   if(active.resolved){
     setMatchPhase('result');
@@ -4809,11 +4818,8 @@ async function prepareUsableCamera(target,activeRound){
   try{
     setupCameraUI();
     hookCamera();
-    await target.load();
-    if(!active())return;
-    let error=null;
-    if(target.cameraOn)await target.video.play?.();
-    else error=await target.startCamera();
+    const playback=target.cameraOn?target.video.play?.():target.startCamera();
+    const [error]=await Promise.all([playback,target.load()]);
     if(!active())return;
     if(error){matchTrace('camera-open-failure');cameraUnavailable();return;}
     const paint=typeof requestAnimationFrame==='function'?requestAnimationFrame:callback=>setTimeout(callback,0);
@@ -4829,6 +4835,7 @@ async function prepareUsableCamera(target,activeRound){
       if(activeRound.localReady||!active()){onFrame?.(sample);return;}
       if(painting)return;
       painting=true;
+      if(!activeRound.previewSeen){activeRound.previewSeen=true;matchTrace('camera-first-preview',null,{elapsedMs:performance.now()-cameraStart});}
       $('camBox').classList.remove('camera-starting');
       cameraFrame('local','ready');
       camIndicator(true);
@@ -5198,7 +5205,7 @@ const MATCH_DIAGNOSTICS_LIMIT=180;
 const matchDiagnostics=[];
 const diagnosticFields={
   value:['rock','paper','scissors','none'],
-  stage:['acquire','playback','track-ended','gpu-fallback','tracker-load','frame-stall','inference-stall','inference','tracker-stopped'],
+  stage:['vision-loaded','tracker-ready','first-frame','first-inference','acquire','playback','track-ended','gpu-fallback','tracker-load','frame-stall','inference-stall','inference','tracker-stopped'],
   code:['wasm-abort','NotAllowedError','NotReadableError','NotFoundError','AbortError','other','none'],
   delegate:['GPU','CPU','none'],
   local:['host','srflx','prflx','relay'],remote:['host','srflx','prflx','relay'],
@@ -5222,7 +5229,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.82-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,recognition:recognitionFrames,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.83-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,recognition:recognitionFrames,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';

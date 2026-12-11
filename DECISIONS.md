@@ -623,3 +623,7 @@ Layout uses CSS viewport and pointer queries, with matching video and canvas fit
 ### Gameplay recovery
 
 Separate cold first-frame readiness from running stream stalls. RPS retains the existing finger-extension geometry and reports current observation independently of the last accepted input. Final Strike keeps its existing 250 ms hold, 150 ms inter-step transition and six-second window. A standalone RPS challenge requires both peers to advertise named-gesture support. The winner generates the one shared sequence.
+
+### Match startup and menu rotation
+
+Retain the match tracker in memory for the page lifetime. Release the stream, callbacks and sampled frames at the same lifecycle boundaries. Overlap the permission probe and model preparation, and preserve the introduction and rendered-frame gate. Keep title arena rotation scoped to navigation back to the title screen and cold launch.

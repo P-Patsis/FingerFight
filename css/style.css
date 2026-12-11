@@ -2702,3 +2702,8 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 #randomFighter{position:absolute;z-index:3;inset:.4rem auto auto calc(.4rem + 46px);min-width:40px;min-height:40px}
 #randomFighter svg,.arena-dice svg{width:19px;height:19px;display:block;margin:auto}
 .arena-dice.btn{min-width:40px;min-height:40px;padding:4px;align-self:start}
+
+/* Keep the primary action with the two fighters while the rest of the lobby scrolls. */
+.lobby-versus.players{height:auto;grid-template-rows:clamp(124px,22dvh,188px) auto}
+#lobbyMain .lobby-versus #playerActions{grid-column:1/-1;padding:0 10px 9px;min-width:0}
+.lobby-versus .lobby-vs{top:calc(clamp(124px,22dvh,188px) * .43)}

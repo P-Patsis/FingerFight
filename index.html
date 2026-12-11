@@ -109,7 +109,7 @@
         <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.82-prototype</p>
+        <p>Version: 0.2.83-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
@@ -212,6 +212,10 @@
           <span id="guestLobbyArt" class="lobby-player-art" aria-hidden="true"></span><button id="guestLobbyEmote" class="emote-trigger lobby-emote-trigger" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden><i></i></button>
           <strong id="nameGuest">Waiting…</strong><div class="lobby-ready-status"><span class="dot" id="dotGuest"></span><em id="stGuest"></em></div>
         </article>
+      <footer id="playerActions" class="lobby-footer">
+        <p id="camStatus" class="msg lobby-status" role="status"></p>
+        <button id="startBtn" class="btn big lobby-ready" type="button" disabled>Ready to Fight</button>
+      </footer>
       </div>
       <div id="lobbyJoinSlot"><div class="card lobby-join" id="joinPrompt" hidden>
         <div id="joinText"></div>
@@ -240,10 +244,6 @@
       <p id="lobbyFriendMsg" class="msg lobby-status" role="status"></p>
       <div id="privateStart"><p id="createPrivateStatus" class="msg lobby-status" role="status"></p></div>
       <p id="lobbyMsg" class="msg lobby-status" role="status"></p>
-      <footer id="playerActions" class="lobby-footer">
-        <p id="camStatus" class="msg lobby-status" role="status"></p>
-        <button id="startBtn" class="btn big lobby-ready" type="button" disabled>Ready to Fight</button>
-      </footer>
     </div>
     <section id="rulesOverlay" class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="rulesHeading" hidden>
       <div class="lobby-panel"><header><h2 id="rulesHeading">Settings</h2><button id="closeRules" class="btn small ghost" type="button">Done</button></header>

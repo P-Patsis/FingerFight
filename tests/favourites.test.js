@@ -12,6 +12,7 @@ const { music } = await import('../js/audio.js');
 const played = []; const orig = music.setArena.bind(music); music.setArena = i => { played.push(i); return orig(i); };
 await import('../js/main.js');
 const launchBackground=$('stage').className;
+let returnedBackground;
 const menuTrack=arenaTrack(Number(launchBackground.slice(3)));
 const cardButton=(picker,value)=>$(picker).children.map(card=>card.firstElementChild)
   .find(button=>Number(button.dataset.value)===value);
@@ -40,7 +41,11 @@ test('Profile: two independent horizontally scrolling pickers; any background wi
   assert.equal(ls.getItem('ff-favsong'), '-1'); assert.equal(played.at(-1),1,'Match arena previews the profile arena track');
   $('favSongPicker').children[3].onclick();
   $('profileBack').onclick();
-  assert.equal($('stage').className, launchBackground, 'back in the menu the favourite background is still on'); assert.equal(played.at(-1), menuTrack, 'and its song plays');
+  returnedBackground=$('stage').className;
+  assert.notEqual(returnedBackground,launchBackground);
+  assert.equal(played.at(-1),arenaTrack(Number(returnedBackground.slice(3))));
+  assert.equal(ls.getItem('ff-favbg'),'1');
+  assert.equal(ls.getItem('ff-favsong'),'2');
 });
 
 test('hosting preselects the favourites; the lobby can still override them without changing the favourites', async () => {
@@ -53,7 +58,7 @@ test('hosting preselects the favourites; the lobby can still override them witho
   const conn = new Conn(); hostPeer().emit('connection', conn); conn.emit('open');
   conn.emit('data', { t: 'hello', v: 2, kind: 'private', name: 'Pal' }); $('acceptBtn').onclick();
   cardButton('bgPicker',12).onclick();
-  assert.equal(played.at(-1),menuTrack);
+  assert.equal(played.at(-1),arenaTrack(Number(returnedBackground.slice(3))));
   assert.equal(conn.sent.filter(m=>m.t==='settings').at(-1).settings.music,2,'changing arena preserves the explicit track');
   assert.equal($('stage').className,'bg-12');
   cardButton('musicPicker',0).onclick();
@@ -73,8 +78,8 @@ test('hosting preselects the favourites; the lobby can still override them witho
   assert.equal(ls.getItem('ff-favbg'),'1');
   $('leaveBtn').onclick();
   await until(() => b.visible()[0] === 'menu', 'menu');
-  assert.equal($('stage').className, launchBackground, 'after the match the menus wear the favourite again');
-  assert.equal(played.at(-1), menuTrack);
+  assert.notEqual($('stage').className,returnedBackground);
+  assert.equal(played.at(-1),arenaTrack(Number($('stage').className.slice(3))));
 });
 
 test('a favourite song of "none" starts rooms on the arena\'s own track', async () => {

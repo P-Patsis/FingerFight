@@ -78,3 +78,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.81 FF-043 through FF-049. Physical Android acceptance remains required for cold first match, live counts, Rock/Paper/Scissors transitions, both Final Strike modes, third-step completion, rematches and background recovery. Experimental animation integration remains gated on owner acceptance.
 
 - 0.2.82 readiness and lobby recovery. Automated tests exercise failed preview composition, invalid dimensions, stale frames, stream generation changes and retry without a scored round. Physical Android acceptance remains open for the first cold start, warm starts, repeated matches, rematches, backgrounding, camera switching, soundtrack previews and footer clearance.
+
+- 0.2.83 startup and lobby. Physical Android installation and update acceptance remain open. Compare exported cold and warm camera timings, repeat match starts and rematches, then check background recovery, camera switching, visible Start Fight and matching title music. Existing physical gameplay and privacy gates remain open.
