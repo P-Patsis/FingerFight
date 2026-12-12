@@ -1,4 +1,4 @@
-import {COMBAT_ANIMATION_VERSION, REVEAL_MS, combatSeed, chooseCombatAttack, chooseCombatFinisher, approvedCombatAnimation, createCombatAudio, playCombatAnimation} from './combat-animation.js';
+import {COMBAT_ANIMATION_VERSION, REVEAL_MS, combatSeed, createCombatAttackPicker, combatAttackFamily, chooseCombatFinisher, approvedCombatAnimation, createCombatAudio, playCombatAnimation} from './combat-animation.js';
 import {fingerDebug} from './gestures.js';
 import { chooseCpuPresentation, cpuReaction } from './cpu-presentation.js';
 import { COMBO_MS as FINAL_COMBO_MS, FINISH_MS, FINISHERS, comboSequence, validCombo, comboObservationReason, stableComboFrame, chooseFinisher, animateFinisher } from './final-combo.js';
@@ -19,7 +19,7 @@ import { DeadlineQueue, CAMERA_READY_TIMEOUT_MS, synchronizedStart } from './rou
 import { PreviewMotion, bindPreviewDrag } from './preview-motion.js';
 import { DEVELOPMENT_TOOLS } from './dev-tools.js';
 import { Service } from './service.js';
-import { Matchmaker } from './matchmaking.js';
+import { Matchmaker, matchmakingFailure } from './matchmaking.js';
 import { initSocial } from './social.js';
 import { Computer } from './computer.js';
 import { FIT_DEFAULT, FIT_LIMITS } from './fit.js';
@@ -81,8 +81,11 @@ const PROTOCOL = 2;
 let peerNormalCommit=false;
 let peerLightningWindow=3000;
 let finalCombo=null, previousFinisher=null, signatureCleanup=null, pendingComboStart=null;
+let peerExpandedLightning=false;
+let chooseCombatAttack=createCombatAttackPicker();
 let peerCombatAnimations=false, activeCombatAnimation=null, previousCombatFinisher=null;
-const combatCapability = STAGING ? {combatAnimations: COMBAT_ANIMATION_VERSION} : {};
+const combatCapability = STAGING ? {combatAnimations: COMBAT_ANIMATION_VERSION, expandedLightning: 1} : {};
+const liveAttackFamily=()=>combatAttackFamily(settings.gameMode==='rps',matchKind==='computer'||(combatCapability.expandedLightning===1&&peerExpandedLightning));
 const useCombatAnimations = () => STAGING && (matchKind==='computer' || peerCombatAnimations);
 let peerStandaloneRps=false, peerFinalCombo=false, peerRpsStrike=false, peerRpsPacing=false;
 let peerLightning=false, lightningPlayed=false, lightningScored=false;
@@ -1486,7 +1489,9 @@ async function findQueuedOpponent(mode) {
     hostWaiter=null;matchWaiter=null;setSearching(false);enterLobby();
   } catch(e) {
     if(id!==searchId)return;
-    resetAll();menuMsg([429,503].includes(e.status)?'Online matchmaking is temporarily at capacity. You can still play against the CPU.':e.message||'Multiplayer could not connect. Please try again.',true);
+    const failure=matchmakingFailure(e);
+    matchTrace('matchmaking-failed',null,{...failure,matchmakingCode:failure.code});
+    resetAll();menuMsg(failure.message,true);
   }
 }
 
@@ -1673,7 +1678,7 @@ function withoutRoundPhoto(picture){
 function resumableFight(){
   if(!inGame||!peerInputAck||!round||!game||(game.over&&(!round.resolved||!Object.values(game.health).includes(0)))||!['guess','waiting','result'].includes(round.phase))return null;
   const {n,pointer,phase,seconds,endsAt,ticket,resolved,nextAt,inputAcknowledged,inputWaitUntil,usedTransportGrace,rps}=round;
-  return {at:Date.now(),health:{...game.health},idle:{...idle},scoreRounds,idleFive:peerIdleFive,peerLightning,peerStandaloneRps,peerRpsPacing,peerCombatAnimations,peerNormalCommit,lightningPlayed,lightningScored,
+  return {at:Date.now(),health:{...game.health},idle:{...idle},scoreRounds,idleFive:peerIdleFive,peerLightning,peerStandaloneRps,peerRpsPacing,peerCombatAnimations,peerExpandedLightning,peerNormalCommit,lightningPlayed,lightningScored,
     ...(game.over?{terminal:true,statsDone:!!game.statsDone}:{}),
     history:fightLog.slice(-60).map(({reveal,guessMsg,...entry})=>entry.lightning?
       {...entry,players:Object.fromEntries(['host','guest'].map(side=>[side,{value:entry.players[side].value,picture:withoutRoundPhoto(entry.players[side].picture)}]))}:
@@ -1727,7 +1732,7 @@ function hostSeatFreed(reason) {
   if(inGame&&!game?.over&&continueAfterDrop(reason))return;
   const who = names.guest || 'Your opponent';
   names.guest = ''; ready = { host: false, guest: false }; pendingGuest = null; guestToken = null; netBadge('');
-  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;peerIdleFive=false;peerLightning=false;peerStandaloneRps=false;peerRpsPacing=false;peerCombatAnimations=false;peerFinalCombo=false;peerRpsStrike=false;peerNormalCommit=false;
+  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;peerIdleFive=false;peerLightning=false;peerStandaloneRps=false;peerRpsPacing=false;peerCombatAnimations=false;peerExpandedLightning=false;peerFinalCombo=false;peerRpsStrike=false;peerNormalCommit=false;
   const why = reason === 'left' ? who + ' left.' : who + ' disconnected.';
   if (game?.over) {                                  // keep the result screen; the host chooses when to reopen the room
     opponentGone = true;
@@ -1842,7 +1847,7 @@ function restorePrivateFight(snapshot){
   if(!Number.isInteger(n)||n<1||n>500||!Number.isFinite(endsAt)||typeof ticket!=='string'||ticket.length>48||
     !validClock||!['guess','waiting','result'].includes(saved.phase)||
     !['host','guest'].every(side=>Number.isInteger(snapshot.health?.[side])&&snapshot.health[side]>=(terminal?0:1)&&snapshot.health[side]<=settings.hits))return false;
-  peerInputAck=true;peerCameraClock=true;peerIdleFive=snapshot.idleFive===true;peerLightning=snapshot.peerLightning===true;peerStandaloneRps=snapshot.peerStandaloneRps===true;peerRpsPacing=snapshot.peerRpsPacing===true;peerCombatAnimations=snapshot.peerCombatAnimations===true;peerNormalCommit=snapshot.peerNormalCommit===true;
+  peerInputAck=true;peerCameraClock=true;peerIdleFive=snapshot.idleFive===true;peerLightning=snapshot.peerLightning===true;peerStandaloneRps=snapshot.peerStandaloneRps===true;peerRpsPacing=snapshot.peerRpsPacing===true;peerCombatAnimations=snapshot.peerCombatAnimations===true;peerExpandedLightning=snapshot.peerExpandedLightning===true;peerNormalCommit=snapshot.peerNormalCommit===true;
   startGame(snapshot);
   return true;
 }
@@ -1953,7 +1958,7 @@ function onMessage(m) {
       }
       break;
     case 'rejoined':
-      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerRpsPacing=m.rpsPacing===1;peerCombatAnimations=m.combatAnimations===COMBAT_ANIMATION_VERSION;peerFinalCombo=m.finalCombo===1;peerRpsStrike=m.rpsStrike===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;
+      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerRpsPacing=m.rpsPacing===1;peerCombatAnimations=m.combatAnimations===COMBAT_ANIMATION_VERSION;peerExpandedLightning=peerCombatAnimations&&m.expandedLightning===1;peerFinalCombo=m.finalCombo===1;peerRpsStrike=m.rpsStrike===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;
       send({t:'camera-capability',cameraClock:1,inputAck:1,idleFive:true,standaloneRps:1,rpsPacing:1,...combatCapability,finalCombo:1,rpsStrike:1,lightning:2,lightningWindow:5000,normalCommit:1});
       send({t:'fighter-look',fighter:fighterLook});
       void sharePrivateContact();                                // host: the guest reloaded their page, so their side of any fight is gone
@@ -1976,7 +1981,7 @@ function onMessage(m) {
       clearTimeout(helloTimer);
       guestToken = validToken(m.token) ? m.token : null;
       skipPrivateIdle=matchKind==='private'&&m.skipIdle===true;
-      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerRpsPacing=m.rpsPacing===1;peerCombatAnimations=m.combatAnimations===COMBAT_ANIMATION_VERSION;peerFinalCombo=m.finalCombo===1;peerRpsStrike=m.rpsStrike===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;
+      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerRpsPacing=m.rpsPacing===1;peerCombatAnimations=m.combatAnimations===COMBAT_ANIMATION_VERSION;peerExpandedLightning=peerCombatAnimations&&m.expandedLightning===1;peerFinalCombo=m.finalCombo===1;peerRpsStrike=m.rpsStrike===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;
       pendingFlag = m.flag;
       pendingFighter=cleanFighterLook(m.fighter);
       if (matchKind === 'private') { pendingGuest = cleanName(m.name); renderLobby(); $('joinPrompt').scrollIntoView?.({block:'nearest'}); }
@@ -1985,7 +1990,7 @@ function onMessage(m) {
     case 'welcome':                                 // guest: accepted; here are the host's details
       if (me !== 'guest' || m.kind !== matchKind) break;
       skipPrivateIdle=matchKind==='private'&&m.skipIdle===true;
-      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerRpsPacing=m.rpsPacing===1;peerCombatAnimations=m.combatAnimations===COMBAT_ANIMATION_VERSION;peerFinalCombo=m.finalCombo===1;peerRpsStrike=m.rpsStrike===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;
+      peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerRpsPacing=m.rpsPacing===1;peerCombatAnimations=m.combatAnimations===COMBAT_ANIMATION_VERSION;peerExpandedLightning=peerCombatAnimations&&m.expandedLightning===1;peerFinalCombo=m.finalCombo===1;peerRpsStrike=m.rpsStrike===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;
       names.host = cleanName(m.name);
       if (typeof m.yourName === 'string') names.guest = cleanName(m.yourName, 20);       // the host may have numbered us ("Pano (2)")
       flags.host = countryCode(m.flag);
@@ -2030,7 +2035,7 @@ function onMessage(m) {
       if(me==='host'&&inGame&&game&&!game.over&&Number.isInteger(m.n)&&m.n===game.round+1&&(!round||round.resolved&&(!round.synced||Date.now()>=round.nextAt)))nextRound();
       break;
     case 'camera-capability':
-      if(!inGame&&names.host&&names.guest){peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerRpsPacing=m.rpsPacing===1;peerCombatAnimations=m.combatAnimations===COMBAT_ANIMATION_VERSION;peerFinalCombo=m.finalCombo===1;peerRpsStrike=m.rpsStrike===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;if(currentScreen==='lobby')renderLobby();}
+      if(!inGame&&names.host&&names.guest){peerCameraClock=m.cameraClock===1;peerInputAck=m.inputAck===1;peerIdleFive=m.idleFive===true;peerLightning=m.lightning===2;peerStandaloneRps=m.standaloneRps===1;peerRpsPacing=m.rpsPacing===1;peerCombatAnimations=m.combatAnimations===COMBAT_ANIMATION_VERSION;peerExpandedLightning=peerCombatAnimations&&m.expandedLightning===1;peerFinalCombo=m.finalCombo===1;peerRpsStrike=m.rpsStrike===1;peerLightningWindow=m.lightningWindow===5000?5000:3000;peerNormalCommit=m.normalCommit===1;if(currentScreen==='lobby')renderLobby();}
       break;
     case 'camera-ready':
       if(me==='host'&&round?.synced&&round.phase==='intro'&&m.n===round.n&&m.ticket===round.ticket&&!round.peerReady){
@@ -4343,11 +4348,11 @@ function nextRound() {
   const lightning=lightningAllowed()&&(settings.gameMode==='rps'||!lightningPlayed&&n===lightningBefore(settings));
   const message={t:'round',n,...(lightning?{lightning:true,window:matchKind==='computer'?SHOOT_MS:peerLightningWindow}:{}),...(usesCameraClock()||lightning?{ticket:Date.now().toString(36)+'-'+token,sent:Date.now()}:{})};
   if(lightning&&useCombatAnimations()){
-    const standalone=settings.gameMode==='rps';
+    const family=liveAttackFamily();
     const recent=fightLog.slice(-60);
     message.attacks=Object.fromEntries(RPS.map(gesture=>{
       const previous=recent.findLast(entry=>entry.lightning&&entry.result.gesture===gesture)?.presentation?.id;
-      return [gesture,chooseCombatAttack(gesture,standalone,previous)?.id];
+      return [gesture,chooseCombatAttack(gesture,family,previous)?.id];
     }));
   }
   send(message);
@@ -4476,7 +4481,7 @@ function beginLightning(n,message){
   round={n,pointer:pointerFor(n),seconds:windowMs/1000+(settings.gameMode==='rps'?0:(EXPLAIN_MS+CHANT_MS)/1000),synced:true,ticket:message.ticket,sent:message.sent,received:Date.now(),
     phase:'intro',presentationUntil:Date.now()+(settings.gameMode==='rps'?0:WARNING_MS),rps:{}};
   if(useCombatAnimations()){
-    const family=settings.gameMode==='rps'?'rps':'signature';
+    const family=liveAttackFamily();
     round.rps.attacks=Object.fromEntries(RPS.flatMap(gesture=>{
       const entry=approvedCombatAnimation(message.attacks?.[gesture],family);
       return entry?.gesture===gesture?[[gesture,entry.id]]:[];
@@ -4771,7 +4776,7 @@ function resolveLightning(active){
   if(game.over)matchTrace('winning-input-resolved-and-health-deducted');
   if(settings.gameMode==='rps')game.round=active.n;
   lightningScored||=result.damage>0;
-  const family=settings.gameMode==='rps'?'rps':'signature';
+  const family=liveAttackFamily();
   const attack=useCombatAnimations()&&result.winner?approvedCombatAnimation(event.attacks?.[result.gesture],family):null;
   const seed=attack?combatSeed(active.ticket,attack.id):0;
   const preparedAudio=attack?createCombatAudio(attack,animationEffects):null;
@@ -5360,6 +5365,8 @@ $('recognitionDiagnostics').onchange=event=>{
 const MATCH_DIAGNOSTICS_LIMIT=180;
 const matchDiagnostics=[];
 const diagnosticFields={
+  operation:['session','cancel-stale','join','ready','poll','relay','ack','signalling','connect'],
+  matchmakingCode:['empty_queue','rate_limited','queue_disabled','relay_disabled','relay_budget','relay_usage_unverified','relay_credential_capacity','relay_unavailable','stale_search','backend_capacity','unavailable'],
   value:['rock','paper','scissors','none'],
   stage:['vision-loaded','tracker-ready','first-frame','first-inference','acquire','playback','track-ended','gpu-fallback','tracker-load','frame-stall','inference-stall','inference','tracker-stopped'],
   code:['wasm-abort','NotAllowedError','NotReadableError','NotFoundError','AbortError','other','none'],
@@ -5371,7 +5378,7 @@ const diagnosticFields={
 };
 function matchTrace(event,error,details){
   const entry={at:Date.now(),kind:matchKind,side:me,round:round?.n,phase:round?.phase,event};
-  for(const key of ['width','height','readyState','elapsedMs','wallMs','remainingMs','damage','frames','hands','recognized','rejected','maxLatencyMs','confidence','no-hand','multiple-hands','invalid-landmarks','degenerate-hand','ambiguous-fingers','after-deadline']){
+  for(const key of ['status','width','height','readyState','elapsedMs','wallMs','remainingMs','damage','frames','hands','recognized','rejected','maxLatencyMs','confidence','no-hand','multiple-hands','invalid-landmarks','degenerate-hand','ambiguous-fingers','after-deadline']){
     if(Number.isFinite(details?.[key]))entry[key]=key==='confidence'?Math.round(details[key]*100)/100:Math.round(details[key]);
   }
   for(const [key,allowed] of Object.entries(diagnosticFields)){
@@ -5385,7 +5392,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.88-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,recognition:recognitionFrames,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.89-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,recognition:recognitionFrames,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';
@@ -5409,7 +5416,10 @@ function receiveNormalCommit(m){
   if(!usesNormalSeal(active)||!matchesSeal(active,m)||!validCommitDigest(m.digest)||
     !Object.keys(m).every(k=>['t','n','ticket','digest'].includes(k)))return;
   const seal=active.normalSeal??={};
-  if(seal.remote&&seal.remote!==m.digest){matchTrace('peer-commit-conflict');return;}
+  if(seal.remote){
+    if(seal.remote!==m.digest)matchTrace('peer-commit-conflict');
+    return;
+  }
   seal.remote=m.digest;
   saveSession();
   pumpNormalSeal(active);
@@ -6006,6 +6016,7 @@ function finishComboMove(move,animationId){
   showTerminalCombat('cinematic');
   active.box.remove();
   const finisher=useCombatAnimations()?approvedCombatAnimation(animationId,'final-strike'):null;
+  active.animationId=finisher?.id??null;
   const duration=finisher?.duration??FINISH_MS;
   game.finalMove=finisher?.name??move;matchTrace('final-strike-finisher-started');
   showBanner('FINAL STRIKE SUCCESS',game.finalMove,duration,'lightning-move');
@@ -6251,6 +6262,7 @@ $('againBtn').onclick = () => {
 // Reset
 // ---------------------------------------------------------------------------------------------
 function resetAll() {
+  chooseCombatAttack=createCombatAttackPicker();
   clearCpuReaction();
   clearFinalCombo();
   signatureCleanup?.();signatureCleanup=null;
@@ -6259,7 +6271,7 @@ function resetAll() {
   privacy.close();photoViews.clear();
   quickEmotes.reset();
   clearLightningUi();
-  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;peerIdleFive=false;peerLightning=false;peerStandaloneRps=false;peerRpsPacing=false;peerCombatAnimations=false;peerFinalCombo=false;peerRpsStrike=false;peerNormalCommit=false;
+  opponentFighter={};pendingFighter={};skipPrivateIdle=false;peerCameraClock=false;peerInputAck=false;peerIdleFive=false;peerLightning=false;peerStandaloneRps=false;peerRpsPacing=false;peerCombatAnimations=false;peerExpandedLightning=false;peerFinalCombo=false;peerRpsStrike=false;peerNormalCommit=false;
   peerContactCard=null;myContactCard=null;matchFriends.clear();friendInvites.reset();
   serverMatchId=null;friendOpponentId=null;serverMatchUsed=false;serverStartBusy=false;
   $('matchRecordStatus').hidden=true;$('matchRecordStatus').textContent='';

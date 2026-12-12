@@ -56,7 +56,7 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
    need(db,503,'Database not configured');
    need(['GET','POST','PATCH','DELETE'].includes(method),405,'Method not allowed');
    if(env.DISABLE_ACCOUNT_CREATION==='true'&&method==='POST'&&['/auth/guest','/players/session','/auth/register/options','/auth/register/verify'].includes(path))throw new ApiError(503,'Account creation unavailable');
-   if(env.DISABLE_RANDOM_MATCHMAKING==='true'&&path.startsWith('/queue/')&&path!=='/queue/cancel')throw new ApiError(503,'Matchmaking unavailable');
+   if(env.DISABLE_RANDOM_MATCHMAKING==='true'&&path.startsWith('/queue/')&&path!=='/queue/cancel')throw new QueueError(503,'Matchmaking unavailable','queue_disabled');
    if((env.DISABLED_API_ROUTES||'').split(',').map(value=>value.trim()).includes(method+' '+path))throw new ApiError(503,'Endpoint unavailable');
    need(Number(req.headers.get('Content-Length')||0)<=20000,413,'Request too large');
    const ip=req.headers.get('CF-Connecting-IP')||'local';await rate(db,'ip:'+await digest(ip)+(path.startsWith('/queue/')||path==='/players/session'||path==='/rtc/config'?':play':':account'),path.startsWith('/queue/')||path==='/players/session'||path==='/rtc/config'?1800:180);
@@ -93,7 +93,9 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
    if(path==='/auth/native/start'&&method==='POST'){need(data.action!=='register'||env.DISABLE_ACCOUNT_CREATION!=='true',503,'Account creation unavailable');await rate(db,'native-start:'+u.id,5,300);return out(await startNativeAuth(db,u,data));}
    if(path.startsWith('/queue/')&&path!=='/queue/cancel'&&relay===budgetedRelayConfig){
     const budget=env.TURN_BUDGET_START&&await q(db,'SELECT blocked,stopped FROM turn_budget_windows WHERE period_start=?',env.TURN_BUDGET_START).first();
-    need(env.TURN_RELAY_ENABLED==='true'&&!budget?.blocked&&!budget?.stopped,503,'Online matchmaking is temporarily at capacity. You can still play against the CPU.');
+    if(env.TURN_RELAY_ENABLED!=='true')throw new QueueError(503,'Online relay is disabled.','relay_disabled');
+    if(budget?.stopped)throw new QueueError(503,'Online play paused: relay allowance reached.','relay_budget');
+    if(budget?.blocked)throw new QueueError(503,'Online play paused: relay usage could not be verified.','relay_usage_unverified');
    }
    if(path.startsWith('/queue/'))return out(await handleQueue(path,method,data,u,db));
    if(path==='/rtc/config'&&method==='POST'){
@@ -238,8 +240,8 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
       family:['auth','matches','queue','friends','rtc','invites','notifications'].includes(family)?family:'other'}));
     }
     if(error.status===429||error.status===503)headers['Retry-After']='60';
-    return out({error:error.message},error.status);
-   }if(/D1_ERROR:.*(?:quota|limit|exceeded)/i.test(error?.message||'')){headers['Retry-After']='60';return out({error:'Online storage is temporarily at capacity. You can still play against the CPU.'},503);}if(/UNIQUE constraint failed/.test(error?.message||''))return out({error:'Already exists'},409);console.error(JSON.stringify({event:'api_error',message:'Request failed',kind:error?.name,frames:typeof error?.stack==='string'?error.stack.split('\n').slice(1,4):[]}));return out({error:'Request failed'},500);}
+    return out({error:error.message,...(error.code?{code:error.code}:{})},error.status);
+   }if(/D1_ERROR:.*(?:quota|limit|exceeded)/i.test(error?.message||'')){headers['Retry-After']='60';return out({error:'Online storage is temporarily at capacity. You can still play against the CPU.',code:'backend_capacity'},503);}if(/UNIQUE constraint failed/.test(error?.message||''))return out({error:'Already exists'},409);console.error(JSON.stringify({event:'api_error',message:'Request failed',kind:error?.name,frames:typeof error?.stack==='string'?error.stack.split('\n').slice(1,4):[]}));return out({error:'Request failed'},500);}
  },async scheduled(event,env){await Promise.allSettled([monitorRelayBudget(env),dispatchPush(env)]);if(env.LIVE_AUTHORITY_ENABLED==='true')await expireLiveMatches(env.DB);if(event?.cron==='* * * * *')return;await cleanQueue(env.DB);await env.DB.batch([env.DB.prepare('DELETE FROM match_reports WHERE id IN (SELECT id FROM match_reports WHERE created<unixepoch()-7776000 ORDER BY created LIMIT 500)'),env.DB.prepare('DELETE FROM live_authority WHERE match_id IN (SELECT match_id FROM live_authority WHERE terminal=1 AND deadline<unixepoch()*1000-2592000000 ORDER BY deadline LIMIT 1000)'),env.DB.prepare('DELETE FROM sessions WHERE hash IN (SELECT hash FROM sessions WHERE expires<=unixepoch() ORDER BY expires LIMIT 1000)'),env.DB.prepare('DELETE FROM challenges WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM native_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM photo_permissions WHERE expires<=unixepoch()'),env.DB.prepare('DELETE FROM contact_cards WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM google_handoffs WHERE expires<unixepoch()'),env.DB.prepare('DELETE FROM limits WHERE until<unixepoch()'),env.DB.prepare('DELETE FROM invites WHERE expires<unixepoch()-86400'),env.DB.prepare('DELETE FROM async_room_codes WHERE expires<=unixepoch()'),env.DB.prepare('DELETE FROM matches WHERE id IN (SELECT id FROM async_matches WHERE deadline<unixepoch()-7776000 ORDER BY deadline LIMIT 250)'),env.DB.prepare('DELETE FROM users WHERE registered=0 AND created<unixepoch()-2592000 AND NOT EXISTS(SELECT 1 FROM sessions WHERE user_id=users.id)')]);}};
 }
 function publicMatch(m){return {id:m.id,host:m.host,guest:m.guest,settings:JSON.parse(m.settings),round:m.round,health:{host:m.hp_host,guest:m.hp_guest},state:m.state,winner:m.winner,forfeit:m.state==='done'&&m.hp_host>0&&m.hp_guest>0?(m.winner===m.host?m.guest:m.host):null};}

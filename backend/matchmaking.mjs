@@ -3,8 +3,8 @@ const q=(db,sql,...args)=>db.prepare(sql).bind(...args);
 const now=()=>Math.floor(Date.now()/1000);
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
 const secret=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),v=>v.toString(16).padStart(2,'0')).join('');
-export class QueueError extends Error{constructor(status,message){super(message);this.status=status;}}
-const need=(ok,status,message)=>{if(!ok)throw new QueueError(status,message);};
+export class QueueError extends Error{constructor(status,message,code){super(message);this.status=status;this.code=code;}}
+const need=(ok,status,message,code)=>{if(!ok)throw new QueueError(status,message,code);};
 const clean=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k));
 const DEFAULT=normalizeSettings({});
 export async function cleanQueue(db){
@@ -17,7 +17,7 @@ export async function cleanQueue(db){
 }
 async function ticket(db,user,client){
  const row=await q(db,'SELECT * FROM queue_tickets WHERE player=?',user).first();
- need(row&&row.client===client,409,'Search expired or is open in another tab; start again');return row;
+ need(row&&row.client===client,409,'Search expired or is open in another tab; start again','stale_search');return row;
 }
 async function state(db,user,client){
  const own=await ticket(db,user,client);
@@ -25,7 +25,7 @@ async function state(db,user,client){
  if(!own.pair_id)return{state:own.ready?'waiting':'preparing',peer:own.peer};
  const pair=await q(db,'SELECT p.*,m.host,m.guest,m.settings,m.state match_state FROM queue_pairs p JOIN matches m ON m.id=p.id WHERE p.id=?',own.pair_id).first();
  if(pair&&pair.state!=='cancelled'&&pair.match_state==='done')return{state:'finished',peer:own.peer};
- need(pair&&pair.state!=='cancelled'&&pair.match_state!=='abandoned'&&pair.match_state!=='done'&&pair.expires>now(),409,'The other player left; start another search');
+ need(pair&&pair.state!=='cancelled'&&pair.match_state!=='abandoned'&&pair.match_state!=='done'&&pair.expires>now(),409,'The other player left; start another search','stale_search');
  if(pair.state==='connected'&&pair.expires<=now()+300)await q(db,"UPDATE queue_pairs SET expires=? WHERE id=? AND state='connected' AND expires>? AND expires<=?",now()+1800,pair.id,now(),now()+300).run();
  const role=pair.host===user?'host':'guest';
  return{state:pair.state==='connected'?'connected':'paired',peer:own.peer,pair:{id:pair.id,key:pair.secret,role,host:pair.host,guest:pair.guest,hostPeer:pair.host_peer,guestPeer:pair.guest_peer,settings:JSON.parse(pair.settings),acknowledged:!!pair.ack_host&&!!pair.ack_guest}};
@@ -34,7 +34,7 @@ export async function handleQueue(path,method,data,user,db){
  need(clean(data,['client','pair','mode'])&&uuid(data.client),400,'Invalid search identifier');if(path==='/queue/join')await cleanQueue(db);
  if(path==='/queue/join'&&method==='POST'){
   need(clean(data,['client','mode'])&&(data.mode===undefined||data.mode==='rps'),400,'Invalid search request');
-  const old=await q(db,'SELECT client FROM queue_tickets WHERE player=?',user.id).first();need(!old||old.client===data.client,409,'Already searching in another tab');
+  const old=await q(db,'SELECT client FROM queue_tickets WHERE player=?',user.id).first();need(!old||old.client===data.client,409,'Already searching in another tab','stale_search');
   await q(db,'INSERT INTO queue_tickets(player,client,peer,joined,expires) VALUES(?,?,?,?,?) ON CONFLICT(player) DO UPDATE SET expires=excluded.expires',user.id,data.client,'ffight-q-'+secret(),now(),now()+90).run();
   if(data.mode==='rps')await q(db,"INSERT OR IGNORE INTO queue_modes(ticket_peer,mode) SELECT peer,'rps' FROM queue_tickets WHERE player=? AND client=? AND ready=0",user.id,data.client).run();
   return state(db,user.id,data.client);
@@ -78,7 +78,7 @@ export async function handleQueue(path,method,data,user,db){
  if(path==='/queue/ack'&&method==='POST'){
   need(clean(data,['client','pair','mode'])&&uuid(data.pair)&&own.pair_id===data.pair,400,'Invalid match acknowledgement');
   const pair=await q(db,'SELECT m.host,m.guest,p.* FROM matches m JOIN queue_pairs p ON p.id=m.id WHERE m.id=?',data.pair).first();
-  need(pair&&pair.expires>now()&&pair.state!=='cancelled',409,'Match expired');
+  need(pair&&pair.expires>now()&&pair.state!=='cancelled',409,'Match expired','stale_search');
   need(!await q(db,'SELECT 1 FROM blocks WHERE (actor=? AND target=?) OR (actor=? AND target=?)',pair.host,pair.guest,pair.guest,pair.host).first(),403,'This connection is unavailable');
   const col=pair.host===user.id?'ack_host':'ack_guest';
   await db.batch([

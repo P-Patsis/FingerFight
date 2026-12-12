@@ -398,3 +398,37 @@ Firefox checked 518 intermediate animation frames across both fighter sides, usi
 The native WebRTC fixture agreed on the selected standalone RPS and embedded Lightning IDs, and the mixed-version standalone pair retained legacy selection. Physical peer playback, Android viewport and camera recovery, and audible effects still require acceptance. Main and production were untouched.
 
 The signed Android APK is `/sdcard/Download/FingerFight-0.2.88-staging.apk`, package `io.github.ppatsis.fingerfight.staging`, version code 99. APK Signature Scheme v2 verified with the existing staging certificate. SHA-256 is `dc563cf507742393a4500bdb6f4693112f4e8ff911bef71a64c3a9f68edbde6f`.
+
+## FF-072 expanded Lightning selection
+
+Standalone RPS and expanded Lightning use the same shuffled gesture bags. The host chooses IDs and validates gesture and family on receipt. The additive expanded-Lightning capability preserves the original three embedded signatures with 0.2.88 peers and the pre-registry fallback with older peers. Existing result presentation records name the chosen renderer. Selection and Lightning practice tests passed 8/8.
+
+## FF-073 interactive staging opponent
+
+Launch the existing native PeerJS/WebRTC harness in interactive mode with `node tools/public-web.mjs --staging`, then `UV_USE_IO_URING=0 FF_RTC_MODULES=/tmp/ff-rtc-retry node tools/two-client-playtest.mjs --opponent`. Its input adapter supplies synthetic camera observations to the staging controller. It samples each round independently, uses the existing commitment flow, and exports only redacted diagnostics. The public staging signalling test opened a direct native data channel between two CLI fixtures, completed and disclosed a standalone RPS round, recovered from a local channel close, and reached results after concession. Physical Android interoperability is still untested.
+
+## FF-074 random matchmaking diagnosis
+
+A controlled staging request to POST /queue/join returned HTTP 503 with Matchmaking unavailable and Retry-After 60 while /health returned 200. The staging Worker has queue admission disabled and TURN disabled, with no billing window or TURN credentials configured. Staging D1 had zero active and expired tickets, pairs, occupied credential slots, accounting windows, and active play rate-limit counters over threshold at inspection. The configured issuance and active-slot thresholds are 160000 and 20, respectively, and were not changed. The current rejection happens at queue admission before ticket creation, authentication or relay issuance. The older UI collapsed it and unrelated HTTP 429/503 responses into one capacity warning. No original endpoint, response body or event timestamp survived for the earlier owner report.
+
+The client now distinguishes no compatible opponent, rate limiting, disabled matchmaking, stale searches, relay capacity and accounting, and backend failures. Diagnostics retain the bounded operation, status and reason without copying response text or player data. The staging queue and TURN safeguards remain in place. Local queue tests cover matching and cancellation, and live random pairing requires a separately authorized staging relay window.
+
+### Command-line staging playtest
+
+The native modules on this host are in `/tmp/ff-rtc-retry` (`@roamhq/wrtc@0.10.0` and `ws@8.23.1`). Build the staging web export first with `node tools/public-web.mjs --staging`. Then run:
+
+```sh
+UV_USE_IO_URING=0 FF_RTC_MODULES=/tmp/ff-rtc-retry node tools/two-client-playtest.mjs --opponent
+```
+
+Use `create finger`, `create rps` or `create lightning`. The owner enters the printed code in Android staging, then the CLI sends `accept`. Both players select Ready. Alternatively, the owner creates the room and the CLI uses `join CODE`. Commands also include `ready`, `cancel-ready`, `auto [on|off]`, `next NUMBER|rock|paper|scissors`, `status`, `export PATH`, `rematch` (host), `concede`, `leave`, and `quit`. `disconnect` closes this peer's data channel and `reconnect` nudges existing recovery. `pause MS`, `delay MS` and `duplicate` affect this peer's own outbound input traffic. `renew-ice` requests renegotiation through the existing channel. These controls simulate local faults independently of physical Android network switching. Export files are private, local and refuse to overwrite existing files.
+
+### Four-account staging campaign
+
+After the same web export, use:
+
+```sh
+UV_USE_IO_URING=0 FF_RTC_MODULES=/tmp/ff-rtc-retry node --dns-result-order=ipv4first --no-network-family-autoselection tools/staging-campaign.mjs --seed=ff089-initial --report=/tmp/fingerfight-campaign.json --accounting=yes
+```
+
+The campaign provisions four temporary passkey fixture identities, supervises four native clients, and plans four real-time private matches plus sixteen concurrent turn-based matches. The report checkpoints outcomes and records op counts, response bytes, application packet bytes and optional staging D1 accounting. The latter requires the project Cloudflare login. Use `--owner-slot=1` through `--owner-slot=4` to substitute the physical player for that fixture's live matches. Use a fresh report path for each run. Only staging is accepted. The random queue probe stops at admission and does not reserve TURN.

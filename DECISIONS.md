@@ -651,3 +651,9 @@ Keep the reviewed visual modules and cue generators in their original namespaces
 Scope the normal fighter shoulder-origin rules out of imported playback. The approved SVG transforms already carry their own pivot. Preserve root mirroring, the supplied move code, cue timing and intentional separation effects.
 
 Present current camera observations independently of the accepted value and freeze the lock caption with the local reveal. Keep the existing readiness, recognition and recovery policies. Extend the portrait viewfinder offset only into available space above the safe area. Store executed animation identity in presentation history alongside the existing scored result. Clear transient combat surfaces at the handoff to Final Strike and before victory or defeat. Keep Piano Drop V5 and Ghost Hand Slap in the Review Studio.
+
+## 0.2.89 Lightning, staging test clients and queue diagnosis
+
+Draw from shuffled approved gesture pools on the host and send the selected IDs with the existing round message. Negotiate expanded embedded Lightning independently of the original animation capability. Keep the legacy animation path and the scoring and commitment flow.
+
+Run staging engineering peers through the existing controller and the bundled PeerJS client. Each native child authenticates separately and samples its own input. The parent bounds the campaign, inspects permitted post-disclosure state and reports redacted diagnostics. Queue refusals, rate limiting, relay allowance and credential capacity, storage capacity and stale searches remain separate outcomes. Keep existing queue and relay settings.

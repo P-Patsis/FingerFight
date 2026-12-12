@@ -2,7 +2,7 @@
 import {QueueError,relayConfig,RELAY_TTL_SECONDS} from './matchmaking.mjs';
 const q=(db,sql,...args)=>db.prepare(sql).bind(...args);
 const now=()=>Math.floor(Date.now()/1000);
-const fail=message=>{throw new QueueError(503,message);};
+const fail=(message,code=message===PAUSED?'relay_budget':'relay_usage_unverified')=>{throw new QueueError(503,message,code);};
 const PAUSED='Online play paused: relay allowance reached.';
 const UNAVAILABLE='Online play paused: relay usage could not be verified.';
 function policy(env){
@@ -48,7 +48,7 @@ async function reportedBytes(env,p){
  return bytes;
 }
 export async function checkRelayBudget(env){
- if(env.TURN_RELAY_ENABLED!=='true'){await revokeIssued(env);fail('Online play paused by the operator.');}
+ if(env.TURN_RELAY_ENABLED!=='true'){await revokeIssued(env);fail('Online play paused by the operator.','relay_disabled');}
  let p;try{p=policy(env);}catch(error){await revokeIssued(env);throw error;}
  await q(env.DB,'INSERT INTO turn_budget_windows(period_start,period_end) VALUES(?,?) ON CONFLICT(period_start) DO NOTHING',p.start,p.end).run();
  const row=await q(env.DB,'SELECT * FROM turn_budget_windows WHERE period_start=?',p.start).first();
@@ -81,7 +81,7 @@ export async function budgetedRelayConfig(env,{player,match}={}){
   ...(player&&match?[q(env.DB,'INSERT INTO turn_admissions(slot,player,match_id) SELECT id,?,? FROM turn_credential_slots WHERE id=?',player,match,slot)]:[])
 
  ]);
- if(reserved[0].meta.changes!==1)fail('Online relay capacity reached. Try again shortly.');
+ if(reserved[0].meta.changes!==1)fail('Online relay capacity reached. Try again shortly.','relay_credential_capacity');
  let result;
  try{result=await relayConfig(env);}catch{await block(env,p);fail(UNAVAILABLE);}
  try{

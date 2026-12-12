@@ -156,3 +156,7 @@ Standalone RPS uses the approved gesture-specific attacks. Lightning keeps its t
 ## 0.2.88 staging combat presentation
 
 Approved combat playback owns the rig's SVG pivots. The local camera shows observed input and any retained selection together in a compact strip. The viewfinder only shifts into available portrait clearance. Results name the presentation that ran. Final Strike challenges retain their interaction, then clear round previews and instructions before the finishing and victory animations. Staging and the signed Android APK are delivered.
+
+## 0.2.89 staging
+
+Embedded Lightning and standalone RPS share the approved gesture attack catalogue. Peer capability negotiation retains the previous embedded signatures for 0.2.88 peers. The existing native WebRTC harness can run one interactive staging opponent or a bounded four-client campaign. Random-search feedback identifies the admission or relay failure separately from a search with no assignment.

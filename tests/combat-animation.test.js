@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {APPROVED_IDS} from '../js/animations/registry.mjs';
-import {chooseCombatAttack, chooseCombatFinisher, approvedCombatAnimation, combatSeed, PIANO_PREVIEW_ID, GHOST_PREVIEW_ID} from '../js/combat-animation.js';
+import {createCombatAttackPicker, combatAttackFamily, chooseCombatFinisher, approvedCombatAnimation, PIANO_PREVIEW_ID, GHOST_PREVIEW_ID} from '../js/combat-animation.js';
 
 const manifest = JSON.parse(readFileSync(new URL('../js/animations/approved-animation-manifest.json',import.meta.url),'utf8'));
 
@@ -15,27 +15,28 @@ test('gameplay eligibility matches the final approval manifest', () => {
 });
 
 test('the host chooses from each gesture pool and the receiver resolves the same eligible ID', () => {
+  assert.equal(combatAttackFamily(false,false),'signature');
+  assert.equal(combatAttackFamily(false,true),'rps');
+  assert.equal(combatAttackFamily(true,false),'rps');
+  const pick=createCombatAttackPicker(()=>.25);
   for (const gesture of ['rock','paper','scissors']) {
-    const selected = new Set();
+    const pool = manifest.entries.filter(entry=>entry.family==='rps'&&entry.gesture===gesture);
     let previous;
-    for (let round = 0; round < 250; round++) {
-      const ticket = 'match-ticket-' + round;
-      const random = () => combatSeed(ticket) / 0x100000000;
-      const host = chooseCombatAttack(gesture,true,previous,random);
-      const guest = approvedCombatAnimation(host.id,'rps');
-      assert.equal(host.id,guest.id);
-      assert.equal(host.gesture,gesture);
-      assert.equal(host.family,'rps');
-      assert.notEqual(host.id,previous);
-      selected.add(host.id);
-      previous=host.id;
-      const lightning=chooseCombatAttack(gesture,false);
-      assert.equal(lightning.family,'signature');
-      assert.equal(lightning.gesture,gesture);
+    for (let cycle=0;cycle<3;cycle++) {
+      const selected=new Set();
+      for (const ignored of pool) {
+        const attack=pick(gesture,combatAttackFamily(false,true),previous);
+        assert.equal(approvedCombatAnimation(attack.id,'rps'),attack);
+        assert.equal(attack.gesture,gesture);
+        assert.notEqual(attack.id,previous);
+        selected.add(attack.id);
+        previous=attack.id;
+      }
+      assert.deepEqual(selected,new Set(pool.map(entry=>entry.id)));
     }
-    assert.deepEqual(selected,new Set(manifest.entries.filter(entry=>entry.family==='rps'&&entry.gesture===gesture).map(entry=>entry.id)));
+    assert.equal(pick(gesture,combatAttackFamily(false,false)).family,'signature');
   }
-  assert.equal(chooseCombatAttack(null,true),null);
+  assert.equal(pick(null,'rps'),null);
 });
 
 test('Final Strike selection stays inside its approved family and avoids the previous ID', () => {

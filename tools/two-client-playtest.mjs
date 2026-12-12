@@ -15,17 +15,26 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const deps=createRequire(resolve(process.env.FF_RTC_MODULES||root,'package.json'));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
-if(process.argv[2]==='client')await client();
+if(process.argv[2]==='--opponent')await client({interactive:true});
+else if(process.argv[2]==='client')await client();
 else await campaign();
 
-async function client(){
+async function client({interactive=false}={}){
   const side=process.argv[3];
   const port=Number(process.argv[4]);
-  const deployed=process.argv[5]==='live';
+  const deployed=interactive||process.argv[5]==='live';
+  const appRoot=interactive?resolve(root,'dist/staging-web'):root;
+  const appModule=file=>pathToFileURL(resolve(appRoot,'js',file)).href;
   const {installBrowser}=await import('../tests/harness.js');
-  const {Service}=await import('../js/service.js');
-  const {API_URL}=await import('../js/service-config.js');
-  installBrowser('?sim=1');
+  const {Service}=await import(appModule('service.js'));
+  const {API_URL,STAGING}=await import(appModule('service-config.js'));
+  if(interactive&&(!STAGING||API_URL!=='https://fingerfight-stage.fingerfight-ppatsis.workers.dev'))throw Error('Build the staging export before launching the opponent.');
+  installBrowser(interactive?'':'?sim=1');
+  if(interactive){
+    const {setTurnServers}=await import(appModule('ice.js'));
+    setTurnServers([]);
+    globalThis.confirm=()=>true;
+  }
   if(deployed){
     Object.defineProperty(Service.prototype,'enabled',{get(){return Boolean(this.base);},configurable:true});
     const fetchFiles=fetch;
@@ -60,7 +69,8 @@ async function client(){
   Object.assign(globalThis,deps('@roamhq/wrtc'),{window:globalThis,WebSocket:TestSocket,MediaStream:deps('@roamhq/wrtc').MediaStream});
   location.protocol=deployed?'https:':'http:';
   location.hostname='127.0.0.1';
-  localStorage.setItem('ff-name',side==='host'?'Test Host':'Test Guest');
+  const testName=interactive&&/^FF-Test-0[1-4]$/.test(process.env.FF_TEST_CLIENT)?process.env.FF_TEST_CLIENT:null;
+  localStorage.setItem('ff-name',testName||(side==='host'?'Test Host':'Test Guest'));
   localStorage.setItem('ff-mode','puppet');
   localStorage.setItem('ff-puppet',side==='host'?'robot':'cartoon');
   localStorage.setItem('ff-fighter-look',JSON.stringify({outfit:side==='host'?'karate':'santa',victory:side==='host'?'disco':'celebration'}));
@@ -77,16 +87,21 @@ async function client(){
     }
   };
 
-  let clock=Date.now();
-  Date.now=()=>clock;
-  globalThis.__setPlaytestTime=value=>{clock=value;};
-  globalThis.__playtestSide=side;
-  let source=await readFile(new URL('../js/main.js',import.meta.url),'utf8');
-  source=source.replace(/from '([.]\/[^']+)'/g,(_,file)=>"from '"+pathToFileURL(resolve(root,'js',file)).href+"'");
-  // The campaign controls application deadlines. ICE, PeerJS, sockets and retransmission of the transport use real time.
-  source=source.replace('const deadlines=new DeadlineQueue();','const deadlines=new DeadlineQueue({schedule:()=>null,cancel:()=>{}});');
-  const driver=await readFile(new URL('./two-client-driver.js',import.meta.url),'utf8');
-  await import('data:text/javascript;base64,'+Buffer.from(source+'\n'+driver).toString('base64'));
+  let source=await readFile(resolve(appRoot,'js/main.js'),'utf8');
+  source=source.replace(/from '([.]\/[^']+)'/g,(_,file)=>"from '"+appModule(file)+"'");
+  if(!interactive){
+    let clock=Date.now();
+    Date.now=()=>clock;
+    globalThis.__setPlaytestTime=value=>{clock=value;};
+    globalThis.__playtestSide=side;
+    // Campaign deadlines are virtual. Interactive deadlines remain on the real clock.
+    source=source.replace('const deadlines=new DeadlineQueue();','const deadlines=new DeadlineQueue({schedule:()=>null,cancel:()=>{}});');
+  }
+  const driver=await readFile(new URL(interactive?'./interactive-peer-driver.js':'./two-client-driver.js',import.meta.url),'utf8');
+  const imports=interactive?"import {makeHand as harnessHand} from '"+new URL('../tests/helpers.js',import.meta.url).href+"';\n":"";
+  const randomImport=interactive?`import {testRandom} from '${new URL('./test-peer-random.mjs',import.meta.url).href}';\n`:'';
+  source+='\n'+imports+randomImport+driver;
+  await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 }
 
 async function campaign(){

@@ -27,14 +27,32 @@ export function combatSeed(ticket, purpose = '') {
   return hash >>> 0;
 }
 
-// Only the host draws from the winning gesture's pool.
-export function chooseCombatAttack(gesture, standalone, previousId, random = Math.random) {
-  if (!gesture) return null;
-  const family = standalone ? 'rps' : 'signature';
-  const pool = pools.get(family + ':' + gesture);
-  if (!pool?.length) return null;
-  const candidates = pool.length > 1 ? pool.filter(entry => entry.id !== previousId) : pool;
-  return candidates[Math.floor(random() * candidates.length)];
+// Only the host draws. A bag is shared by standalone RPS and expanded Lightning.
+export function createCombatAttackPicker(random = Math.random) {
+  const bags = new Map();
+  return (gesture, family, previousId) => {
+    const pool = pools.get(family + ':' + gesture);
+    if (!pool?.length) return null;
+    const key = family + ':' + gesture;
+    let bag = bags.get(key);
+    if (!bag?.length) {
+      bag = [...pool];
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      bags.set(key, bag);
+    }
+    const next = bag.findLastIndex(entry => entry.id !== previousId);
+    if (next >= 0) return bag.splice(next, 1)[0];
+    // Keep the last undrawn entry available for a later round.
+    if (pool.length > 1) return pool.find(entry => entry.id !== previousId);
+    return bag.pop();
+  };
+}
+
+export function combatAttackFamily(standalone, expandedLightning) {
+  return standalone || expandedLightning ? 'rps' : 'signature';
 }
 
 export function chooseCombatFinisher(previousId, random = Math.random) {

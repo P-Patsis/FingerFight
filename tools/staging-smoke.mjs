@@ -26,7 +26,7 @@ async function player(name){
   tokens.add(user.token);
   return user;
 }
-assert.match(await (await fetch(url('/'))).text(),/0\.2\.88-prototype/);
+assert.match(await (await fetch(url('/'))).text(),/0\.2\.89-prototype/);
 assert.match(await (await fetch(url('/js/service-config.js'))).text(),/STAGING = true/);
 const animationModule=await fetch(url('/js/animations/registry.mjs'));
 assert.equal(animationModule.status,200);
@@ -55,7 +55,7 @@ try{
     assert.equal((await call(photoPath,'POST',first,a.token)).allowShare,false);
     console.log('Staging adult fixture directional photo grant and revocation passed.');
   }else await call(photoPath,'POST',{},a.token,403);
-  await call('/queue/join','POST',{client:crypto.randomUUID()},a.token,503);
+  assert.equal((await call('/queue/join','POST',{client:crypto.randomUUID()},a.token,503)).code,'queue_disabled');
   const result={settings:normalizeSettings({}),rounds:[[1,1],[1,1],[1,1]]};
   assert.equal((await call('/matches/'+match+'/result','POST',result,a.token)).confirmed,false);
   assert.equal((await call('/matches/'+match+'/result','POST',result,b.token)).confirmed,true);
