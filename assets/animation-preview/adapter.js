@@ -186,6 +186,7 @@ async function studioGhostCamera(side,run){
 }
 
 function studioStop(){
+  delete $('game').dataset.terminalView;
   studioRun=null;cancelCombatAnimation();studioCleanup?.();studioCleanup=null;
   signatureCleanup?.();signatureCleanup=null;
   clearFinalCombo();clearLightningUi();deadlines.clear();studioTimers.clear();studioClock=null;

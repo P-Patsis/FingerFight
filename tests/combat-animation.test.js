@@ -45,3 +45,56 @@ test('Final Strike selection stays inside its approved family and avoids the pre
   assert.equal(approvedCombatAnimation(first.id,'final-strike'),first);
   assert.equal(approvedCombatAnimation(next.id,'final-strike'),next);
 });
+
+test('approved finishers schedule their cues on the game mixer and stop when effects are muted or playback is cancelled', async () => {
+  const {sfx, animationEffects}=await import('../js/audio.js');
+  const {createCombatAudio}=await import('../js/combat-animation.js');
+  const sources=[];
+  const gain=()=>({
+    gain:{value:0,setValueAtTime(){},linearRampToValueAtTime(){}},
+    connect(destination){this.destination=destination;return destination;},
+    disconnect(){},
+  });
+  globalThis.window={AudioContext:class {
+    state='running';
+    currentTime=5;
+    destination={};
+    createGain(){return gain();}
+    createBuffer(channels,length){return {getChannelData:()=>new Float32Array(length)};}
+    createBufferSource(){
+      const source={...gain(),playbackRate:{value:1},
+        start(at){this.at=at;},stop(){this.stopped=true;}};
+      sources.push(source);
+      return source;
+    }
+  }};
+  try{
+    sfx.setMuted(false,false);
+    sfx.setVolume(.4);
+    sfx.setEffectsMuted(false,false);
+    sfx.setLevel('effects',.65);
+    sfx.unlock();
+    const bus=animationEffects.getDestination();
+    assert.equal(bus.gain.value,.65);
+    assert.equal(bus.destination.gain.value,.4*(.55+.45*.4));
+    for(const id of ['final-strike-wind-v3','final-strike-f09-grand-finale-v4']){
+      const entry=approvedCombatAnimation(id,'final-strike');
+      const player=createCombatAudio(entry,animationEffects);
+      const schedule=()=>player.schedule(entry.audioCues,entry.duration,0,1,42);
+      const first=sources.length;
+      assert.equal(schedule(),entry.audioCues.length);
+      const playback=sources.slice(first);
+      assert.deepEqual(playback.map(source=>source.at),entry.audioCues.map(cue=>5+cue.at/1000));
+      assert.ok(playback.every(source=>source.destination.destination===bus));
+      sfx.setEffectsMuted(true,false);
+      assert.equal(schedule(),0);
+      assert.ok(playback.every(source=>source.stopped));
+      sfx.setEffectsMuted(false,false);
+      assert.equal(schedule(),entry.audioCues.length);
+      player.stop();
+      assert.ok(sources.every(source=>source.stopped));
+    }
+    sfx.setMuted(true,false);
+    assert.equal(animationEffects.isEnabled(),false);
+  }finally{delete globalThis.window;}
+});

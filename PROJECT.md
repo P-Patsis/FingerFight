@@ -152,3 +152,7 @@ The recovered presentation candidate reuses the lobby mode button styling in ran
 ## 0.2.87 staging animation release
 
 Standalone RPS uses the approved gesture-specific attacks. Lightning keeps its three original signature moves with their approved choreography and cues. Final Strike selects from the approved finishers after the current challenge succeeds. The Animation Review Studio exposes the same playback code, with Piano Drop V5 and a local Ghost Hand camera preview available for acceptance. Staging and the signed Android APK are delivered. See HANDOFF.md for verification and the remaining physical checks.
+
+## 0.2.88 staging combat presentation
+
+Approved combat playback owns the rig's SVG pivots. The local camera shows observed input and any retained selection together in a compact strip. The viewfinder only shifts into available portrait clearance. Results name the presentation that ran. Final Strike challenges retain their interaction, then clear round previews and instructions before the finishing and victory animations.

@@ -26,7 +26,7 @@ async function player(name){
   tokens.add(user.token);
   return user;
 }
-assert.match(await (await fetch(url('/'))).text(),/0\.2\.87-prototype/);
+assert.match(await (await fetch(url('/'))).text(),/0\.2\.88-prototype/);
 assert.match(await (await fetch(url('/js/service-config.js'))).text(),/STAGING = true/);
 const animationModule=await fetch(url('/js/animations/registry.mjs'));
 assert.equal(animationModule.status,200);

@@ -115,9 +115,10 @@ test('game 1: the host points, the guesser is right, the host loses', async () =
   assert.equal($('topContent').children[0].textContent, 'Opponent’s hand is hidden', 'still waiting: nothing invalid was accepted');
 
   conn.emit('data', { t: 'guess', n: 1, guess: 4, ...picture({view:'photo-puppet',photo:'http://evil/x.jpg'}) }); // valid input, unusable photo
+  await until(() => $('topContent').children[0]?.children[0]?.tagName==='CANVAS','external image discarded during reveal');
   await until(() => b.visible()[0] === 'over', 'game over screen', 20000);
   assert.equal($('overTitle').textContent, 'YOU LOSE');
-  assert.equal($('topContent').children[0].children[0].tagName,'CANVAS','an external image URL is discarded while the valid input still scores');
+  assert.equal($('topContent').children.length,0,'the revealed hand is cleared before defeat');
   assert.ok($('botHp').children[0].classList.contains('lost'));
   assert.equal($('collage').hidden, false, 'the final screen shows the collage');
   assert.equal($('collage').children[0].children.length, 2, 'a label column plus one column for the one round played');

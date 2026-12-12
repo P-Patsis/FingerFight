@@ -16,13 +16,13 @@ test('between-match try-on releases its camera and the next round restores match
  assert.equal($('liveCount').textContent,'0');
  assert.equal($('liveReadout').dataset.state,'found');
  camera.onFrame({has:false,count:0,hands:[],gesture:null});
- assert.equal($('liveCount').textContent,'0');
- assert.match($('liveCountLabel').textContent,/SELECTED/);
+ assert.equal($('liveCount').textContent,'Show your hand');
+ assert.match($('liveCountLabel').textContent,/Selected/);
  camera.onLost();
  assert.deepEqual(b.visible(),['game'],'an interruption during acquisition preserves the active round');
  assert.match($('camCaption').textContent,/Camera stopped/);
  assert.equal($('flipBtn').disabled,true);
- assert.match($('liveCountLabel').textContent,/SELECTED · Camera interrupted/);
+ assert.equal($('liveReadout').hidden,true);
  await until(()=>$('bottomContent').children[0]?.className==='reveal','the bounded round reveals the accepted selection',12000);
  $('leaveBtn').onclick();assert.equal(b.visible()[0],'menu');assert.equal(camera.stream,null);
 });

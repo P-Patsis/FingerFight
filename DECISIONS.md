@@ -645,3 +645,9 @@ Share the lobby mode button styles with random search. Keep the Start Fight acti
 Use the combined P03-R7 and P04-R6 package and its stable IDs. In a compatible live match the host draws from the winning-gesture pools at round start and shares the choices with the round ticket. The winner selects the Final Strike animation after the existing challenge succeeds and sends it with the existing finish packet. The round ticket and ID determine the visual and audio seed. Previous gestures, health, and camera observations keep their existing message formats. Older peers use the existing presentation timing and effects.
 
 Keep the reviewed visual modules and cue generators in their original namespaces. Render Earthquake against the current scenery through the stage adapter and play procedural cues on the existing effects bus. Keep Piano Drop V5 in the Studio pending staging acceptance. Ghost Hand uses the existing tracker in an explicit Studio camera preview. Live match selection requires physical camera and multiplayer acceptance.
+
+## 0.2.88 combat presentation fixes
+
+Scope the normal fighter shoulder-origin rules out of imported playback. The approved SVG transforms already carry their own pivot. Preserve root mirroring, the supplied move code, cue timing and intentional separation effects.
+
+Present current camera observations independently of the accepted value and freeze the lock caption with the local reveal. Keep the existing readiness, recognition and recovery policies. Extend the portrait viewfinder offset only into available space above the safe area. Store executed animation identity in presentation history alongside the existing scored result. Clear transient combat surfaces at the handoff to Final Strike and before victory or defeat. Keep Piano Drop V5 and Ghost Hand Slap in the Review Studio.

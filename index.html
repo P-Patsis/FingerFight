@@ -37,7 +37,7 @@
     </div>
     <div class="menu-actions">
       <button id="createBtn" class="btn big">Create private match</button>
-      <div class="row">
+      <div class="row menu-join">
         <input id="codeInput" class="code-input" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Paste code">
         <button id="joinBtn" class="btn">Join</button>
       </div>
@@ -116,7 +116,7 @@
         <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.87-prototype</p>
+        <p>Version: 0.2.88-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
@@ -388,7 +388,6 @@
         <div id="fingerRange"><div id="fingerPips" aria-hidden="true"></div><span id="fingerRangeLabel"></span></div>
         <p id="cameraPrepLine" role="status" hidden></p>
         <div id="roleLabel" role="status" aria-live="polite"></div>
-        <div id="liveReadout" hidden><b id="liveCount">–</b><span id="liveCountLabel">Show your hand</span></div>
         <div id="roleDemo" aria-hidden="true" hidden><canvas id="demoClosed" width="80" height="60"></canvas><canvas id="demoOpen" width="80" height="60"></canvas></div>
       </div>
     </div>
@@ -448,8 +447,11 @@
   <div id="camBox" hidden>
     <video id="video" playsinline muted autoplay></video>
     <canvas id="overlayCanvas"></canvas>
-    <span id="cameraStarting" aria-hidden="true">CAMERA STARTING</span>
-    <div id="camCaption" role="status"></div><button id="cameraRetry" class="btn small" type="button" hidden>Retry camera</button>
+    <div class="camera-status-strip">
+      <div id="camCaption" role="status"></div>
+      <div id="liveReadout" hidden><b id="liveCount"></b><span id="liveCountLabel"></span></div>
+      <button id="cameraRetry" class="btn small" type="button" hidden>Retry camera</button>
+    </div>
     <div id="liveGesture"></div>
     <button id="flipBtn" class="btn small ghost" type="button" aria-label="Switch camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 8h4l2-3h6l2 3h4v12H3zM9 14a3 3 0 1 1 5 2m0-4v4h4"/></svg></button>
     <button id="dbgBtn" class="btn small ghost" type="button">Debug</button>
