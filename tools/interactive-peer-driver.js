@@ -118,7 +118,7 @@ function peerState(){
     round:round?.n,ticket:sessionHash(round?.ticket),phase:round?.phase,deadline:round?.endsAt,
     attacks:round?.rps?.attacks,health:game?.health?{...game.health}:null,winner:game?.winner,
     score:game?{host:settings.hits-game.health.guest,guest:settings.hits-game.health.host}:null,
-    finalStrike:finalCombo?{spectator:Boolean(finalCombo.spectator),step:finalCombo.state?.step,finishing:Boolean(finalCombo.finishing),selectedAnimation:finalCombo.animationId,name:game?.finalMove}:null,
+    finalMove:game?.finalMove??null,finalStrike:finalCombo?{spectator:Boolean(finalCombo.spectator),step:finalCombo.state?.step,finishing:Boolean(finalCombo.finishing),selectedAnimation:finalCombo.animationId,name:game?.finalMove}:null,
     rematch:currentScreen==='over'&&me==='host'&&!$('againBtn').disabled,
     automatic:autoInput,history,resources:{packets,packetBytes,photoPayloads,relayRequests,peerAdmissionRequests},
   };
@@ -206,7 +206,7 @@ if(campaignClient){
     else if(action==='room')result=roomCodeRaw;
     else if(action==='rules'){
       if(me!=='host'||currentScreen!=='lobby'||!roomCodeRaw)throw Error('Configure rules in the host lobby');
-      settings=normalizeSettings({...settings,hits:1,seconds:3,adaptiveTimer:false,rpsTiming:'fixed',maxFingers:value});
+      settings=normalizeSettings({...settings,hits:value.hits,seconds:3,adaptiveTimer:false,rpsTiming:'fixed',maxFingers:value.fingers});
       send({t:'settings',settings});renderLobby();
     }else if(action==='command')await peerCommand(value);
     else throw Error('Unknown campaign command');

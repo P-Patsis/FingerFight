@@ -16,8 +16,11 @@ const seed=args.seed??'ff089-first';
 const ownerSlot=args['owner-slot']===undefined?null:Number(args['owner-slot'])-1;
 assert.ok(ownerSlot===null||Number.isInteger(ownerSlot)&&ownerSlot>=0&&ownerSlot<4,'--owner-slot must be 1–4');
 assert.ok(/^[\w.-]{1,64}$/.test(seed),'Use a short seed of letters, digits, dots or hyphens');
+const only=args.matches===undefined?null:new Set(args.matches.split(',').map(Number));
+assert.ok(!only||[...only].every(n=>Number.isInteger(n)&&n>=1&&n<=20),'--matches takes comma-separated match indices from 1–20');
+const selected=Array.from({length:20},(_,i)=>i+1).filter(i=>!only||only.has(i));
 const path=args.report??'fingerfight-staging-campaign-'+seed+'.json';
-const report={seed,staging:stagingOrigin,started:new Date().toISOString(),planned:20,scenarios:[],matches:[],resources:{apiRequests:0,apiResponseBytes:0,byOperation:{}}};
+const report={seed,staging:stagingOrigin,started:new Date().toISOString(),planned:selected.length,selected,scenarios:[],matches:[],resources:{apiRequests:0,apiResponseBytes:0,byOperation:{}}};
 const peers=[],accounts=[];
 let stopping=false;
 for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{stopping=true;});
@@ -100,17 +103,16 @@ const rounds=[
 ];
 const order=testRandom(seed,'pairings');
 const pairsFor=(block)=>rounds[(block+order(0,3))%rounds.length].map(pair=>order(0,2)?[...pair].reverse():pair);
-let liveRun=0;
-async function liveMatch(ids,mode){
+async function liveMatch(ids,mode,index){
  const participants=[...ids];
  if(participants[0]===ownerSlot)participants.reverse();
  const [a,b]=participants.map(i=>peers[i]);
  const owner=participants[1]===ownerSlot;
- const started=Date.now(),index=++liveRun;
+ const started=Date.now();
  const result={index,kind:'private-live',mode,players:participants.map(i=>i===ownerSlot?'Owner':accounts[i].name)};
  try{
   await a.command('create '+mode);
-  await a.call('rules',mode==='lightning'?5:2);
+  await a.call('rules',{fingers:mode==='lightning'?5:2,hits:mode==='lightning'?2:1});
   const code=await a.call('room');
   if(owner)process.stdout.write(JSON.stringify({ownerJoinCode:code,mode,index})+'\n');
   const joined=owner?null:b.command('join '+code).catch(error=>error);
@@ -141,6 +143,9 @@ async function liveMatch(ids,mode){
    assert.deepEqual(ended.health,remote.health,'Live health diverged');
    assert.deepEqual(ended.history.map(x=>x.input),remote.history.map(x=>x.input),'Disclosed inputs diverged');
    assert.equal(ended.winner,remote.winner,'Live winner diverged');
+   assert.deepEqual(ended.history.map(x=>x.animation),remote.history.map(x=>x.animation),'Played animation IDs diverged');
+   result.lightningRounds=ended.history.filter(x=>x.input.host!==undefined).length;
+   result.finalStrike=ended.finalMove??remote.finalMove??null;
    assert.equal(ended.room,remote.room,'Private sessions disagree');
    assert.equal(remote.resources.photoPayloads,0,'Guest emitted photographic payload');
   }
@@ -185,7 +190,8 @@ async function turnMatch(ids,mode,index){
   assert.equal(state.state,'done','Turn match exceeded its round budget');
   const [left,right]=await Promise.all([api(a,url),api(b,url)]);
   assert.deepEqual(left.match.history,right.match.history,'Turn result history diverged');
-  assert.deepEqual(left.match.health,right.match.health,'Turn result health diverged');
+  assert.deepEqual(left.match.health,[...right.match.health].reverse(),'Turn result health diverged');
+  assert.notEqual(left.match.won,right.match.won,'Turn match winners disagree');
   result.status='pass';result.health=left.match.health;result.rounds=left.match.history.length;
  }catch(error){result.status='fail';result.error=failure(error);}
  result.durationMs=Date.now()-started;
@@ -247,12 +253,15 @@ try{
  for(let block=0;block<2&&!stopping;block++){
   const pairings=pairsFor(block);
   const modes=block===0?['finger','rps']:['lightning','rps'];
-  const finished=await Promise.all(pairings.map((ids,i)=>liveMatch(ids,modes[i])));
-  if(finished.every(row=>row.state)&&finished[0].state.room===finished[1].state.room)throw Error('Parallel live rooms shared the same identity');
+  const finished=(await Promise.all(pairings.map((ids,i)=>selected.includes(1+2*block+i)?liveMatch(ids,modes[i],1+2*block+i):null))).filter(Boolean);
+  if(finished.length===2&&finished.every(row=>row.state)&&finished[0].state.room===finished[1].state.room)throw Error('Parallel live rooms shared the same identity');
   report.matches.push(...finished);await checkpoint();
  }
  for(let block=0;block<8&&!stopping;block++){
-  const results=await Promise.all(pairsFor(block).map((ids,i)=>turnMatch(ids,(block+i)%2?'rps':'finger',5+2*block+i)));
+  const results=(await Promise.all(pairsFor(block).map((ids,i)=>{
+   const index=5+2*block+i;
+   return selected.includes(index)?turnMatch(ids,(block+i)%2?'rps':'finger',index):null;
+  }))).filter(Boolean);
   report.matches.push(...results);await checkpoint();
  }
 }catch(error){
@@ -277,4 +286,4 @@ try{
  await checkpoint();
 }
 process.stdout.write(JSON.stringify({report:path,attempted:report.matches.length,passed:report.matches.filter(x=>x.status==='pass').length})+'\n');
-if(report.matches.some(x=>x.status==='fail')||report.scenarios.some(x=>x.status==='fail')||report.matches.length!==20)process.exitCode=1;
+if(report.matches.some(x=>x.status==='fail')||report.scenarios.some(x=>x.status==='fail')||report.matches.length!==selected.length)process.exitCode=1;
