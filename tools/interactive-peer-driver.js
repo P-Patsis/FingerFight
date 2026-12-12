@@ -7,7 +7,7 @@ const printPeer = data => process.stdout.write(JSON.stringify(data)+'\n');
 const sessionHash=value=>value?createHash('sha256').update(value).digest('hex').slice(0,12):null;
 const peerEvents=[];
 const campaignClient=process.send&&/^FF-Test-0[1-4]$/.test(process.env.FF_TEST_CLIENT);
-const chooseInput=campaignClient?testRandom(process.env.FF_TEST_SEED,process.env.FF_TEST_CLIENT):randomInt;
+let chooseInput=campaignClient?testRandom(process.env.FF_TEST_SEED,process.env.FF_TEST_CLIENT):randomInt;
 let packets=0,packetBytes=0,photoPayloads=0,relayRequests=0,peerAdmissionRequests=0;
 if(campaignClient){
  const request=service.request.bind(service);
@@ -201,6 +201,9 @@ if(campaignClient){
     if(action==='account'){
       if(value?.user?.name!==process.env.FF_TEST_CLIENT||!value.user.registered)throw Error('Unexpected staging fixture identity');
       service.save(value);
+    }else if(action==='match-seed'){
+      if(currentScreen!=='menu'||!Number.isInteger(value)||value<1||value>20)throw Error('Set the match seed before joining');
+      chooseInput=testRandom(process.env.FF_TEST_SEED,process.env.FF_TEST_CLIENT+':live:'+value);
     }else if(action==='state')result={...peerState(),transport:await peerTransport()};
     else if(action==='trace')result=matchDiagnostics.slice(-80);
     else if(action==='room')result=roomCodeRaw;

@@ -60,7 +60,7 @@ async function api(player,url,method='GET',body,expected=200){
 }
 async function register(number){
  const name='FF-Test-0'+number;
- const player={name,device:await authenticator(new URL(stagingOrigin).hostname,stagingOrigin),pick:testRandom(seed,name+':turns')};
+ const player={name,device:await authenticator(new URL(stagingOrigin).hostname,stagingOrigin)};
  Object.assign(player,await api(null,'/players/session','POST',{name},201));
  accounts.push(player);
  const {id,options}=await api(player,'/auth/register/options','POST',{});
@@ -118,6 +118,7 @@ async function liveMatch(ids,mode,index){
  const started=Date.now();
  const result={index,kind:'private-live',mode,players:participants.map(i=>i===ownerSlot?'Owner':accounts[i].name)};
  try{
+  await Promise.all([a,...(owner?[]:[b])].map(peer=>peer.call('match-seed',index)));
   await a.command('create '+mode);
   await a.call('rules',{fingers:mode==='lightning'?5:2,hits:mode==='lightning'?2:1});
   const code=await a.call('room');
@@ -182,10 +183,14 @@ async function turnMatch(ids,mode,index){
   const outsider=accounts.find(p=>p!==a&&p!==b);
   await api(outsider,url,'GET',undefined,404);
   let {match:state}=await api(b,url,'POST',{revision:0,accept:true});
+  const inputs=new Map([a,b].map(player=>[player,testRandom(seed,player.name+':turn:'+index)]));
   for(let n=1;state.state==='active'&&n<=14&&!stopping;n++){
    const [first,second]=n%2?[a,b]:[b,a];
-   const pick=player=>mode==='rps'?['rock','paper','scissors'][player.pick(0,3)]:
-     player.pick(effectiveMin(state.settings??settings,n),effectiveMax(state.settings??settings,n)+1);
+   const pick=player=>{
+    const draw=inputs.get(player);
+    return mode==='rps'?['rock','paper','scissors'][draw(0,3)]:
+      draw(effectiveMin(state.settings??settings,n),effectiveMax(state.settings??settings,n)+1);
+   };
    // Draw independently before either request. The second input never depends on the first.
    const value=pick(first),guess=pick(second);
    ({match:state}=await api(first,url,'POST',{revision:state.revision,value}));
