@@ -56,6 +56,12 @@ async function client({interactive=false}={}){
   const Socket=deps('ws');
   let suppressedConnection;
   class TestSocket extends Socket {
+    constructor(...args){
+      super(...args);
+      // PeerJS removes browser-style handlers on retired sockets. Keep a Node
+      // listener so a late socket error cannot terminate the test opponent.
+      this.on('error',()=>{});
+    }
     send(data,...options){
       if(process.env.FF_FORCE_FALLBACK==='1'&&side==='guest'){
         const packet=JSON.parse(data);
