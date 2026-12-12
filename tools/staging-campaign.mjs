@@ -21,7 +21,7 @@ assert.ok(!only||[...only].every(n=>Number.isInteger(n)&&n>=1&&n<=20),'--matches
 const selected=Array.from({length:20},(_,i)=>i+1).filter(i=>!only||only.has(i));
 const path=args.report??'fingerfight-staging-campaign-'+seed+'.json';
 const report={seed,staging:stagingOrigin,started:new Date().toISOString(),planned:selected.length,selected,scenarios:[],matches:[],resources:{apiRequests:0,apiResponseBytes:0,byOperation:{}}};
-const peers=[],accounts=[];
+const peers=[],accounts=[],requestTimes=[];
 let stopping=false;
 for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{stopping=true;});
 await writeFile(path,JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});
@@ -37,7 +37,14 @@ async function scenario(name,activity){
 }
 
 async function api(player,url,method='GET',body,expected=200){
+ // Leave room for WebRTC peers, cleanup and ordinary staging users.
+ while(requestTimes.length&&Date.now()-requestTimes[0]>=60000)requestTimes.shift();
+ while(requestTimes.length>=100){
+  await sleep(Math.max(1,60001+requestTimes[0]-Date.now()));
+  while(requestTimes.length&&Date.now()-requestTimes[0]>=60000)requestTimes.shift();
+ }
  if(report.resources.apiRequests>=500&&!(url==='/me'&&method==='DELETE')&&!url.startsWith('/auth/login'))throw Error('Campaign API budget reached');
+ requestTimes.push(Date.now());
  const key=method+' '+url.replace(/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/g,':id');
  const counter=report.resources.byOperation[key]??={requests:0,status:{}};
  counter.requests++;report.resources.apiRequests++;
@@ -272,14 +279,14 @@ try{
  for(const peer of peers)peer.child.kill();
  report.cleanup=[];
  for(const player of accounts){
-  try{
-   const {id,options}=await api(null,'/auth/login/options','POST',{});
-   Object.assign(player,await api(null,'/auth/login/verify','POST',{id,response:await player.device.login(options.challenge)}));
-   await api(player,'/me','DELETE',{confirm:true});
-   report.cleanup.push({account:player.name,status:'deleted'});
-  }catch{
-   try{await api(player,'/me','DELETE',{confirm:true});report.cleanup.push({account:player.name,status:'deleted'});}
-   catch{report.cleanup.push({account:player.name,status:'pending'});}
+  try{await api(player,'/me','DELETE',{confirm:true});report.cleanup.push({account:player.name,status:'deleted'});}
+  catch{
+   try{
+    const {id,options}=await api(null,'/auth/login/options','POST',{});
+    Object.assign(player,await api(null,'/auth/login/verify','POST',{id,response:await player.device.login(options.challenge)}));
+    await api(player,'/me','DELETE',{confirm:true});
+    report.cleanup.push({account:player.name,status:'deleted'});
+   }catch(error){report.cleanup.push({account:player.name,status:'pending',detail:failure(error)});}
   }
  }
  report.ended=new Date().toISOString();
