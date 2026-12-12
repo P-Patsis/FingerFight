@@ -90,3 +90,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.88 combat presentation for FF-063 through FF-068 is deployed to staging. Application (554/554), backend (73/73), approved archive (20/20), intermediate browser checks, staging smoke and the signed APK passed. Retest camera status, safe areas, lock, retry, finishers, victory and rematches on Android. Confirm actual audible animation effects against the animations on Android. Piano Drop V5 and Ghost Hand Slap stay restricted to Studio.
 
 - 0.2.89 scope covers FF-072 through FF-074 and the bounded four-account test extension. Keep live random pairing blocked until an authorized staging relay window is configured. Physical Android interoperability with the command-line peer remains an acceptance step. No CPU matchmaking fallback is part of this release.
+
+- Staging 0.2.89 deployment and smoke test passed at `eb51fb2`. Android version code 100 was built, checked against the staging assets, and verified with the existing v2 signer. Keep the physical Android playtest and random relay acceptance pending.

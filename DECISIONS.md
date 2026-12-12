@@ -657,3 +657,6 @@ Present current camera observations independently of the accepted value and free
 Draw from shuffled approved gesture pools on the host and send the selected IDs with the existing round message. Negotiate expanded embedded Lightning independently of the original animation capability. Keep the legacy animation path and the scoring and commitment flow.
 
 Run staging engineering peers through the existing controller and the bundled PeerJS client. Each native child authenticates separately and samples its own input. The parent bounds the campaign, inspects permitted post-disclosure state and reports redacted diagnostics. Queue refusals, rate limiting, relay allowance and credential capacity, storage capacity and stale searches remain separate outcomes. Keep existing queue and relay settings.
+
+- A duplicate verified-format commitment for the same round leaves the peer's existing retry timer in charge. This prevents an immediate echo of identical commits while retaining validation and retransmission.
+- Engineering campaigns use stage-only passkey accounts, isolated per-match inputs, at most two concurrent matches, and a rolling 100-request budget per minute for supervisor calls. Reports are kept local. Random admission probes stop before matching or credential issuance while staging queue and relay are disabled.

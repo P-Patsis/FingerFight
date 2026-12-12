@@ -160,3 +160,5 @@ Approved combat playback owns the rig's SVG pivots. The local camera shows obser
 ## 0.2.89 staging
 
 Embedded Lightning and standalone RPS share the approved gesture attack catalogue. Peer capability negotiation retains the previous embedded signatures for 0.2.88 peers. The existing native WebRTC harness can run one interactive staging opponent or a bounded four-client campaign. Random-search feedback identifies the admission or relay failure separately from a search with no assignment.
+
+Staging 0.2.89 serves `eb51fb2`. Signed Android staging APK version code 100 is in Android Downloads. The four-account campaign findings and bounded rerun command are recorded in HANDOFF.md.
