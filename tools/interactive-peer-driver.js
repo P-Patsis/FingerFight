@@ -17,12 +17,9 @@ if(campaignClient){
    return request(path,...args);
  };
 }
-const gestureLandmarks={
-  rock:harnessHand(),paper:harnessHand({thumb:true,index:true,middle:true,ring:true,pinky:true}),
-  scissors:harnessHand({index:true,middle:true}),
-};
 let autoInput=true, manualInput=null, sampledRound=null, chosenInput=null;
 let syntheticTimer=null;
+let strikeMode='success', skippedStrike=null;
 HandCam.prototype.load=async function(){};
 HandCam.prototype.startCamera=async function(){
   this.gen++;
@@ -49,22 +46,28 @@ HandCam.prototype.run=function(){
       const valid=manual!==null&&(rps||(manual>=curMin()&&manual<=curMax()));
       chosenInput=valid?manual:autoInput?rps?RPS[chooseInput(0,RPS.length)]:chooseInput(curMin(),curMax()+1):null;
     }
-    const challenge=campaignClient&&finalCombo?.state&&!finalCombo.spectator&&!finalCombo.finishing;
-    const input=challenge?finalCombo.state.values[finalCombo.state.step]??null:round===sampledRound?chosenInput:null;
-    const count=typeof input==='number'?input:0;
-    const hand=gestureLandmarks[input];
-    const observation={
-      has:input!=null, count, gesture:null, hands:hand?[hand]:[],
-      capturedAt:Date.now(),capturedMono:performance.now(),previewRendered:true,streamGeneration:this.gen,
-    };
+    const challenge=finalCombo?.state&&!finalCombo.spectator&&!finalCombo.finishing;
+    let input=round===sampledRound?chosenInput:null;
+    if(challenge){
+      const state=finalCombo.state;
+      const required=state.values[state.step];
+      input=strikeMode==='success'?required:strikeMode==='wrong'?
+        (typeof required==='string'?RPS.find(value=>value!==required):required%5+1):null;
+      if(strikeMode==='skip'&&skippedStrike!==finalCombo){
+        skippedStrike=finalCombo;
+        finalCombo.box.querySelector('button')?.click();
+        return;
+      }
+    }
+    const observation=testHandObservation(input,Date.now(),performance.now(),this.gen);
     this.samples=[observation];
     this.onFrame?.(observation);
   };
   syntheticTimer=setInterval(sample,40);
 };
-HandCam.prototype.snap=function(_style,{sample=this.samples[0]}={}){
-  const count=sample?.count??0, noHand=!sample?.has;
-  return {count,gesture:null,noHand,view:'puppet',skin:'cartoon',lm:null,ar:4/3,hands:noHand?[]:statesFromCount(count),photo:''};
+const snapshot=HandCam.prototype.snap;
+HandCam.prototype.snap=function(style,options){
+  return snapshot.call(this,{...style,mode:'puppet'},options);
 };
 
 // Faults affect this peer's own outbound application traffic. Link still owns
@@ -136,7 +139,7 @@ const monitor=setInterval(()=>{
   printPeer(item);
 },350);
 
-const commands='create [finger|rps|lightning], join CODE, accept, ready, cancel-ready, auto [on|off], next NUMBER|rock|paper|scissors, pause MS, delay MS, duplicate, disconnect, reconnect, renew-ice, rematch, concede, leave, status, export PATH, quit';
+const commands='create [finger|rps|lightning], join CODE, accept, ready, cancel-ready, auto [on|off], next NUMBER|rock|paper|scissors, strike success|wrong|timeout|skip, pause MS, delay MS, duplicate, disconnect, reconnect, renew-ice, rematch, concede, leave, status, export PATH, quit';
 const consoleInput=createInterface({input:process.stdin,terminal:false});
 const boundedDelay=arg=>{
   const ms=Number(arg);
@@ -169,6 +172,9 @@ async function peerCommand(line){
     case 'next':
       if(!RPS.includes(arg)&&!/^([0-9]|10)$/.test(arg))throw Error('Choose a gesture or a number from 0 to 10.');
       manualInput=RPS.includes(arg)?arg:Number(arg);break;
+    case 'strike':
+      if(!['success','wrong','timeout','skip'].includes(arg))throw Error('Use strike success, wrong, timeout or skip.');
+      strikeMode=arg;break;
     case 'pause': pauseUntil=Date.now()+boundedDelay(arg);printPeer({fault:'simulated outbound input interruption',until:pauseUntil});break;
     case 'delay': nextDelay=boundedDelay(arg);printPeer({fault:'delay next outbound input packet',ms:nextDelay});break;
     case 'duplicate': nextDuplicate=true;printPeer({fault:'duplicate next outbound input packet'});break;

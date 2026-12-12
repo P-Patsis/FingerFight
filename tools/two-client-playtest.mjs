@@ -104,7 +104,7 @@ async function client({interactive=false}={}){
     source=source.replace('const deadlines=new DeadlineQueue();','const deadlines=new DeadlineQueue({schedule:()=>null,cancel:()=>{}});');
   }
   const driver=await readFile(new URL(interactive?'./interactive-peer-driver.js':'./two-client-driver.js',import.meta.url),'utf8');
-  const imports=interactive?"import {makeHand as harnessHand} from '"+new URL('../tests/helpers.js',import.meta.url).href+"';\n":"";
+  const imports=interactive?"import {testHandObservation} from '"+new URL('./test-peer-hand.mjs',import.meta.url).href+"';\n":"";
   const randomImport=interactive?`import {testRandom} from '${new URL('./test-peer-random.mjs',import.meta.url).href}';\n`:'';
   source+='\n'+imports+randomImport+driver;
   await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));

@@ -36,12 +36,13 @@
       </section>
     </div>
     <div class="menu-actions">
-      <button id="createBtn" class="btn big">Create private match</button>
+      <div class="menu-raised-row"><button id="createBtn" class="btn big">Create private match</button></div>
       <div class="row menu-join">
         <input id="codeInput" class="code-input" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Paste code">
         <button id="joinBtn" class="btn">Join</button>
       </div>
-      <button id="activeGamesBtn" class="btn" hidden>Active Games</button><button id="computerBtn" class="btn">Play against computer</button>
+      <button id="computerBtn" class="btn">Play against computer</button>
+      <button id="activeGamesBtn" class="btn" hidden>Active Games</button>
       <div class="random-search-action"><button id="randomBtn" class="btn" aria-expanded="false" aria-controls="randomModePicker">Find a random opponent</button>
       <div id="randomModePicker" class="lobby-mode-card" hidden>
         <div class="lobby-duration" aria-label="Random match game mode">
@@ -116,7 +117,7 @@
         <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.90-prototype</p>
+        <p>Version: 0.2.91-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
@@ -296,7 +297,7 @@
   </section>
 
     <section id="lobbyArena" class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="arenaHeading" hidden>
-      <div class="lobby-panel"><header><h2 id="arenaHeading">Arena</h2><div class="arena-preview-actions"><button id="randomArena" class="btn tiny ghost arena-dice" type="button" aria-label="Randomise match arena"></button><button id="randomFavArena" class="btn tiny ghost arena-dice" type="button" aria-label="Select a random default arena" hidden></button></div><button id="closeArena" class="btn small ghost" type="button">Done</button></header>
+      <div class="lobby-panel"><header><h2 id="arenaHeading">Arena</h2><div class="arena-preview-actions"><button id="randomArena" class="btn tiny ghost arena-dice" type="button" aria-label="Randomise match arena"></button><button id="randomFavArena" class="btn tiny ghost arena-dice" type="button" aria-label="Select a random default arena" hidden></button><button id="closeArena" class="btn small ghost" type="button">Done</button></div></header>
       <div class="lobby-panel-body">
         <div class="selector-option"><label id="menuArenaLabel">Use selected arena in main menu</label><button id="pinMenuArena" class="toggle" type="button" role="switch" aria-labelledby="menuArenaLabel" aria-checked="false">Off</button></div>
         <button id="filterArena" type="button" class="btn small ghost" aria-pressed="false">Show favourites</button><div id="bgPicker" class="bg-picker hrow" aria-label="Arenas"></div>

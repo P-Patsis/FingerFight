@@ -1399,14 +1399,14 @@ async function joinPrivate(rawCode,status=menuMsg,trackedMatch=null) {
     const why = {
       'no-room': 'There is no match with that code (or the host already left).',
       timeout: 'Could not connect to the room' + (servers?.length?' after trying the relay.':'.') + ' Ask the host to keep it open, then retry.',
-      network: 'Could not reach the matchmaking server (0.peerjs.com). Check this device\'s internet, VPN or ad-blocker.',
-      'server-error': 'The matchmaking server did not answer. Try again in a minute.',
-      'socket-error': 'Could not reach the matchmaking server. Check internet, VPN or ad-blocker.',
-      'socket-closed': 'The matchmaking connection was closed. Try again.',
+      network: 'Could not reach the room service. Check your connection and try again.',
+      'server-error': 'The room service did not respond. Try again shortly.',
+      'socket-error': 'Could not reach the room service. Check your connection and try again.',
+      'socket-closed': 'Lost connection to the room service. Try again.',
       webrtc: 'This browser could not set up the peer link (WebRTC).',
       'browser-incompatible': 'This browser does not support the peer link (WebRTC).',
     }[e.message];
-    status(why || 'Could not connect (' + e.message + ').', true);
+    status(why || 'Could not connect to the room. Try again.', true);
     resetAll();
     return;
   }
@@ -1595,6 +1595,7 @@ function onLinkOpen() {
 function onLinkClosed(reason) {
   cancelCombatAnimation();
   privacy.close();
+  matchTrace('link-closed',null,{reason});
   if (!me || searching) return;
   if (game?.over) {
     if(finalCombo&&!finalCombo.finishing)endFinalCombo();                                  // the fight is decided: the other phone closing now is normal, keep the result screen
@@ -1612,7 +1613,8 @@ function onLinkClosed(reason) {
   resetAll();
   show('menu');
   menuMsg(reason==='round-timeout'?'The other player did not answer before the round deadline. Match ended.':randomFight ? 'Your connection was interrupted. No winner has been recorded.'
-    : wasPlaying ? 'Your opponent left the fight.' : 'The connection closed (' + reason + ').', true);
+    : reason==='left' ? 'Your opponent left.' : reason==='timeout' ? 'Reconnection timed out. Return to the room to try again.'
+      : wasPlaying ? 'The match ended after the connection was lost.' : 'Connection lost. Check your connection and try again.', true);
 }
 
 let continuingRoom=null;
@@ -1871,7 +1873,10 @@ async function rejoinPrivateRoom(){
     else { link.setToken(x.token); await link.rehost(privateId(x.code)); if (x.names.guest && x.token) link.expectResume(); else names.guest = ''; }
   } catch (e) {
     if(attempt!==token)return;
-    menuMsg(x.role === 'guest' ? 'Could not rejoin. The match may be over.' : 'Could not reopen the room. Check your connection and try rejoining again.', true);
+    matchTrace('rejoin-failed',null,{code:e.message});
+    menuMsg(x.role === 'guest'
+      ? e.message==='no-room'?'Could not rejoin. Ask the host to reopen the room.':'Could not rejoin. Check your connection and try again.'
+      : 'Could not reopen the room. Check your connection and try rejoining again.', true);
     resetAll();updateRejoin();
     return;
   }
@@ -5381,12 +5386,12 @@ const diagnosticFields={
   matchmakingCode:['empty_queue','rate_limited','queue_disabled','relay_disabled','relay_budget','relay_usage_unverified','relay_credential_capacity','relay_unavailable','stale_search','backend_capacity','unavailable'],
   value:['rock','paper','scissors','none'],
   stage:['vision-loaded','tracker-ready','first-frame','first-inference','acquire','playback','track-ended','gpu-fallback','tracker-load','frame-stall','inference-stall','inference','tracker-stopped'],
-  code:['wasm-abort','NotAllowedError','NotReadableError','NotFoundError','AbortError','other','none'],
+  code:['no-room','timeout','network','server-error','socket-error','socket-closed','webrtc','browser-incompatible','taken','wasm-abort','NotAllowedError','NotReadableError','NotFoundError','AbortError','other','none'],
   delegate:['GPU','CPU','none'],
   local:['host','srflx','prflx','relay'],remote:['host','srflx','prflx','relay'],
   mode:['direct','relay','unknown'],side:['host','guest'],
   state:['new','checking','connected','completed','disconnected','failed','closed'],
-  winner:['host','guest'],reason:['closed','error','silence','timeout','disconnected'],
+  winner:['host','guest'],reason:['closed','error','silent','timeout','disconnected','left','round-timeout'],
 };
 function matchTrace(event,error,details){
   const entry={at:Date.now(),kind:matchKind,side:me,round:round?.n,phase:round?.phase,event};
@@ -5953,10 +5958,10 @@ function renderCollage() {
   for (const [i,h] of fightLog.entries()) {
     const decisive=i===fightLog.length-1&&game?.winner&&!game.forfeit&&
       (!game.termination||game.termination==='knockout')&&game.health[other(game.winner)]===0;
-    const roundLabel=h.lightning?'Lightning Round':'Round '+h.n;
+    const roundLabel=h.lightning&&settings.gameMode!=='rps'?'Lightning Round':'Round '+h.n;
     let col;
     try{col=h.lightning?lightningHistory(h):el('div','cg-col');}
-    catch(error){matchTrace('results-lightning-picture',error);col=el('div','cg-col rps-history');col.append(el('div','cg-n','LIGHTNING ROUND'),el('div','cg-none','Preview unavailable'));}
+    catch(error){matchTrace('results-lightning-picture',error);col=el('div','cg-col rps-history');col.append(el('div','cg-n',roundLabel.toUpperCase()),el('div','cg-none','Preview unavailable'));}
     col.dataset.roundLabel=roundLabel;
     cards.push(col);
     if(decisive){

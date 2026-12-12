@@ -668,3 +668,11 @@ Use the current authenticated fixture lifecycle and campaign pacing. Leave the t
 ## 0.2.90 reconnect during round preparation
 
 A committed-input peer retains its confirmed score on reconnect. An uncommitted round paused during camera preparation can accept a replacement ticket from the authenticated host only for the same round and mode. Re-enter normal camera preparation and require readiness again on both peers. Preserve the legacy sync path and the existing recovery path for rounds already accepting or disclosing inputs.
+
+## 0.2.91 physical multiplayer and layout
+
+Use the same synthetic observation for recognition and capture in the engineering opponent. The fixture supplies 21-point landmarks for each RPS hand and for counts 0–10, and passes them through the existing puppet-only snapshot path. Run the same Final Strike camera controller for interactive and campaign peers. The test controls can supply the correct pose, supply a different recognised pose, show no hand, or activate the actual Skip control. Keep the application's physical hand recognition and challenge rules.
+
+Use screen scrolling when multiplayer notices exceed the menu height. Keep the vertical spacing of the primary actions in one grid and reserve the Create button's raised edge within its row. Contain the Hand Appearance layout at the panel, constrain the identity text, and keep the action controls intrinsic. Align results cards beyond the sticky identity and fade. Standalone RPS replay labels refer to round numbers.
+
+Treat a signalling failure, an unaccepted lobby join, and the loss of an established data channel as separate events. Keep recovery eligibility intact after an inconclusive rejoin failure. Player-facing text describes the available action and the redacted trace keeps the technical category.
