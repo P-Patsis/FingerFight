@@ -2070,14 +2070,26 @@ function onMessage(m) {
     case 'forfeit':
       if(inGame&&game&&!game.over&&m.n===(round?.n||0))forfeitWin();
       break;
-    case 'round':
-      if(me==='guest'&&inGame&&Number.isInteger(m.n)&&m.n===game.round+1&&
-        (!usesCameraClock()||typeof m.ticket==='string'&&m.ticket.length<=48&&Number.isFinite(m.sent))){
-        if(m.lightning===true){
-          if(lightningAllowed()&&(settings.gameMode==='rps'?(!round||round.resolved):!lightningPlayed&&!round?.rps&&m.n===lightningBefore(settings)))beginLightning(m.n,m);
-        }else if(settings.gameMode!=='rps')beginRound(m.n,m);
+    case 'round': {
+      if(me!=='guest'||!inGame||!Number.isInteger(m.n)||
+        (usesCameraClock()&&(typeof m.ticket!=='string'||!m.ticket||m.ticket.length>48||!Number.isFinite(m.sent))))break;
+      // A capable guest keeps its confirmed score and still holds the paused
+      // round. The host restarts preparation for that round with a new ticket.
+      const paused=peerNormalCommit&&round?.phase==='reconnecting';
+      const retry=paused&&m.n===round.n&&m.ticket!==round.ticket&&Boolean(round.rps)===(m.lightning===true);
+      if(paused?!retry:m.n!==game.round+1)break;
+      if(m.lightning===true){
+        const nextLightning=settings.gameMode==='rps'?(!round||round.resolved):
+          !lightningPlayed&&!round?.rps&&m.n===lightningBefore(settings);
+        if(!lightningAllowed()||(!retry&&!nextLightning))break;
+        beginLightning(m.n,m);
+      }else{
+        if(settings.gameMode==='rps')break;
+        beginRound(m.n,m);
       }
+      if(retry)matchTrace('reconnect-round-restarted');
       break;
+    }
     case 'rps-commit':
     case 'rps-reveal':
     case 'rps-skip':

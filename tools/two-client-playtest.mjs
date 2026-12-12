@@ -246,6 +246,7 @@ async function campaign(){
         if(inject&&dropPhase==='lobby')await interrupt(index,0,dropPhase);
         await host('rules',{lightning,disabled:process.env.FF_RPS_DISABLED==='1'});
         await wait(s=>s.every(x=>x.hits===1),'rules synchronised');
+        if(inject&&dropPhase==='intro')await guest('drop-camera-ready');
         await guest('ready');
         await host('ready');
         await wait(s=>s.every(x=>x.screen==='game'),'match start');
@@ -313,13 +314,19 @@ async function campaign(){
         }
         for(let n=1;!lightning&&n<=(missedFirst?2:1);n++){
           await tick(n===1?300:2600);
-          let prepared=await wait(s=>s[0].armed&&s.every(x=>x.n===n&&x.start),'camera start acknowledged');
-          if(inject&&n===1&&dropPhase==='armed'){
-            const previousStart=prepared[0].start;
+          const cameraStarted=s=>s[0].armed&&s.every(x=>x.n===n&&x.start);
+          let prepared;
+          if(inject&&n===1&&['intro','armed'].includes(dropPhase)){
+            const [previous]=await wait(dropPhase==='armed'?cameraStarted:
+              s=>s.every(x=>x.n===n&&x.phase==='intro'),'round before camera interruption');
             await interrupt(index,n,dropPhase);
             await tick(1505);
-            prepared=await wait(s=>s[0].armed&&s[0].start!==previousStart&&s.every(x=>x.n===n&&x.start),'camera rearmed');
-          }
+            prepared=await wait(s=>cameraStarted(s)&&s[0].start!==previous.start,'camera rearmed');
+            assert.ok(prepared[0].ticket&&prepared[0].ticket!==previous.ticket);
+            assert.equal(prepared[0].ticket,prepared[1].ticket);
+            assert.ok(prepared.every(x=>x.history===previous.history));
+            assert.deepEqual(prepared.map(x=>x.health),[previous.health,previous.health]);
+          }else prepared=await wait(cameraStarted,'camera start acknowledged');
           const startAt=Math.max(...prepared.map(x=>x.start));
           await tick(Math.max(0,startAt-time+5));
           await wait(s=>s.every(x=>x.phase==='guess'),'countdown');

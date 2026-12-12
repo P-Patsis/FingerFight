@@ -116,6 +116,7 @@ function peerState(){
     opponent:Boolean(me&&names[other(me)]),pendingGuest:Boolean(pendingGuest),
     ready:{host:ready.host,guest:ready.guest},mode:settings.gameMode,
     round:round?.n,ticket:sessionHash(round?.ticket),phase:round?.phase,deadline:round?.endsAt,
+    readiness:round?.synced?{local:Boolean(round.localReady),peer:Boolean(round.peerReady),armed:Boolean(round.peerArmed)}:null,
     attacks:round?.rps?.attacks,health:game?.health?{...game.health}:null,winner:game?.winner,
     score:game?{host:settings.hits-game.health.guest,guest:settings.hits-game.health.host}:null,
     finalMove:game?.finalMove??null,finalStrike:finalCombo?{spectator:Boolean(finalCombo.spectator),step:finalCombo.state?.step,finishing:Boolean(finalCombo.finishing),selectedAnimation:finalCombo.animationId,name:game?.finalMove}:null,
@@ -206,6 +207,11 @@ if(campaignClient){
       chooseInput=testRandom(process.env.FF_TEST_SEED,process.env.FF_TEST_CLIENT+':live:'+value);
     }else if(action==='state')result={...peerState(),transport:await peerTransport()};
     else if(action==='trace')result=matchDiagnostics.slice(-80);
+    else if(action==='attack-selections'){
+      const tickets=new Set(peerState().history.filter(entry=>entry.input.host!==undefined).map(entry=>entry.ticket));
+      result=[...new Map(peerEvents.filter(event=>tickets.has(event.ticket)&&event.attacks)
+        .map(event=>[event.ticket,event.attacks]))].map(([ticket,attacks])=>({ticket,attacks}));
+    }
     else if(action==='room')result=roomCodeRaw;
     else if(action==='rules'){
       if(me!=='host'||currentScreen!=='lobby'||!roomCodeRaw)throw Error('Configure rules in the host lobby');

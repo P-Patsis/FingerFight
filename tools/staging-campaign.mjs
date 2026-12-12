@@ -153,6 +153,12 @@ async function liveMatch(ids,mode,index){
    assert.equal(ended.winner,remote.winner,'Live winner diverged');
    assert.deepEqual(ended.history.map(x=>x.animation),remote.history.map(x=>x.animation),'Played animation IDs diverged');
    result.lightningRounds=ended.history.filter(x=>x.input.host!==undefined).length;
+   if(result.lightningRounds){
+    const [hostSelections,guestSelections]=await Promise.all([a,b].map(peer=>peer.call('attack-selections')));
+    assert.equal(hostSelections.length,result.lightningRounds,'Missing approved animation assignments');
+    assert.deepEqual(hostSelections,guestSelections,'Announced animation IDs diverged');
+    result.attackSelections=hostSelections;
+   }
    result.finalStrike=ended.finalMove??remote.finalMove??null;
    assert.equal(ended.room,remote.room,'Private sessions disagree');
    assert.equal(remote.resources.photoPayloads,0,'Guest emitted photographic payload');

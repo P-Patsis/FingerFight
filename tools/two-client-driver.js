@@ -1,6 +1,7 @@
 // Loaded inside the controller module by two-client-playtest.mjs.
 const harnessSide=globalThis.__playtestSide;
 let wireBytes=0,wirePackets=0;
+let dropCameraReady=false;
 let duplicateNext=false,lightningFault=false,emoteFault=false,lastEmote=null;
 const emoteEvents=[];
 const presentReaction=quickEmotes.present.bind(quickEmotes);
@@ -10,6 +11,10 @@ quickEmotes.present=(event,context)=>{
 };
 const originalHarnessSend=Link.prototype.send;
 Link.prototype.send=function(message){
+  if(dropCameraReady&&message.t==='camera-ready'){
+    dropCameraReady=false;
+    return;
+  }
   if(this.open){wirePackets++;wireBytes+=new TextEncoder().encode(JSON.stringify(message)).byteLength;}
   if(duplicateNext&&message.t==='normal-open'){
     duplicateNext=false;
@@ -59,6 +64,7 @@ process.on('message',async({id,action,data})=>{
         localStorage.setItem(SESSION_KEY,data.snapshot);
         await $('rejoinBtn').onclick();
         break;
+      case 'drop-camera-ready':dropCameraReady=true;break;
       case 'drop':link?.conn?.close();break;
       case 'grace':link.reconnectMs=data.ms;break;
       case 'emote':emoteFault=!!data.fault;quickEmotes.select(data.id);break;
@@ -87,7 +93,7 @@ process.on('message',async({id,action,data})=>{
       case 'state':value={
         side:harnessSide,screen:currentScreen,open:!!link?.open,signal:!!link?.peer?.open,grace:!!link?.grace,
         code:roomCodeRaw,pendingGuest:!!pendingGuest,opponents:!!names.host&&!!names.guest,hits:settings.hits,
-        n:round?.n,phase:round?.phase,start:round?.startsAt,armed:round?.peerArmed,ack:round?.inputAcknowledged,winner:game?.winner,
+        n:round?.n,ticket:round?.ticket,phase:round?.phase,start:round?.startsAt,armed:round?.peerArmed,ack:round?.inputAcknowledged,winner:game?.winner,
         health:game?.health,rounds:scoreRounds,history:fightLog.length,skins:fightLog.map(h=>h.lightning?[h.players.host.picture?.skin,h.players.guest.picture?.skin]:[h.reveal.skin,h.guessMsg.skin]),
         lightning:round?.rps?{local:round.rps.capture?.value,revealed:!!round.rps.remote}:null,
         lightningResult:fightLog.find(h=>h.lightning)?.result,regularRound:game?.round,limit:curMax(),

@@ -660,3 +660,11 @@ Run staging engineering peers through the existing controller and the bundled Pe
 
 - A duplicate verified-format commitment for the same round leaves the peer's existing retry timer in charge. This prevents an immediate echo of identical commits while retaining validation and retransmission.
 - Engineering campaigns use stage-only passkey accounts, isolated per-match inputs, at most two concurrent matches, and a rolling 100-request budget per minute for supervisor calls. Reports are kept local. Random admission probes stop before matching or credential issuance while staging queue and relay are disabled.
+
+## 0.2.89 multiplayer validation
+
+Use the current authenticated fixture lifecycle and campaign pacing. Leave the three original registered fixtures pending authorized cleanup because the discarded process held their passkeys. Keep random admission and relay disabled until the owner approves an isolated staging window with dedicated TURN credentials, verified account analytics and billing dates, bounded traffic, and a tested revocation path. Run physical Android scenarios separately from the automated campaign and record the two peers' observations independently.
+
+## 0.2.90 reconnect during round preparation
+
+A committed-input peer retains its confirmed score on reconnect. An uncommitted round paused during camera preparation can accept a replacement ticket from the authenticated host only for the same round and mode. Re-enter normal camera preparation and require readiness again on both peers. Preserve the legacy sync path and the existing recovery path for rounds already accepting or disclosing inputs.
