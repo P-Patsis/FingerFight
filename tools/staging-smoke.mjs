@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {stagingOrigin,stagingName} from './staging-target.mjs';
 import {authenticator} from '../backend/test/authenticator.mjs';
 import {normalizeSettings} from '../js/logic.js';
@@ -26,7 +27,12 @@ async function player(name){
   tokens.add(user.token);
   return user;
 }
-assert.match(await (await fetch(url('/'))).text(),/0\.2\.89-prototype/);
+const releaseVersion=/\d+\.\d+\.\d+-prototype/;
+const source=await readFile(new URL('../index.html',import.meta.url),'utf8');
+const expectedVersion=source.match(releaseVersion)?.[0];
+assert.ok(expectedVersion,'The application source must declare its release version');
+const deployed=await (await fetch(url('/'))).text();
+assert.equal(deployed.match(releaseVersion)?.[0],expectedVersion,'Staging release version');
 assert.match(await (await fetch(url('/js/service-config.js'))).text(),/STAGING = true/);
 const animationModule=await fetch(url('/js/animations/registry.mjs'));
 assert.equal(animationModule.status,200);
