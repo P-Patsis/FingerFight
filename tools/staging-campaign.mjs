@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {authenticator} from '../backend/test/authenticator.mjs';
 import {effectiveMin, effectiveMax} from '../js/logic.js';
 import {newCode} from '../js/net.js';
+import {rpsHand} from '../js/lightning-round.js';
 import {stagingName, stagingOrigin} from './staging-target.mjs';
 import {testRandom} from './test-peer-random.mjs';
 
@@ -152,7 +153,16 @@ async function liveMatch(ids,mode,index){
    assert.deepEqual(ended.history.map(x=>x.input),remote.history.map(x=>x.input),'Disclosed inputs diverged');
    assert.equal(ended.winner,remote.winner,'Live winner diverged');
    assert.deepEqual(ended.history.map(x=>x.animation),remote.history.map(x=>x.animation),'Played animation IDs diverged');
-   result.lightningRounds=ended.history.filter(x=>x.input.host!==undefined).length;
+   const gestureRounds=ended.history.filter(entry=>entry.poses);
+   const remoteRounds=remote.history.filter(entry=>entry.poses);
+   assert.deepEqual(gestureRounds.map(entry=>entry.poses),remoteRounds.map(entry=>entry.poses),
+     'Revealed puppet poses diverged');
+   for(const entry of gestureRounds)for(const side of ['host','guest']){
+    const gesture=entry.input[side];
+    assert.deepEqual(entry.poses[side],gesture?[rpsHand(gesture)]:[],
+      'Revealed puppet does not match the committed gesture');
+   }
+   result.lightningRounds=gestureRounds.length;
    if(result.lightningRounds){
     const [hostSelections,guestSelections]=await Promise.all([a,b].map(peer=>peer.call('attack-selections')));
     assert.equal(hostSelections.length,result.lightningRounds,'Missing approved animation assignments');

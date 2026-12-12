@@ -110,6 +110,9 @@ function peerState(){
     round:entry.n, ticket:sessionHash(entry.ticket),
     input:entry.lightning?{host:entry.players.host.value,guest:entry.players.guest.value}:
       {pointer:entry.pointer,count:entry.reveal?.noHand?null:entry.reveal?.count??null,guess:entry.guessMsg?.guess??null},
+    ...(campaignClient&&entry.lightning?{poses:Object.fromEntries(['host','guest'].map(side=>[
+      side,entry.players[side].picture?.hands??[],
+    ]))}:{}),
     animation:entry.presentation?.id??null,
   }));
   return {
