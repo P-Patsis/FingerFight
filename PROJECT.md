@@ -155,4 +155,4 @@ Standalone RPS uses the approved gesture-specific attacks. Lightning keeps its t
 
 ## 0.2.88 staging combat presentation
 
-Approved combat playback owns the rig's SVG pivots. The local camera shows observed input and any retained selection together in a compact strip. The viewfinder only shifts into available portrait clearance. Results name the presentation that ran. Final Strike challenges retain their interaction, then clear round previews and instructions before the finishing and victory animations.
+Approved combat playback owns the rig's SVG pivots. The local camera shows observed input and any retained selection together in a compact strip. The viewfinder only shifts into available portrait clearance. Results name the presentation that ran. Final Strike challenges retain their interaction, then clear round previews and instructions before the finishing and victory animations. Staging and the signed Android APK are delivered.
