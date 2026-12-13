@@ -4792,7 +4792,7 @@ function startRoundSparring(){
     ['intro','armed','guess','waiting'].includes(active.phase);
   if(activeCombatAnimation||!eligible()||typeof requestAnimationFrame!=='function'||fx.reducedMotion())return;
   const stage=$('matchStage');
-  let mounted,raf=0,width=stage.clientWidth,height=stage.clientHeight;
+  let mounted,raf=0,width=stage.clientWidth,height=stage.clientHeight,lastFrame=-Infinity;
   const mount=()=>mountSparring(stage,$('bottomFighter'),$('topFighter'),{reduced:false});
   const owner={cancel(){cancelAnimationFrame(raf);mounted?.cancel();},refreshAudio(){}};
   const sequence=createSparringSequence(combatSeed(active.ticket||String(active.n),'sparring-v9'));
@@ -4802,9 +4802,12 @@ function startRoundSparring(){
   try{
     mounted=mount();
     activeCombatAnimation=owner;
-    const tick=()=>{
+    const tick=(stamp=performance.now())=>{
       if(activeCombatAnimation!==owner)return;
       if(!eligible()){cancelCombatAnimation();return;}
+      // Limit decorative SVG and canvas work while the camera is acquiring.
+      if(stamp-lastFrame<32){raf=requestAnimationFrame(tick);return;}
+      lastFrame=stamp;
       try{
         if(stage.clientWidth!==width||stage.clientHeight!==height){
           mounted.cancel();width=stage.clientWidth;height=stage.clientHeight;mounted=mount();

@@ -2896,4 +2896,4 @@ body:has(#menu.menu-keyboard:not([hidden])) #titleScenery .painted-track {animat
 #matchStage[data-approved-animation="paired-combat"] .match-actor::before {display:none;}
 #matchStage[data-approved-animation="paired-combat"] .fighter.spar-shadowless::after {display:none!important;}
 /* Leave room for the approved knockback and falling poses in narrow arenas. */
-#game #matchStage[data-approved-animation="paired-combat"] .fighter {animation:none;height:min(var(--fighter-height),52cqw);}
+#game #matchStage[data-approved-animation="paired-combat"] .fighter {animation:none;height:min(var(--fighter-height),40cqw);}
