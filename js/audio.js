@@ -24,7 +24,7 @@ function clamp01(v) { return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 
 
 // Diagnostics contain fixed cue names, graph state and gain only.
 const audioEvents=[];
-let nativeFocus=false,duckUntil=0;
+let nativeFocus=false,effectsDuckUntil=0,voiceDuckUntil=0;
 function audioTrace(channel,cue,event){
   audioEvents.push({at:Date.now(),channel,cue,event,context:ctx?.state||'uninitialised',
     gain:Math.round((channel==='effects'?sfxBus:channel==='announcer'?voiceBus:channel==='music'?musicBus:master)?.gain.value*1000)||0});
@@ -40,16 +40,24 @@ function allowed(channel,cue){
   }
   return true;
 }
-function duckMusic(seconds=.30){
-  if(!musicBus||musicMuted||!ctx||ctx.state!=='running')return;
-  const now=ctx.currentTime;
-  duckUntil=Math.max(duckUntil,now+seconds);
-  const gain=musicBus.gain,base=musicLevel();
-  gain.cancelScheduledValues(now);
+function updateDucking(){
+  if(!musicBus||!ctx)return;
+  const now=ctx.currentTime,until=Math.max(effectsDuckUntil,voiceDuckUntil);
+  const gain=musicBus.gain,base=musicMuted?0:musicLevel();
+  gain.cancelScheduledValues?.(now);
   gain.setValueAtTime(Math.min(gain.value,base),now);
-  gain.linearRampToValueAtTime(base*.42,now+.022);
-  gain.setValueAtTime(base*.42,duckUntil);
-  gain.linearRampToValueAtTime(base,duckUntil+.17);
+  if(until>now&&base){
+    gain.linearRampToValueAtTime(base*.42,now+.022);
+    gain.setValueAtTime(base*.42,Math.max(now+.022,until));
+  }
+  gain.linearRampToValueAtTime(base,Math.max(now,until)+.17);
+}
+function duckMusic(seconds=.30,voiceCue=false){
+  if(!musicBus||musicMuted||!ctx||ctx.state!=='running')return;
+  const until=ctx.currentTime+seconds;
+  if(voiceCue)voiceDuckUntil=until;
+  else effectsDuckUntil=Math.max(effectsDuckUntil,until);
+  updateDucking();
 }
 function musicLevel(){return (lightningMix?.44:.26)*levels.music*(practicePaused?.45:1);}
 function audioTask(action, pending) {
@@ -74,7 +82,8 @@ const levels=Object.fromEntries(Object.entries({music:1,effects:1,announcer:.82}
   return [key,saved===null?value:clamp01(Number(saved))];
 }));
 let voice=Object.hasOwn(VOICES,load('ff-voice'))?load('ff-voice'):'dragon';
-let voiceSource=null,voiceSerial=0,practicePaused=false;
+let voiceSource=null,voiceWake=0,practicePaused=false;
+const voiceQueue=[],voiceLoads=new Map();
 const voiceCache=new Map();
 const playing=new Set();
 let effectScope;
@@ -98,35 +107,106 @@ function stopEffects(){
 }
 function applyMix(){
   if(sfxBus)sfxBus.gain.value=effectsMuted||practicePaused?0:levels.effects;
-  if(musicBus){musicBus.gain.cancelScheduledValues?.(ctx.currentTime);musicBus.gain.value=musicMuted?0:musicLevel();}
+  if(musicBus){
+    if(Math.max(effectsDuckUntil,voiceDuckUntil)>ctx.currentTime)updateDucking();
+    else{musicBus.gain.cancelScheduledValues?.(ctx.currentTime);musicBus.gain.value=musicMuted?0:musicLevel();}
+  }
   if(voiceBus)voiceBus.gain.value=practicePaused?0:levels.announcer;
+}
+function loadVoice(key,context){
+  if(voiceCache.has(key))return Promise.resolve(voiceCache.get(key));
+  if(!voiceLoads.has(key)){
+    const loading=(async()=>{
+      const response=await fetch('assets/audio/announcer/'+key+'.wav',{signal:AbortSignal.timeout(4000)});
+      if(!response.ok)throw Error('Recording unavailable');
+      const buffer=await context.decodeAudioData(await response.arrayBuffer());
+      if(voiceCache.size>=16)voiceCache.delete(voiceCache.keys().next().value);
+      voiceCache.set(key,buffer);
+      return buffer;
+    })().finally(()=>voiceLoads.delete(key));
+    voiceLoads.set(key,loading);
+  }
+  return voiceLoads.get(key);
+}
+function liveVoice(entry){
+  return entry.deadline>Date.now()&&(!entry.current||entry.current());
+}
+function finishVoice(source){
+  if(voiceSource===source){
+    voiceSource=null;voiceDuckUntil=0;updateDucking();
+    pumpVoice();
+  }
+  try{source.disconnect();}catch{/* already detached */}
+}
+function pumpVoice(){
+  clearTimeout(voiceWake);voiceWake=0;
+  while(voiceQueue.length){
+    const entry=voiceQueue[0];
+    if(!liveVoice(entry)||entry.context!==ctx||!allowed('announcer',entry.call)){
+      voiceQueue.shift();entry.finish(false);audioTrace('announcer',entry.call,'expired');continue;
+    }
+    if(voiceSource)return;
+    if(!entry.buffer){
+      voiceWake=setTimeout(pumpVoice,Math.max(0,entry.deadline-Date.now()));
+      voiceWake?.unref?.();
+      return;
+    }
+    voiceQueue.shift();
+    try{
+      const source=ctx.createBufferSource();
+      source.buffer=entry.buffer;source.connect(voiceBus);
+      voiceSource=source;
+      source.onended=()=>finishVoice(source);
+      source.start();duckMusic(entry.buffer.duration,true);
+      audioTrace('announcer',entry.call,'scheduled-on-bus');entry.finish(true);
+      return;
+    }catch{
+      if(voiceSource){const source=voiceSource;voiceSource=null;try{source.stop();source.disconnect();}catch{/* unavailable */}}
+      entry.finish(false);audioTrace('announcer',entry.call,'failed');
+    }
+  }
 }
 export const announcer={
   get style(){return voice;},
   setStyle(value,persist=true){if(Object.hasOwn(VOICES,value)&&value!==voice){this.stop();voice=value;if(persist)save('ff-voice',voice);}},
-  stop(){voiceSerial++;try{voiceSource?.stop();}catch{/* already ended */}voiceSource=null;},
-  async play(call){
+  stop(){
+    clearTimeout(voiceWake);voiceWake=0;
+    for(const entry of voiceQueue.splice(0))entry.finish(false);
+    const source=voiceSource;voiceSource=null;
+    if(source){try{source.stop();source.disconnect();}catch{/* already ended */}}
+    if(voiceDuckUntil){voiceDuckUntil=0;updateDucking();}
+  },
+  preload(calls){
+    if(!ctx||voice==='off')return;
+    for(const call of calls){
+      const file=VOICE_RECORDINGS[voice]?.[call];
+      if(file)void loadVoice(voice+'/'+file,ctx).catch(()=>{});
+    }
+  },
+  play(call,{ttl=1400,current}={}){
     const file=VOICE_RECORDINGS[voice]?.[call];
-    if(!file||!allowed('announcer',call))return;
-    const version=++voiceSerial,key=voice+'/'+file;
-    try{
-      let buf=voiceCache.get(key);
-      if(!buf){
-        const response=await fetch('assets/audio/announcer/'+key+'.wav');
-        if(!response.ok){audioTrace('announcer',call,'asset-failed');return;}
-        buf=await ctx.decodeAudioData(await response.arrayBuffer());
-        audioTrace('announcer',call,'decoded');
-        if(voiceCache.size>=16)voiceCache.delete(voiceCache.keys().next().value);
-        voiceCache.set(key,buf);
-      }
-      if(version!==voiceSerial||background||muted||practicePaused)return;
-      if(voiceSource){audioTrace('announcer',call,'skipped-voice-busy');return;}
-      const source=ctx.createBufferSource();
-      source.buffer=buf;source.connect(voiceBus);
-      voiceSource=source;
-      source.onended=()=>{if(voiceSource===source)voiceSource=null;source.disconnect();};
-      duckMusic(buf.duration);source.start();audioTrace('announcer',call,'scheduled-on-bus');
-    }catch{audioTrace('announcer',call,'failed');}
+    if(!file||!allowed('announcer',call))return Promise.resolve(false);
+    for(let i=voiceQueue.length-1;i>=0;i--){
+      if(!liveVoice(voiceQueue[i])){voiceQueue[i].finish(false);voiceQueue.splice(i,1);}
+    }
+    if(voiceQueue.length>=6){
+      audioTrace('announcer',call,'queue-full');return Promise.resolve(false);
+    }
+    return new Promise(finish=>{
+      const key=voice+'/'+file;
+      const entry={call,finish,context:ctx,deadline:Date.now()+ttl,current,buffer:voiceCache.get(key)};
+      voiceQueue.push(entry);audioTrace('announcer',call,'queued');
+      if(!entry.buffer)void loadVoice(key,entry.context).then(buffer=>{
+        if(!voiceQueue.includes(entry))return;
+        entry.buffer=buffer;audioTrace('announcer',call,'decoded');pumpVoice();
+      },()=>{
+        const index=voiceQueue.indexOf(entry);
+        if(index<0)return;
+        voiceQueue.splice(index,1);entry.finish(false);
+        audioTrace('announcer',call,'asset-failed');pumpVoice();
+      });
+      pumpVoice();
+    });
   },
 };
 
@@ -150,11 +230,11 @@ export const sfx = {
   },
   get volume() { return volume; },
   level(key){return levels[key];},
-  setLevel(key,value){if(Object.hasOwn(levels,key)){levels[key]=clamp01(value);save('ff-mix-'+key,String(levels[key]));applyMix();}},
+  setLevel(key,value){if(Object.hasOwn(levels,key)){levels[key]=clamp01(value);save('ff-mix-'+key,String(levels[key]));applyMix();if(key==='announcer'&&!levels[key])announcer.stop();}},
   stopMatch(){announcer.stop();stopEffects();},
   setPracticePaused(value){practicePaused=!!value;if(value)this.stopMatch();applyMix();},
   setMuted(m,persist=true) { muted = !!m; if(persist)save('ff-muted', muted ? '1' : '0'); applyVolume(); if (muted) {this.stopMatch();music.pauseSoon();} else music.resume(); },
-  setVolume(v) { volume = clamp01(v); save('ff-vol', String(volume)); applyVolume(); },
+  setVolume(v) { volume = clamp01(v); save('ff-vol', String(volume)); applyVolume(); if(!volume)announcer.stop(); },
   unlock(interaction=false) {
     if(interaction&&!nativeFocus&&!globalThis.document?.hidden)background=false;
     try {

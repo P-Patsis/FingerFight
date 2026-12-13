@@ -59,6 +59,23 @@ export function createSparringSequence(seed){
   };
 }
 
+// Only presentation reads this budget. It never changes a capture or deadline.
+export function createSparringBudget(){
+  let frameMs=16.7,paintMs=0,pressure=0;
+  return {
+    interval(sampleMs,inferenceMs){
+      if(sampleMs>0)frameMs+=.15*(Math.min(sampleMs,150)-frameMs);
+      const load=Math.max(frameMs,(inferenceMs||0)+paintMs);
+      pressure+=.09*(load-pressure);
+      if(pressure>52)return Infinity;
+      if(pressure>35)return 83;
+      if(pressure>23)return 49;
+      return 15;
+    },
+    paint(ms){paintMs+=.2*(ms-paintMs);},
+  };
+}
+
 export function mountSparring(stage,left,right,options){
   return mountPairedRig(stage,left,right,createSparring,options);
 }

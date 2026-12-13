@@ -2934,7 +2934,7 @@ body:has(#menu.menu-keyboard:not([hidden])) #titleScenery .painted-track {animat
 
 @media(prefers-reduced-motion:no-preference){
   .menu-duel[data-arena="5"].ground-fight .menu-impact {bottom:calc(var(--train-impact-y,0px) + 48px);}
-  .menu-duel[data-arena="5"].ground-fight .menu-foe .arm-r {animation:train-counter 3.3s linear;}
+  .menu-duel[data-arena="5"].ground-fight .menu-foe:not(.deck-ko) .arm-r {animation:train-counter 3.3s linear;}
   .menu-duel[data-arena="5"].ground-fight .menu-fighter .body {animation:train-dodge 3.3s ease-in-out;}
 }
 @keyframes train-counter {
@@ -2946,3 +2946,6 @@ body:has(#menu.menu-keyboard:not([hidden])) #titleScenery .painted-track {animat
   0%,43%,64%,100%{transform:none;}
   51%,56%{transform:translate(-7px,4px) rotate(-8deg);}
 }
+
+#game.sparring-test-off .match-stage.sparring .fighter.idle,
+#game.sparring-test-off .match-stage.sparring .fighter.idle :is(.arm-l,.arm-r) {animation:none;}

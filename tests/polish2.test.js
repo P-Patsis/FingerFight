@@ -41,7 +41,7 @@ test('turn messages', () => {
 test('Hit feedback allows another second to read the outcome', () => {
   assert.equal(HIT_MS, 2800);
   const src = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
-  assert.ok(src.includes("showBanner(lethal?'FINISHING BLOW':'HIT', '', HIT_MS, 'good')"), 'hit and finishing blow use the normal outcome hold');
+  assert.ok(src.includes("showBanner(lethal?'FINISHING BLOW':'HIT', '', HIT_MS, 'good','perfect')"), 'hit and finishing blow use the normal outcome hold');
 });
 
 test('camera auto-start: one try, never while busy or after a failure, never when ready', () => {

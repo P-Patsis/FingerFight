@@ -1,4 +1,4 @@
-// Fidelity export from the owner-approved Sparring V9 review build.
+// Owner-approved Sparring V9 choreography with a layout-free frame renderer.
 // Finger Fight ambient paired sparring. Review-only; no game state access.
 const C=x=>Math.max(0,Math.min(1,x)), S=x=>(x=C(x),x*x*(3-2*x)), R=(t,a,b)=>S((t-a)/(b-a));
 const pulse=(t,a,b,c)=>R(t,a,b)*(1-R(t,b,c));
@@ -49,9 +49,23 @@ const guards={parry:[-106,-139,0,0,-3,0],highGuard:[-146,-164,0,0,-5,0],bodyGuar
 const NS='http://www.w3.org/2000/svg';
 function createSparring(stage,left,right,{reduced=false,onCue=()=>{}}={}){
  const added=[], reordered=[];const saved=new Map(); const save=n=>{if(n&&!saved.has(n))saved.set(n,[n.getAttribute('transform'),n.getAttribute('style')]);};
- const box=stage.getBoundingClientRect();
- const pt=(node,x,y)=>{const p=new DOMPoint(x,y).matrixTransform(node.getScreenCTM());const live=stage.getBoundingClientRect();return {x:p.x-live.left,y:p.y-live.top};};
- const make=(actor,sign)=>{const svg=actor.querySelector('svg'),rig=svg?.querySelector('.stage-character');if(!rig)throw Error('Real fighter SVG rig required');const limbs={};for(const key of ['arm-r','arm-l','leg-r','leg-l']){const n=rig.querySelector('.'+key);if(n){save(n);limbs[key]=n;}}save(rig);const elbows={},armArt={};
+ const box=stage.getBoundingClientRect(),width=stage.clientWidth,height=stage.clientHeight;
+ const rectPoints=({x,y,width:w,height:h})=>[[x,y],[x+w,y],[x,y+h],[x+w,y+h]];
+ const transform=(m,x,y)=>({x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f});
+ const rad=Math.PI/180;
+ const rotatePoint=(x,y,angle,cx,cy)=>{
+   const sin=Math.sin(angle*rad),cos=Math.cos(angle*rad);
+   return {x:cx+(x-cx)*cos-(y-cy)*sin,y:cy+(x-cx)*sin+(y-cy)*cos};
+ };
+ const attrs=new WeakMap();
+ function write(node,name,value){
+   let prior=attrs.get(node);
+   if(!prior){prior={};attrs.set(node,prior);}
+   if(prior[name]===value)return;
+   prior[name]=value;
+   node.setAttribute(name,value);
+ }
+ const make=(actor,sign)=>{const svg=actor.querySelector('svg'),rig=svg?.querySelector('.stage-character');if(!rig)throw Error('Real fighter SVG rig required');const limbs={};for(const key of ['arm-r','arm-l','leg-r','leg-l']){const n=rig.querySelector('.'+key);if(n){save(n);limbs[key]=n;}}save(rig);const armArt={};
  const el=(name,attrs={})=>{const n=document.createElementNS(NS,name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n;};
  for(const key of ['arm-r','arm-l']){
    const n=limbs[key];if(!n)continue;
@@ -64,21 +78,57 @@ function createSparring(stage,left,right,{reduced=false,onCue=()=>{}}={}){
    const upper=el('path',{fill:'none',stroke:upperColor,'stroke-width':17,'stroke-linecap':'round'});
    const cuff=el('path',{fill:'none',stroke:trim,'stroke-width':7,'stroke-linecap':'butt'});
    const grip=el('g');grip.append(fist.cloneNode(true));
-   added.push([n,Array.from(n.childNodes)]);n.replaceChildren(outline,tube,upper,cuff,grip);
-   elbows[key]=grip;armArt[key]={outline,tube,upper,cuff,grip,short:upperColor!==lowerColor};
+   added.push([n,Array.from(n.childNodes)]);n.replaceChildren(outline,tube,upper,cuff,grip);n.removeAttribute('transform');
+   armArt[key]={outline,tube,upper,cuff,grip,short:upperColor!==lowerColor};
  }
- const head=rig.querySelector('.head');if(head){const parent=head.parentNode;reordered.push([parent,Array.from(parent.childNodes)]);for(const key of ['arm-l','arm-r'])if(limbs[key]?.parentNode===parent)parent.append(limbs[key]);}const legParent=limbs['leg-l']?.parentNode||limbs['leg-r']?.parentNode;const legOrder=legParent?Array.from(legParent.childNodes):null;if(legParent)reordered.push([legParent,legOrder]);const base=pt(svg,60,Number(svg.dataset.sole)||163),scale=Math.abs(pt(svg,60,63).y-base.y)/100;return {actor,svg,rig,limbs,elbows,armArt,sign,base,scale,legParent,legOrder,frontLeg:null};};
+ const head=rig.querySelector('.head'),torso=rig.querySelector('.torso'),parent=torso?.parentNode;
+ if(parent&&head){reordered.push([parent,Array.from(parent.childNodes)]);}
+ const legParent=limbs['leg-l']?.parentNode||limbs['leg-r']?.parentNode;
+ const legOrder=legParent?Array.from(legParent.childNodes):null;
+ if(legParent&&legParent!==parent)reordered.push([legParent,legOrder]);
+ const svgMatrix=svg.getScreenCTM(),rigMatrix=rig.getScreenCTM(),inverse=rigMatrix.inverse();
+ const rawBase=transform(svgMatrix,60,Number(svg.dataset.sole)||163);
+ const base={x:rawBase.x-box.left,y:rawBase.y-box.top},scale=Math.abs(transform(svgMatrix,60,63).y-rawBase.y)/100;
+ const branch={},bounds={};
+ for(const [key,node] of Object.entries(limbs)){
+   branch[key]=inverse.multiply(node.parentNode.getScreenCTM());
+   if(key.startsWith('leg')){
+     const local=node.getScreenCTM().inverse();
+     bounds[key]=Array.from(node.querySelectorAll('path,rect,circle,ellipse,line,polygon,polyline')).flatMap(part=>{
+       const matrix=local.multiply(part.getScreenCTM());
+       return rectPoints(part.getBBox()).map(([x,y])=>{
+         const point=transform(matrix,x,y);
+         return [point.x,point.y];
+       });
+     });
+     if(!bounds[key].length)bounds[key]=rectPoints(node.getBBox());
+   }
+ }
+ return {actor,svg,rig,limbs,armArt,sign,base,scale,parent,torso,head,legParent,legOrder,
+   frontArm:undefined,frontLeg:null,rigMatrix,branch,bounds,bodyBounds:Object.keys(bounds).length?null:rectPoints(rig.getBBox())};
+ };
+
  const actors=[make(left,1),make(right,-1)],center=(actors[0].base.x+actors[1].base.x)/2,unit=Math.min(...actors.map(a=>a.scale)),gap=Math.min(Math.abs(actors[1].base.x-actors[0].base.x)/unit,146);
  const shadow=document.createElement('canvas'),fx=document.createElement('canvas');for(const [cv,z] of [[shadow,1],[fx,4]]){cv.dataset.sparLayer='';Object.assign(cv.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:z});stage.append(cv);}
  const oldClass=[left.className,right.className];left.classList.add('spar-shadowless');right.classList.add('spar-shadowless');let done=false,last=-1,lastId='',lastReverse=false;
- const ctxFor=cv=>{const d=Math.min(2,devicePixelRatio||1),w=Math.round(stage.clientWidth*d),h=Math.round(stage.clientHeight*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,stage.clientWidth,stage.clientHeight);return c;};
+ const pixelRatio=Math.min(2,globalThis.devicePixelRatio||1);
+ function initCanvas(canvas){
+   canvas.width=Math.round(width*pixelRatio);canvas.height=Math.round(height*pixelRatio);
+   const ctx=canvas.getContext('2d');ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);return ctx;
+ }
+ const sd=initCanvas(shadow),c=initCanvas(fx);
+ const shadowStamp=document.createElement('canvas');
+ shadowStamp.width=128;shadowStamp.height=40;
+ const shade=shadowStamp.getContext('2d');
+ shade.globalAlpha=.45;shade.filter='blur(4px)';shade.beginPath();shade.ellipse(64,20,32*unit,4.4*unit,0,0,Math.PI*2);shade.fill();
+ let effectsDrawn=false;
  const pivot={'arm-r':[90,66],'arm-l':[30,66],'leg-r':[72.5,107],'leg-l':[47.5,107]};
  const tip={'arm-r':[98.5,110],'arm-l':[21.5,110],'leg-r':[72.5,154],'leg-l':[47.5,154]};
  function part(a,k,angle,bend=0,shift=0){
    const n=a.limbs[k];if(!n)return;
    const art=a.armArt[k];
-   if(!art){const [x,y]=pivot[k];n.setAttribute('transform',`rotate(${angle} ${x} ${y})`);return;}
-   const far=k==='arm-l',rad=Math.PI/180;bend=Math.max(-155,Math.min(155,bend));
+   if(!art){const [x,y]=pivot[k];write(n,'transform',`rotate(${angle} ${x} ${y})`);return;}
+   const far=k==='arm-l';bend=Math.max(-155,Math.min(155,bend));
    // Anatomical shoulder is inside the torso. A rear-arm strike rolls the shoulder
    // across the chest, never translates a detached limb outside the silhouette.
    const S={x:far?35+Math.max(0,Math.min(24,shift*.60)):85,y:65};
@@ -86,17 +136,15 @@ function createSparring(stage,left,right,{reduced=false,onCue=()=>{}}={}){
    const F={x:E.x-26*Math.sin((angle+bend)*rad),y:E.y+26*Math.cos((angle+bend)*rad)};
    const W={x:E.x+(F.x-E.x)*.82,y:E.y+(F.y-E.y)*.82};
    const C={x:E.x+(F.x-E.x)*.67,y:E.y+(F.y-E.y)*.67};
-   n.removeAttribute('transform');
    // One unbroken round-joined sleeve from shoulder to wrist, not two clipped copies.
    const d=`M${S.x} ${S.y}L${E.x} ${E.y}L${W.x} ${W.y}`;
-   art.outline.setAttribute('d',d);art.tube.setAttribute('d',d);
-   art.upper.setAttribute('d',art.short?`M${S.x} ${S.y}L${S.x+(E.x-S.x)*.65} ${S.y+(E.y-S.y)*.65}`:'');
+   write(art.outline,'d',d);write(art.tube,'d',d);
+   write(art.upper,'d',art.short?`M${S.x} ${S.y}L${S.x+(E.x-S.x)*.65} ${S.y+(E.y-S.y)*.65}`:'');
    const vx=(F.x-E.x)/26,vy=(F.y-E.y)/26;
-   art.cuff.setAttribute('d',`M${C.x-vy*8} ${C.y+vx*8}L${C.x+vy*8} ${C.y-vx*8}`);
-   art.grip.setAttribute('transform',`translate(${F.x} ${F.y}) rotate(${angle+bend}) translate(${-tip[k][0]} -110)`);
-   n.dataset.shoulder=`${S.x},${S.y}`;n.dataset.elbow=`${E.x},${E.y}`;n.dataset.fist=`${F.x},${F.y}`;
+   write(art.cuff,'d',`M${C.x-vy*8} ${C.y+vx*8}L${C.x+vy*8} ${C.y-vx*8}`);
+   write(art.grip,'transform',`translate(${F.x} ${F.y}) rotate(${angle+bend}) translate(${-tip[k][0]} -110)`);
+   write(n,'data-shoulder',`${S.x},${S.y}`);write(n,'data-elbow',`${E.x},${E.y}`);write(n,'data-fist',`${F.x},${F.y}`);
  }
- function root(a,x,y,lean=0,sy=1){const dx=(x-a.base.x)*a.sign/a.scale,dy=y/a.scale;a.rig.setAttribute('transform',`translate(${dx} ${dy}) translate(60 163) rotate(${lean}) scale(1 ${sy}) translate(-60 -163)`);}
  // Hand-authored joint poses in fighter-local coordinates. The forward-facing
  // edge is +x; mirrored actor CSS reverses this for the other fighter.
  // Values are elbow and wrist directions, not disconnected hand offsets.
@@ -112,19 +160,61 @@ function createSparring(stage,left,right,{reduced=false,onCue=()=>{}}={}){
    const s=STANCES[style]||STANCES.karate;
    return {ar:s.rear[0],al:s.near[0],er:s.rear[1]-s.rear[0],el:s.near[1]-s.near[0],dr:0,dl:0,lr:s.legs[0],ll:s.legs[1],y:0,lean:s.lean,sy:1};
  }
- function pose(a,p,x){const rear=a.limbs['arm-r'],near=a.limbs['arm-l'],torso=a.rig.querySelector('.torso'),head=a.rig.querySelector('.head');if(rear&&near&&torso&&head){const parent=torso.parentNode;parent.insertBefore(rear,torso);parent.insertBefore(near,head);if(p.frontArm==='arm-r')parent.insertBefore(rear,head);}const legKey=p.frontLeg||null;if(a.frontLeg!==legKey){if(a.legParent&&a.legOrder)a.legParent.replaceChildren(...a.legOrder);const frontLeg=legKey&&a.limbs[legKey];if(frontLeg)frontLeg.parentNode.append(frontLeg);a.frontLeg=legKey;}root(a,x,p.y*unit,p.lean,p.sy);part(a,'arm-r',p.ar,p.er,p.dr);part(a,'arm-l',p.al,p.el,p.dl);part(a,'leg-r',p.lr);part(a,'leg-l',p.ll);}
- function ground(a,lift=0){
-   const feet=['leg-r','leg-l'].map(k=>a.limbs[k]?.getBoundingClientRect().bottom).filter(Number.isFinite);
-   const bottom=(feet.length?Math.max(...feet):a.rig.getBoundingClientRect().bottom);
-   const floor=new DOMPoint(60,Number(a.svg.dataset.sole)||163).matrixTransform(a.svg.getScreenCTM()).y;
-   const correction=floor-lift-bottom;
-   const tr=a.rig.getAttribute('transform');
-   a.rig.setAttribute('transform',`translate(0 ${correction/a.scale}) ${tr}`);
+ function armTip(p,key){
+   const far=key==='arm-l',angle=far?p.al:p.ar;
+   const bend=Math.max(-155,Math.min(155,far?p.el:p.er));
+   return {
+     x:(far?35+Math.max(0,Math.min(24,p.dl*.60)):85)-24*Math.sin(angle*rad)-26*Math.sin((angle+bend)*rad),
+     y:65+24*Math.cos(angle*rad)+26*Math.cos((angle+bend)*rad),
+   };
+ }
+ function project(a,p,anchor,x,y,key=null){
+   if(key&&a.branch[key]){
+     const local=key.startsWith('leg')?rotatePoint(x,y,key==='leg-r'?p.lr:p.ll,...pivot[key]):
+       a.armArt[key]?armTip(p,key):rotatePoint(x,y,key==='arm-r'?p.ar:p.al,...pivot[key]);
+     ({x,y}=transform(a.branch[key],local.x,local.y));
+   }
+   ({x,y}=rotatePoint(x,163+(y-163)*p.sy,p.lean,60,163));
+   const point=transform(a.rigMatrix,x+(anchor-a.base.x)*a.sign/a.scale,y+p.y*unit/a.scale);
+   point.x-=box.left;point.y-=box.top;
+   return point;
+ }
+ function pose(a,p,x,lift){
+   const rear=a.limbs['arm-r'],near=a.limbs['arm-l'];
+   const frontArm=p.frontArm||null;
+   if(rear&&near&&a.parent&&a.head&&a.frontArm!==frontArm){
+     a.parent.insertBefore(rear,frontArm==='arm-r'?a.head:a.torso);
+     a.parent.insertBefore(near,a.head);
+     if(frontArm==='arm-r')a.parent.insertBefore(rear,a.head);
+     a.frontArm=frontArm;
+   }
+   const legKey=p.frontLeg||null;
+   if(a.frontLeg!==legKey){
+     if(a.legParent&&a.legOrder){
+       for(const child of a.legOrder)a.legParent.append(child);
+       const frontLeg=a.limbs[legKey];if(frontLeg)a.legParent.append(frontLeg);
+     }
+     a.frontLeg=legKey;
+   }
+   let bottom=-Infinity;
+   if(a.bodyBounds){
+     for(const [px,py] of a.bodyBounds)bottom=Math.max(bottom,project(a,p,x,px,py).y);
+   }else{
+     for(const [key,points] of Object.entries(a.bounds)){
+       const offset=project(a,p,x,0,0,key).y;
+       const u=project(a,p,x,1,0,key).y-offset,v=project(a,p,x,0,1,key).y-offset;
+       for(const [px,py] of points)bottom=Math.max(bottom,offset+u*px+v*py);
+     }
+   }
+   const dx=(x-a.base.x)*a.sign/a.scale,dy=(p.y*unit+a.base.y-lift-bottom)/a.scale;
+   write(a.rig,'transform',`translate(${dx} ${dy}) translate(60 163) rotate(${p.lean}) scale(1 ${p.sy}) translate(-60 -163)`);
+   part(a,'arm-r',p.ar,p.er,p.dr);part(a,'arm-l',p.al,p.el,p.dl);part(a,'leg-r',p.lr);part(a,'leg-l',p.ll);
  }
  function frame(entry,ms,reverse=false,{scoring=false,limbMode='mixed',variant=0,stance='karate'}={}){
-  if(done)return;const t=ms/1000,sd=ctxFor(shadow),c=ctxFor(fx);const p=[idle(t,0,stance),idle(t+.52,1,stance)],xs=[center-gap*unit/2,center+gap*unit/2];
-  const end=entry.duration;const phase=2*Math.PI*ms/end;const env=Math.sin(Math.PI*ms/end)**2;const lead=reverse?-1:1;const room=Math.max(0,Math.min(center-gap*unit/2,stage.clientWidth-center-gap*unit/2)/unit-48);const travel=Math.min(35,room);const drift=lead*travel*Math.sin(phase)*env;const close=14*env;for(let i=0;i<2;i++){const sign=actors[i].sign;const stride=Math.sin(phase*2+(i?Math.PI:0))*env;p[i]=idle(0,i,stance);xs[i]+=(drift+sign*close)*unit;p[i].y=-1.4-3*Math.abs(stride);p[i].ar+=3*stride;p[i].al-=3*stride;p[i].er+=4*stride;p[i].el-=4*stride;p[i].lr-=17*stride;p[i].ll-=17*stride;p[i].lean+=6*stride;}
-  if(reduced){for(let i=0;i<2;i++){xs[i]=center+(i?1:-1)*gap*unit/2;p[i]=idle(0,i,stance);pose(actors[i],p[i],xs[i]);ground(actors[i]);}}
+  if(done)return;sd.clearRect(0,0,width,height);if(effectsDrawn){c.clearRect(0,0,width,height);effectsDrawn=false;}
+  const p=[idle(0,0,stance),idle(0,1,stance)],xs=[center-gap*unit/2,center+gap*unit/2];
+  const end=entry.duration;const phase=2*Math.PI*ms/end;const env=Math.sin(Math.PI*ms/end)**2;const lead=reverse?-1:1;const room=Math.max(0,Math.min(center-gap*unit/2,width-center-gap*unit/2)/unit-48);const travel=Math.min(35,room);const drift=lead*travel*Math.sin(phase)*env;const close=14*env;for(let i=0;i<2;i++){const sign=actors[i].sign;const stride=Math.sin(phase*2+(i?Math.PI:0))*env;xs[i]+=(drift+sign*close)*unit;p[i].y=-1.4-3*Math.abs(stride);p[i].ar+=3*stride;p[i].al-=3*stride;p[i].er+=4*stride;p[i].el-=4*stride;p[i].lr-=17*stride;p[i].ll-=17*stride;p[i].lean+=6*stride;}
+  if(reduced){for(let i=0;i<2;i++){xs[i]=center+(i?1:-1)*gap*unit/2;p[i]=idle(0,i,stance);}}
   let active=null;for(const [index,beat] of (reduced?[]:entry.beats).entries()){const [at,move,def,side]=beat,wind=move.startsWith('jump')?320:210,after=scoring?390:230;if(ms>=at-wind&&ms<=at+after){active={at,move,def,i:reverse?1-side:side,wind,after,k:limbFor(entry,index,scoring?'near':limbMode,variant)};break;}}
   if(active){const {at,move,def,i,wind,after,k}=active,j=1-i,A=actors[i],B=actors[j],a=attacks[move],g=guards[def];const q=pulse(ms,at-wind,at,at+after),prep=pulse(ms,at-wind,at-wind*.52,at),react=pulse(ms,at-125,at+25,at+after),key=({'arm-r':'ar','arm-l':'al','leg-r':'lr','leg-l':'ll'})[k];
    const far=k.endsWith('-l'), arm=k.startsWith('arm'), elbow=far?'el':'er',shift=far?'dl':'dr';
@@ -151,25 +241,23 @@ function createSparring(stage,left,right,{reduced=false,onCue=()=>{}}={}){
    p[j].lr=mix(p[j].lr,def==='check'&&far?g[3]:g[2],react);p[j].ll=mix(p[j].ll,def==='check'&&far?g[2]:g[3],react);p[j].lean=mix(p[j].lean,g[4],react);p[j].y+=g[5]*react;
    if(def==='duck'){p[j].sy=1-.27*react;p[j].y+=3*react;xs[j]-=B.sign*8*unit*react;}if(def==='stepBack'||def==='leanBack')xs[j]-=B.sign*17*unit*react;if(def==='hit')xs[j]-=B.sign*42*unit*R(ms,at,at+130)*(1-R(ms,at+150,at+after));
    xs[i]+=A.sign*unit*(18*q-9*prep);xs[j]-=B.sign*unit*13*react;if(arm){p[i].lr+=(far?12:-17)*q;p[i].ll+=(far?-17:12)*q;}else{p[i][far?'lr':'ll']+=12*q;}p[j].lr-=8*react;p[j].ll+=8*react;
-   pose(B,p[j],xs[j]);pose(A,p[i],xs[i]);
-   // Measure actual limbs after their transforms; move attacker into reach smoothly.
-   const limb=A.limbs[k];if(limb){const P=pt(A.elbows[k]||limb,...tip[k]);let T;
-    if(def==='parry'||def==='highGuard'||def==='bodyGuard'){const bk=far?'arm-l':'arm-r',f=B.limbs[bk];T=f?pt(B.elbows[bk]||f,...tip[bk]):pt(B.rig,60,79);}
-    else if(def==='check'){const lk=far?'leg-l':'leg-r';T=B.limbs[lk]?pt(B.limbs[lk],pivot[lk][0],139):pt(B.rig,60,128);}
-    else if(def==='hop')T=pt(B.rig,60,158);
-    else T=pt(B.rig,60,move==='low'||move==='sweep'?141:move==='body'||move==='front'||move==='side'?87:41);
+   // Solve contact from the cached SVG hierarchy before committing any DOM writes.
+   const limb=A.limbs[k];if(limb){const P=project(A,p[i],xs[i],...tip[k],k);let T;
+    if(def==='parry'||def==='highGuard'||def==='bodyGuard'){const bk=far?'arm-l':'arm-r',f=B.limbs[bk];T=f?project(B,p[j],xs[j],...tip[bk],bk):project(B,p[j],xs[j],60,79);}
+    else if(def==='check'){const lk=far?'leg-l':'leg-r';T=B.limbs[lk]?project(B,p[j],xs[j],pivot[lk][0],139,lk):project(B,p[j],xs[j],60,128);}
+    else if(def==='hop')T=project(B,p[j],xs[j],60,158);
+    else T=project(B,p[j],xs[j],60,move==='low'||move==='sweep'?141:move==='body'||move==='front'||move==='side'?87:41);
     const safeGap=def==='duck'||def==='hop'||def==='leanBack'||def==='stepBack'||move==='feint'?24:15;
     const dx=(T.x-P.x)-A.sign*safeGap*unit;
     // Do not drive the attacker through the defender to compensate for short limbs.
     const minGap=['duck','hop','leanBack','stepBack'].includes(def)?100:86;const maxTravel=Math.max(0,Math.abs(xs[j]-xs[i])-minGap*unit);
     xs[i]+=A.sign*Math.min(maxTravel,Math.max(0,dx*A.sign))*q;
-    pose(A,p[i],xs[i]);
-    const F=pt(A.elbows[k]||limb,...tip[k]);
+    const F=project(A,p[i],xs[i],...tip[k],k);
     // Tiny contact indicator for guard contact only; real hits use a different payoff.
     const contact=pulse(ms,at-12,at+17,at+95);
-    if(contact>0&&Math.hypot(T.x-F.x,T.y-F.y)<38*unit&&(scoring||['parry','highGuard','bodyGuard','check'].includes(def))){c.save();c.globalAlpha=contact*(scoring?.95:.45);c.strokeStyle=scoring?'#ffe08a':'#d8f4ff';c.lineWidth=scoring?2.7:1.4;const r=(scoring?15:7)*unit;for(let n=0;n<5;n++){const ang=n*Math.PI*2/5;c.beginPath();c.moveTo(F.x+Math.cos(ang)*r*.35,F.y+Math.sin(ang)*r*.35);c.lineTo(F.x+Math.cos(ang)*r,F.y+Math.sin(ang)*r);c.stroke();}c.restore();}
+    if(contact>0&&Math.hypot(T.x-F.x,T.y-F.y)<38*unit&&(scoring||['parry','highGuard','bodyGuard','check'].includes(def))){effectsDrawn=true;c.save();c.globalAlpha=contact*(scoring?.95:.45);c.strokeStyle=scoring?'#ffe08a':'#d8f4ff';c.lineWidth=scoring?2.7:1.4;const r=(scoring?15:7)*unit;for(let n=0;n<5;n++){const ang=n*Math.PI*2/5;c.beginPath();c.moveTo(F.x+Math.cos(ang)*r*.35,F.y+Math.sin(ang)*r*.35);c.lineTo(F.x+Math.cos(ang)*r,F.y+Math.sin(ang)*r);c.stroke();}c.restore();}
    }
-  } else {for(let i=0;i<2;i++)pose(actors[i],p[i],xs[i]);}
+  }
   // Resolve ground contact on every frame, including takeoff and landing.
   for(let i=0;i<2;i++){
     const a=actors[i];let lift=0;
@@ -177,10 +265,9 @@ function createSparring(stage,left,right,{reduced=false,onCue=()=>{}}={}){
       if(i===active.i&&active.move.startsWith('jump'))lift=(active.move==='jumpKick'?31:25)*unit*q;
       if(i!==active.i&&active.def==='hop')lift=24*unit*pulse(ms,active.at-125,active.at+25,active.at+active.after);
     }
-    ground(a,lift);
+    pose(a,p[i],xs[i],lift);
   }
-  // Static floor projection follows horizontal foot placement, never fighter rotation/jump.
-  for(let i=0;i<2;i++){const a=actors[i];sd.save();sd.globalAlpha=.45;sd.filter='blur(4px)';sd.fillStyle='#000';sd.beginPath();sd.ellipse(xs[i],a.base.y+3,32*unit,4.4*unit,0,0,Math.PI*2);sd.fill();sd.restore();}
+  for(let i=0;i<2;i++)sd.drawImage(shadowStamp,xs[i]-64,actors[i].base.y+3-20);
   if(lastId!==entry.id||lastReverse!==reverse||ms<last){last=-1;lastId=entry.id;lastReverse=reverse;}
   for(const [at,move,def] of entry.beats){if(last<at-65&&ms>=at-65)onCue('whoosh');if(last<at&&ms>=at){if(scoring)onCue('hit');else if(['parry','highGuard','bodyGuard','check'].includes(def)&&move!=='feint')onCue('guard');}}last=ms;
  }

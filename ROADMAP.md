@@ -20,3 +20,7 @@ The CPU fallback design uses the existing local CPU gameplay engine, random gues
 ### 0.2.94 presentation acceptance
 
 The owner confirmed that the 0.2.93 animation integration progressed smoothly in play and reported FF-088 through FF-093. The 0.2.94 changes address the presentation issues and add diagnostics for the reported late input. Repeat the focused Android presentation and gesture checks described in HANDOFF.md. Physical audio, mobile performance under camera load and the remaining crossplay gates stay open.
+
+### 0.2.95 camera performance and audio acceptance
+
+Browser profiling identified synchronous SVG layout work in the older sparring renderer. Measure enabled and disabled sparring against the pre-sparring build on physical Android using the match diagnostic export. Close the camera and memory acceptance gates with repeated complete matches. The owner can audition the existing announcers on staging. FF-089 announcement graphics and the dedicated Announcement Review Studio are a separate Animation Agent delivery, pending owner approval. Human recordings for the missing RPS and combat phrases remain a separate approval item.

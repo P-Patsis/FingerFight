@@ -180,3 +180,7 @@ Staging integrates the approved V9 sparring and V1 Finger Guess packages. The AP
 ## 0.2.94 combat presentation
 
 Midnight Express uses the shared menu exchange poses with train roof traversal. The existing acquisition schedule drives the Finger Fight introduction and the start of live sparring. Match fighters share a viewport-dependent size and the same sole-aligned rig across presentation controllers. Camera feedback separates current observations, retained selections, committed input and camera faults.
+
+## 0.2.95 camera-priority combat presentation
+
+The paired sparring renderer uses cached SVG geometry and adapts decorative cadence to browser and camera workload. Midnight Express uses the shared decorative knockout and challenger lifecycle while fitting motion to the moving wagons. Recorded announcer cues use a bounded event queue and the existing graphics. FF-089 visual design and Announcement Review Studio development are deferred to the Animation Agent for owner approval.
