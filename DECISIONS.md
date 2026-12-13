@@ -676,3 +676,11 @@ Use the same synthetic observation for recognition and capture in the engineerin
 Use screen scrolling when multiplayer notices exceed the menu height. Keep the vertical spacing of the primary actions in one grid and reserve the Create button's raised edge within its row. Contain the Hand Appearance layout at the panel, constrain the identity text, and keep the action controls intrinsic. Align results cards beyond the sticky identity and fade. Standalone RPS replay labels refer to round numbers.
 
 Treat a signalling failure, an unaccepted lobby join, and the loss of an established data channel as separate events. Keep recovery eligibility intact after an inconclusive rejoin failure. Player-facing text describes the available action and the redacted trace keeps the technical category.
+
+## 0.2.92 menu and live RPS presentation
+
+Keep the title fighters decorative during room-code entry. Use the visible viewport change while the input is focused to hide the duel and pause its animation. Keep input focus and scrolling under normal browser control.
+
+Use the existing train painting's roof coordinates, including its mirrored repeat and cover crop. The menu fighters cross each painted gap on a continuous jump and defer reversal until grounded. Keep this movement in the Midnight Express menu.
+
+Keep gesture observation, accepted selection and committed input visually distinct. In standalone real-time RPS, Rock, Paper and Scissors divide the existing acquisition interval into thirds. Shoot is tied to the deadline used by both clients. Use existing effects because the approved voice recordings do not include the four callouts. Preserve the networking and recognition flow, embedded Lightning and Finger Fight timers.

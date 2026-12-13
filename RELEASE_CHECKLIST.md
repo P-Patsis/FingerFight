@@ -95,3 +95,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - Final regressions passed 555 application, 73 backend, and 20 animation tests. The bounded four-match rerun passed 4/4 with zero TURN credentials or photographic payloads. The initial 20-match report remains available with its harness failures and cleanup notes.
 
 - 0.2.91 is staged at `9ad57d7`. The signed staging APK is version code 102 and verified with the existing v2 signer. Repeat Android acceptance for remote puppet poses, carousel captions, Final Strike spectator playback, and a Finger Fight interruption during camera preparation.
+
+- Owner accepted physical 0.2.91 Finger Fight preparation reconnection, correct remote RPS puppets during live reveals and in Results, a complete Android RPS match, and Bubble Trouble Final Strike playback.

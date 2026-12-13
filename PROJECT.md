@@ -166,3 +166,7 @@ Staging 0.2.89 serves `eb51fb2`. Signed Android staging APK version code 100 is 
 ## 0.2.91 staging
 
 The engineering opponent uses one synthetic hand observation for recognition and puppet capture. Its Final Strike modes exercise the normal camera challenge. Private room feedback distinguishes signalling problems, an interrupted link, and an inconclusive rejoin. The Arena toolbar, primary menu spacing, Hand Appearance sizing, navigation reachability and results carousel were corrected from the physical playtest findings.
+
+## 0.2.92 staging
+
+The title illustration stays below menu controls and pauses while the room-code input is focused and the visible viewport is reduced. Midnight Express projects the existing painted wagon roofs into the moving menu scene. Camera feedback emphasises the current observation and labels retained input separately. Standalone live RPS draws its rhythmic calls from the existing acquisition deadline and uses the effects mixer.

@@ -95,6 +95,8 @@ async function client({interactive=false}={}){
 
   let source=await readFile(resolve(appRoot,'js/main.js'),'utf8');
   source=source.replace(/from '([.]\/[^']+)'/g,(_,file)=>"from '"+appModule(file)+"'");
+  if(!interactive&&side==='guest'&&process.env.FF_LEGACY_RPS_UI==='1')
+    source=source.replace('presentStandaloneRps(beat);','void beat;');
   if(!interactive){
     let clock=Date.now();
     Date.now=()=>clock;
@@ -177,6 +179,7 @@ async function campaign(){
   let expiration, signallingOnly;
   const reloadSide=process.env.FF_RELOAD_SIDE;
   const lightning=process.env.FF_LIGHTNING==='1';
+  const standalone=process.env.FF_STANDALONE_RPS;
   const emoteChecks=process.env.FF_EMOTES==='1';
   let lightningResults=[];
   const reloadPhase=process.env.FF_RELOAD_PHASE||'result';
@@ -250,13 +253,50 @@ async function campaign(){
           rematches++;
         }
         if(inject&&dropPhase==='lobby')await interrupt(index,0,dropPhase);
-        await host('rules',{lightning,disabled:process.env.FF_RPS_DISABLED==='1'});
+        await host('rules',{lightning,standalone,disabled:process.env.FF_RPS_DISABLED==='1'});
         await wait(s=>s.every(x=>x.hits===1),'rules synchronised');
         if(inject&&dropPhase==='intro')await guest('drop-camera-ready');
         await guest('ready');
         await host('ready');
         await wait(s=>s.every(x=>x.screen==='game'),'match start');
         let wins=0;
+        if(standalone){
+          const words=['ROCK','PAPER','SCISSORS'];
+          const oldUi=process.env.FF_LEGACY_RPS_UI==='1';
+          for(let n=1;n<=2;n++){
+            await tick(n===1?300:4000);
+            const armed=s=>s[0].armed&&s.every(x=>x.n===n&&x.start);
+            let peers=await wait(armed,'standalone RPS cameras armed');
+            if(inject&&n===2){
+              const oldTicket=peers[0].ticket;
+              await interrupt(index,n,'standalone RPS camera countdown');
+              await tick(1505);
+              peers=await wait(s=>armed(s)&&s.every(x=>x.ticket!==oldTicket),'standalone RPS cameras rearmed');
+            }
+            assert.equal(peers[0].ticket,peers[1].ticket);
+            const duration=(standalone==='fixed'?5:n===1?4:standalone==='b'?2:3)*1000;
+            assert.ok(peers.every(p=>p.expires-p.start===duration));
+            assert.ok(Math.abs(peers[0].expires-peers[1].expires)<150);
+            const startAt=Math.max(...peers.map(x=>x.start));
+            for(const [beat,word] of words.entries()){
+              const target=startAt+Math.ceil(duration*beat/3)+5;
+              await tick(Math.max(0,target-time));
+              const states=await all('state');
+              assert.deepEqual(states.map(x=>x.cue),[word,oldUi?'':word]);
+              assert.ok(states.every(x=>!x.lightning.revealed));
+            }
+            await host('rps',{value:'rock'});
+            await guest('rps',{value:n===1?'rock':'scissors'});
+            await tick(Math.max(...peers.map(x=>x.expires))-time);
+            const shot=await all('state');
+            assert.deepEqual(shot.map(x=>x.cue),['SHOOT!',oldUi?'':'SHOOT!']);
+            const resolved=await wait(s=>s.every(x=>x.phase==='result'&&x.ack),'standalone committed result');
+            assert.deepEqual(resolved[0].health,resolved[1].health);
+            assert.equal(resolved[0].winner,resolved[1].winner);
+            assert.equal(resolved[0].winner,n===1?null:'host');
+          }
+          wins=1;
+        }
         if(lightning){
           const advanceToOpen=async(n,delay)=>{
             await tick(delay);
@@ -318,7 +358,7 @@ async function campaign(){
           }
           wins=1;
         }
-        for(let n=1;!lightning&&n<=(missedFirst?2:1);n++){
+        for(let n=1;!lightning&&!standalone&&n<=(missedFirst?2:1);n++){
           await tick(n===1?300:2600);
           const cameraStarted=s=>s[0].armed&&s.every(x=>x.n===n&&x.start);
           let prepared;
@@ -415,7 +455,7 @@ async function campaign(){
         }
         if(expiration)break;
         assert.equal(wins,1);
-        await tick(lightning?3500:2550);
+        await tick(lightning||standalone?6500:2550);
         await tick(2900);
         const result=await wait(s=>s.every(x=>x.screen==='over'),'results');
         if(process.env.FF_CHECKPOINT_CHECK==='1'&&index===0){

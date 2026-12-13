@@ -118,3 +118,9 @@ export function confirmRpsChange(previous, pending, reading, at){
     return {value,pending:null};
   return {value:null,pending:{value,at}};
 }
+
+// The first three beats divide acquisition; Shoot is the deadline itself.
+export function standaloneRpsBeat(remainingMs,durationMs){
+  if(remainingMs<=0)return 3;
+  return Math.max(0,Math.min(2,Math.floor((durationMs-remainingMs)*3/durationMs)));
+}

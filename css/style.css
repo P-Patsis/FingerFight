@@ -2842,3 +2842,54 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 .cg-col {max-inline-size:calc(var(--replay-lane,100vw) - 20px);scroll-snap-align:start;}
 .cg-col .cg-n {height:auto;min-height:18px;overflow-wrap:anywhere;}
 .cg-col .cg-cap {overflow-wrap:anywhere;}
+
+/* Keep the illustration under the controls and suspend it during code entry. */
+#menu > .menu-duel {z-index:0;}
+#menu.menu-keyboard > .menu-duel {visibility:hidden;}
+#menu.menu-keyboard > .menu-duel * {animation-play-state:paused;}
+.menu-duel[data-arena="5"] :is(.menu-fighter,.menu-foe) .fsvg {transform:scaleX(var(--train-facing,1));}
+.menu-duel[data-arena="5"] :is(.menu-fighter,.menu-foe).wagon-jump .leg-r {transform:rotate(-48deg);}
+.menu-duel[data-arena="5"] :is(.menu-fighter,.menu-foe).wagon-jump .leg-l {transform:rotate(28deg);}
+.menu-duel[data-arena="5"] :is(.menu-fighter,.menu-foe).wagon-jump .arm-r {transform:rotate(-38deg);}
+
+#game .camera-status-strip,.practice-camera-status {
+  max-width:min(74%,calc(100% - 42px));padding:4px 7px;
+  background:#160f21df;font:700 clamp(14px,3.9vw,17px)/1.12 system-ui;
+}
+#game .camera-status-strip #camCaption {font:inherit;}
+#game .camera-status-strip :is(#liveCount,#camCaption),.practice-camera-status strong {overflow-wrap:anywhere;}
+#game .camera-status-strip [data-kind="count"] #liveCount,.practice-camera-status[data-kind="count"] strong {
+  font:900 clamp(24px,7.4vw,32px)/1 system-ui;
+}
+#game .camera-status-strip [data-kind="gesture"] #liveCount,.practice-camera-status[data-kind="gesture"] strong {
+  font:900 clamp(18px,5.6vw,24px)/1.05 system-ui;
+}
+#game .camera-status-strip #liveCountLabel,.practice-camera-status small {font:650 11px/1.2 system-ui;color:#f5e4cd;}
+#game .locked-input-status {font-size:14px;}
+.practice-camera-status {
+  position:absolute;inset:4px auto auto 4px;display:grid;gap:2px;
+  border-radius:5px;color:#ffce87;pointer-events:none;
+}
+.practice-camera-status[data-state="found"] {color:#b4f5c7;}
+.practice-camera-status small:empty {display:none;}
+#game .standalone-rps-clock #timerNum {visibility:hidden;}
+
+
+@media (prefers-reduced-motion:no-preference) {
+  .menu-duel[data-arena="5"] .wagon-run .leg-r {animation:ground-leg .56s linear infinite;}
+  .menu-duel[data-arena="5"] .wagon-run .leg-l {animation:ground-leg .56s -.28s linear infinite;}
+}
+#rpsCallout {
+  position:absolute;z-index:11;inset:26% 4% auto;display:grid;justify-items:center;
+  pointer-events:none;text-align:center;
+}
+#rpsCallout b {
+  padding:.08em .25em;border-radius:.2em;background:#190d28cc;color:#fff0b4;
+  text-shadow:0 2px #743014,0 0 12px #ff884a;
+  font:900 clamp(25px,8vw,53px)/1.1 var(--display);letter-spacing:.065em;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #rpsCallout b {animation:rps-callout-beat .23s ease-out both;}
+}
+@keyframes rps-callout-beat {from{opacity:.42;scale:.82;}to{opacity:1;scale:1;}}
+body:has(#menu.menu-keyboard:not([hidden])) #titleScenery .painted-track {animation-play-state:paused;}

@@ -52,7 +52,7 @@ process.on('message',async({id,action,data})=>{
       case 'create':await $('createBtn').onclick();break;
       case 'join':$('codeInput').value=data.code;await $('joinBtn').onclick();break;
       case 'accept':$('acceptBtn').onclick();break;
-      case 'rules':settings=normalizeSettings({...settings,hits:1,seconds:3,adaptiveTimer:false,...(data.lightning?{quickRounds:true,lightning:!data.disabled}:{})});send({t:'settings',settings});break;
+      case 'rules':settings=normalizeSettings({...settings,hits:1,seconds:3,adaptiveTimer:false,...(data.standalone?{gameMode:'rps',rpsTiming:data.standalone,seconds:5}:data.lightning?{quickRounds:true,lightning:!data.disabled}:{})});send({t:'settings',settings});break;
       case 'ready':await $('startBtn').onclick();break;
       case 'again':$('againBtn').onclick();break;
       case 'checkpoint':
@@ -94,7 +94,7 @@ process.on('message',async({id,action,data})=>{
         side:harnessSide,screen:currentScreen,open:!!link?.open,signal:!!link?.peer?.open,grace:!!link?.grace,
         code:roomCodeRaw,pendingGuest:!!pendingGuest,opponents:!!names.host&&!!names.guest,hits:settings.hits,
         n:round?.n,ticket:round?.ticket,phase:round?.phase,start:round?.startsAt,armed:round?.peerArmed,ack:round?.inputAcknowledged,winner:game?.winner,
-        health:game?.health,rounds:scoreRounds,history:fightLog.length,skins:fightLog.map(h=>h.lightning?[h.players.host.picture?.skin,h.players.guest.picture?.skin]:[h.reveal.skin,h.guessMsg.skin]),
+        cue:$('rpsCallout').firstElementChild?.textContent??'',expires:round?.endsAt,seconds:round?.seconds,health:game?.health,rounds:scoreRounds,history:fightLog.length,skins:fightLog.map(h=>h.lightning?[h.players.host.picture?.skin,h.players.guest.picture?.skin]:[h.reveal.skin,h.guessMsg.skin]),
         lightning:round?.rps?{local:round.rps.capture?.value,revealed:!!round.rps.remote}:null,
         lightningResult:fightLog.find(h=>h.lightning)?.result,regularRound:game?.round,limit:curMax(),
         recoveryStages:matchDiagnostics.filter(x=>x.event.startsWith('reconnect-')).slice(-14).map(({event,wallMs,reason,state})=>({event,wallMs,reason,state})),

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RPS, classifyRps, lightningBefore, observeRps, stableRps, resolveRps, rpsDigest } from '../js/lightning-round.js';
-import { applyResult,newGame,normalizeSettings,pointerFor } from '../js/logic.js';
+import { RPS, classifyRps, lightningBefore, observeRps, stableRps, resolveRps, rpsDigest, standaloneRpsBeat } from '../js/lightning-round.js';
+import { applyResult,newGame,normalizeSettings,pointerFor,standaloneRpsSeconds } from '../js/logic.js';
 import { makeHand,ALL,FAN } from './helpers.js';
 
 const winners=[[null,'guest','host'],['host',null,'guest'],['guest','host',null]];
@@ -132,4 +132,19 @@ test('valid replacement survives one ambiguous read and a mobile inference gap',
  const unclear=confirmRpsChange('rock',first.pending,{value:null},100);
  assert.equal(confirmRpsChange('rock',unclear.pending,{value:'paper',confidence:1},230).value,'paper');
  assert.equal(confirmRpsChange('rock',null,{value:'scissors',confidence:.93},230).value,'scissors');
+});
+
+test('standalone RPS beats follow every configured timer and Shoot is exactly the deadline',()=>{
+  for(const settings of [
+    {rpsTiming:'a',seconds:8},{rpsTiming:'b',seconds:8},
+    ...[3,4,7,12,20].map(seconds=>({rpsTiming:'fixed',seconds})),
+  ])for(const n of [1,2,5]){
+    const duration=standaloneRpsSeconds(settings,n)*1000;
+    assert.equal(standaloneRpsBeat(duration,duration),0);
+    assert.equal(standaloneRpsBeat(Math.floor(duration*2/3),duration),1);
+    assert.equal(standaloneRpsBeat(Math.floor(duration/3),duration),2);
+    assert.equal(standaloneRpsBeat(1,duration),2);
+    assert.equal(standaloneRpsBeat(0,duration),3);
+    assert.equal(standaloneRpsBeat(-50,duration),3);
+  }
 });
