@@ -684,3 +684,11 @@ Keep the title fighters decorative during room-code entry. Use the visible viewp
 Use the existing train painting's roof coordinates, including its mirrored repeat and cover crop. The menu fighters cross each painted gap on a continuous jump and defer reversal until grounded. Keep this movement in the Midnight Express menu.
 
 Keep gesture observation, accepted selection and committed input visually distinct. In standalone real-time RPS, Rock, Paper and Scissors divide the existing acquisition interval into thirds. Shoot is tied to the deadline used by both clients. Use existing effects because the approved voice recordings do not include the four callouts. Preserve the networking and recognition flow, embedded Lightning and Finger Fight timers.
+
+## 0.2.93 paired combat
+
+- Use the V9 sparring payload from `FingerFight_Sparring_Integration_Package_V9-2.zip`. Sparring keeps the catalogue's stable IDs and six stances. The optional ambient cue hook is muted in matches to keep acquisition and announcer audio clear.
+- Use the 12 correct-guess attacks and eight incorrect-guess defensive exchanges from `FingerFight_Finger_Guess_Integration_V1.zip`. The guesser initiates either exchange. The pointer defends against a miss. The animation uses the already resolved result and announces one scoring event even when a combo has several choreography contacts.
+- A staging-only capability gates the paired presentation for live peers. Catalogue rotation uses the shared match identifier and the number of preceding confirmed outcomes of that kind. Stance and limb variant derive from the round ticket. Sparring is seeded per ticket with local packet receipt as its initial time reference. Decorative frames use no gameplay messages.
+- A single animation owner disables normal fighter animation styles while drawing the approved transforms. Cleanup restores existing SVG nodes, order, attributes, canvas layers and actor styles. A short position recovery from ambient sparring overlaps the opening frames of the resolved choreography. On interruption an already resolved hit still displays its updated health.
+- V1 effects use the existing master and effects buses and stop with their owner. The imported module has no recorded audio dependencies. Piano Drop V5 and Ghost Hand Slap remain Studio-only.

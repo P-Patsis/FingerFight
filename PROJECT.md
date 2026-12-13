@@ -170,3 +170,9 @@ The engineering opponent uses one synthetic hand observation for recognition and
 ## 0.2.92 staging
 
 The title illustration stays below menu controls and pauses while the room-code input is focused and the visible viewport is reduced. Midnight Express projects the existing painted wagon roofs into the moving menu scene. Camera feedback emphasises the current observation and labels retained input separately. Standalone live RPS draws its rhythmic calls from the existing acquisition deadline and uses the effects mixer.
+
+## 0.2.93 final combat presentation
+
+Staging integrates the approved V9 sparring and V1 Finger Guess packages. The API and peer-driven gameplay continue to resolve rounds as before. Both staging peers derive presentation choices from existing shared state. A peer missing the paired-combat capability uses the established legacy presentation.
+
+[Master roadmap](ROADMAP.md) tracks implementation, verification and physical release acceptance separately.

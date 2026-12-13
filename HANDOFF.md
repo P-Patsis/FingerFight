@@ -524,3 +524,69 @@ Camera feedback uses a large tracked number or gesture, a smaller retained-selec
 Regression passed 560 application, 73 backend, 20 approved animation, and 21 focused timing and terrain tests. Four native two-client runs verified pacing A, pacing B, and a five-second fixed timer. They covered an older countdown UI, replacement while camera start was armed, and a disconnect during Paper. The two peers agreed on deadlines and results. No gesture was disclosed during acquisition. Rendered evidence and the native run summary are in `/sdcard/Download/FingerFight-0.2.92/`.
 
 Firefox rendered wagon crossings by both fighters in both directions, with 30–42 CSS px of measured clearance in the captured samples. Camera measurements at 320, 360, 390 and 430 CSS px were 24–32 px for numbers and 18–24 px for gesture names. The strip stayed within its frame and the switch remained accessible. The evidence includes the four RPS callouts. The software-keyboard fixture held layout at 810 px while supplying visible viewport heights of 810, 500 and 810 px. Input retained focus and the duel hid and restored. A headless native browser attempt did not change its visual viewport independently, and the Android device bridge listed no attached handset. A physical Android IME retest remains pending. The evidence is also stored locally under `.git/playtest-reports/0.2.92/`.
+
+## 0.2.93 Package A checkpoint
+
+Integrated the owner-approved V9 idle sparring renderer and 22 exchanges into the staging match controller and Animation Review Studio. On compatible peers the draw sequence and stance derive from the existing round ticket. Paused, resolved, terminal and exiting gameplay releases the rig. Reduced-motion settings retain the existing stationary presentation. Verified archive integrity and 19 seeded two-cycle catalogue runs for coverage, repeat avoidance and deterministic selection. This archive supplies no standalone test runner. The rendered and physical acceptance gates remain open at this checkpoint.
+
+## 0.2.93 Package B checkpoint
+
+Integrated the approved Finger Guess catalogue into resolved staging Finger Fight rounds and the Animation Review Studio. Uses the existing peer phase and capability flow. Correct guesses animate the guesser hitting the pointer, misses animate the pointer defending, and unavailable inputs use the existing path. The active owner is cancelled on pause, reconnect, exit, round replacement and when the clip ends. The approved V1 cue recipe uses the effects mixer and scene-scoped cleanup. The results carousel records the executed mounted clip. The seven supplied Finger Guess tests passed. See the approved inventory below and ROADMAP.md for physical acceptance and the remaining release gates.
+
+### Approved archive provenance
+
+| Archive | SHA-256 |
+| --- | --- |
+| FingerFight_Sparring_Integration_Package_V9-2.zip | `0866bdce130b47d90546b0aa956cd07b3b1e293f7b7c2b992be78db68fd9fc22` |
+| FingerFight_Finger_Guess_Integration_V1.zip | `3c1f155c762c750eb82917b74a26bc40b8a3d5619b1aa84416df811b58db94f8` |
+
+Both the ZIP integrity checks and the included SHA-256 manifests passed. Both archives were loaded from Android Downloads and extracted separately outside the checkout.
+
+### Approved inventory
+
+The V9 renderer keeps the historical `-v4` sparring IDs. The six stance families are Boxing, Karate, Muay Thai, Taekwondo, Kickboxing and Kung Fu.
+
+| Pool | Stable ID | Animation |
+| --- | --- | --- |
+| Idle sparring | `spar-jab-parry-v4` | Jab & parry |
+| Idle sparring | `spar-cross-high-guard-v4` | Cross & high guard |
+| Idle sparring | `spar-hook-duck-v4` | Hook & duck |
+| Idle sparring | `spar-body-block-v4` | Body punch & elbow block |
+| Idle sparring | `spar-uppercut-slip-v4` | Uppercut & backward slip |
+| Idle sparring | `spar-double-jab-v4` | Double jab & double parry |
+| Idle sparring | `spar-jab-cross-v4` | Jab–cross & alternating guard |
+| Idle sparring | `spar-counter-cross-v4` | Jab, parry & counter-cross |
+| Idle sparring | `spar-front-kick-v4` | Front kick & forearm block |
+| Idle sparring | `spar-roundhouse-v4` | Roundhouse & high block |
+| Idle sparring | `spar-low-kick-v4` | Low kick & leg check |
+| Idle sparring | `spar-side-kick-v4` | Side kick & step back |
+| Idle sparring | `spar-sweep-hop-v4` | Sweep & hop over |
+| Idle sparring | `spar-kick-counter-v4` | Kick, block & counter jab |
+| Idle sparring | `spar-jump-punch-v4` | Jump punch & slip |
+| Idle sparring | `spar-jump-kick-v4` | Jump kick & raised guard |
+| Idle sparring | `spar-hop-counter-v4` | Low sweep, hop & return kick |
+| Idle sparring | `spar-feint-v4` | High feint & low block |
+| Idle sparring | `spar-triple-v4` | Jab, body punch & kick |
+| Idle sparring | `spar-mutual-v4` | Alternating three-strike spar |
+| Idle sparring | `spar-four-limb-flow-v4` | Four-limb flow · jab, cross, front, round |
+| Idle sparring | `spar-switch-kick-v4` | Switch kick & return punch |
+| Finger Fight hit | `guess-a01-v1` | Power Cross |
+| Finger Fight hit | `guess-a02-v1` | Double Trouble |
+| Finger Fight hit | `guess-a03-v1` | Uppercut |
+| Finger Fight hit | `guess-a04-v1` | Body Blow |
+| Finger Fight hit | `guess-a05-v1` | Hook Combo |
+| Finger Fight hit | `guess-a06-v1` | Front Kick |
+| Finger Fight hit | `guess-a07-v1` | Roundhouse Kick |
+| Finger Fight hit | `guess-a08-v1` | Low Sweep |
+| Finger Fight hit | `guess-a09-v1` | Flying Kick |
+| Finger Fight hit | `guess-a10-v1` | Superman Punch |
+| Finger Fight hit | `guess-a11-v1` | Tornado Kick |
+| Finger Fight hit | `guess-a12-v1` | Martial Arts Combo |
+| Finger Fight block | `guess-d01-v1` | Cross Guard |
+| Finger Fight block | `guess-d02-v1` | Parry |
+| Finger Fight block | `guess-d03-v1` | Duck & Miss |
+| Finger Fight block | `guess-d04-v1` | Matrix Dodge |
+| Finger Fight block | `guess-d05-v1` | Kick Catch |
+| Finger Fight block | `guess-d06-v1` | Leg Check |
+| Finger Fight block | `guess-d07-v1` | Sweep Escape |
+| Finger Fight block | `guess-d08-v1` | Perfect Defence |

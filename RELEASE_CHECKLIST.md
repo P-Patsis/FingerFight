@@ -1,6 +1,6 @@
 # Finger Fight release checklist
 
-Publisher: Phoenix Padzler Labs. Initial release: free, with no ads or in-app purchases. Google Play identity verification is pending per the owner.
+Publisher: Phoenix Padzler Labs. The game is planned as free, with rewarded cosmetic ads and results-screen banner advertising. Active gameplay remains ad-free. Google Play identity verification is pending per the owner.
 
 | Phase | Status | Evidence or gate |
 | --- | --- | --- |
@@ -99,3 +99,9 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - Owner accepted physical 0.2.91 Finger Fight preparation reconnection, correct remote RPS puppets during live reveals and in Results, a complete Android RPS match, and Bubble Trouble Final Strike playback.
 
 - 0.2.92 staging source `16e7f19` passed the full suites and staging smoke. Signed Android staging version code 103 was verified. Confirm the Android software keyboard and audible RPS effects on device. Preserve the accepted 0.2.91 multiplayer results.
+
+## Current release decisions
+
+- The peer-driven multiplayer architecture is retained. CPU fallback is a later local gameplay package. CPU difficulty levels, artificial online rankings and fake registered human accounts are outside the approved design.
+- Advertising and consent have their own acceptance gate in ROADMAP.md. Planned placements are rewarded cosmetic ads and a results-screen banner. Active gameplay remains ad-free.
+- 0.2.93 adds approved live sparring and Finger Guess presentation in staging. Physical acceptance remains open for hit and block choreography, outfit compatibility, limb and prop attachment, rematches, reconnection, and audible offline effects under Android mute and volume controls.

@@ -1,0 +1,18 @@
+# Finger Fight master roadmap
+
+The release evidence and historical acceptance gates remain in RELEASE_CHECKLIST.md. Automated verification, physical acceptance, and implementation are tracked separately.
+
+| Package | Implemented or verified | Outstanding |
+| --- | --- | --- |
+| A. Final combat animation integration | RPS signatures, Lightning expansion and Final Strike already run in staging. The owner accepted Android Final Strike playback in 0.2.91. | Verify the 0.2.93 paired combat packages on physical Android, including transitions, audio, cosmetics and reconnect. Piano Drop V5 and Ghost Hand Slap retain their Studio-only acceptance gates. |
+| B. Multiplayer completion | The existing peer-driven architecture remains. The automated 20-match campaign and 0.2.91 physical Finger Fight reconnection, full matches and remote RPS puppets passed. | Obtain owner approval for a bounded staging random matchmaking and TURN window. Run the four-account random matchmaking campaign. Add the separate local CPU fallback for searches without compatible human opponents. Verify physical rematches, invitations, notifications, network switching, background recovery and rejoining. Clean remaining staging fixtures using authorized deletion. |
+| C. Announcer and audio | There is an existing announcer and effects mixer. | Confirm announcer playback, levels and synchronization on device. Complete physical audio acceptance, including offline effects and audible RPS callouts. |
+| D. Gameplay feature freeze | Existing rules and modes remain authoritative. | Close gameplay acceptance issues and record the freeze before release preparation. |
+| E. Security, privacy, moderation and infrastructure | Existing privacy model and staging verification are recorded in the release checklist. | Complete the moderation, account handling, abuse controls, privacy and infrastructure acceptance gates. |
+| F. Physical crossplay | Android multiplayer passed the specific 0.2.91 scenarios above. | Complete physical Android, desktop and iOS crossplay and device coverage. |
+| G. Website, domain, legal and deletion | Publisher is Phoenix Padzler Labs. | Complete public website and domain, legal documents and account deletion verification. |
+| H. Advertising and consent | Owner direction is rewarded cosmetic ads and a results-screen banner. | Implement ads and consent under a separate assignment. Active gameplay remains ad-free. |
+| I. Play release preparation | Signed staging APKs are used for testing. | Complete production Android signing and AAB, Google Play listing, identity verification and closed testing. |
+| J. Publication and maintenance | Staging and production are separate. | Obtain release approval, publish, and establish monitoring and maintenance. |
+
+The CPU fallback design uses the existing local CPU gameplay engine, random guesses, randomized appearance, name and personality, and no backend gameplay or TURN traffic. The search duration remains subject to owner confirmation. CPU difficulty levels, artificial online rankings and fake registered human accounts are outside the approved design.

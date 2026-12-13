@@ -1,0 +1,2 @@
+# Audio provenance
+No new recorded audio files were used or are required. All normal combat cues use the project's existing Web Audio `sfx` synthesizer (`noise` and `hit`) with the exact recipe extracted into `src/combat-audio.mjs`. Arena music and other inherited engine assets embedded in the review HTML are reference-only; retain existing game assets and licensing records, do not redistribute them separately or infer new licence grants from this package. No external URLs or new downloads needed for attack cues.

@@ -77,6 +77,21 @@ let voice=Object.hasOwn(VOICES,load('ff-voice'))?load('ff-voice'):'dragon';
 let voiceSource=null,voiceSerial=0,practicePaused=false;
 const voiceCache=new Map();
 const playing=new Set();
+let effectScope;
+export function createEffectScope(){
+  const owned=new Set();
+  return {
+    play(cue){
+      const previous=effectScope;
+      effectScope=owned;
+      try{cue();}finally{effectScope=previous;}
+    },
+    stop(){
+      for(const node of owned){try{node.stop();}catch{/* ended */}}
+      owned.clear();
+    },
+  };
+}
 function stopEffects(){
   for(const node of playing){try{node.stop();}catch{/* ended */}}
   playing.clear();
@@ -190,8 +205,9 @@ export const sfx = {
     if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(musical?musicBus:sfxBus); o.start(t); o.stop(t + dur + 0.02);
-    playing.add(o);audioTrace(channel,'tone','scheduled-on-bus');
-    o.onended = () => { playing.delete(o);try { o.disconnect(); g.disconnect(); } catch { /* already gone */ } };
+    const scope=musical?null:effectScope;
+    playing.add(o);scope?.add(o);audioTrace(channel,'tone','scheduled-on-bus');
+    o.onended = () => { playing.delete(o);scope?.delete(o);try { o.disconnect(); g.disconnect(); } catch { /* already gone */ } };
   },
   /** A burst of filtered noise (impacts, whooshes). */
   noise(dur = 0.12, vol = 0.15, freq = 1200, q = 0.8, type = 'bandpass', sweepTo = null, delay = 0) {
@@ -208,8 +224,9 @@ export const sfx = {
     if (sweepTo) f.frequency.exponentialRampToValueAtTime(Math.max(20, sweepTo), t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f).connect(g).connect(sfxBus); s.start(t); s.stop(t + dur + 0.02);
-    playing.add(s);audioTrace('effects','noise','scheduled-on-bus');
-    s.onended = () => { playing.delete(s);try { s.disconnect(); f.disconnect(); g.disconnect(); } catch { /* already gone */ } };
+    const scope=effectScope;
+    playing.add(s);scope?.add(s);audioTrace('effects','noise','scheduled-on-bus');
+    s.onended = () => { playing.delete(s);scope?.delete(s);try { s.disconnect(); f.disconnect(); g.disconnect(); } catch { /* already gone */ } };
   },
 
   // ---- the effects the game uses

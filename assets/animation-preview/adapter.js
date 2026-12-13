@@ -32,6 +32,29 @@ deadlines.schedule=(fn,ms)=>studioClock?studioSchedule(fn,ms,false,[]):studioOld
 deadlines.cancel=id=>typeof id==='symbol'?studioTimers.delete(id):studioOldCancel(id);
 deadlines.now=()=>studioClock?.now??studioOldNow();
 
+function studioSparring(entry,side){
+  const rig=mountSparring($('matchStage'),$('bottomFighter'),$('topFighter'),{});
+  const next=entry?null:createSparringSequence(42);
+  const draw=()=>{
+    const shot=entry?{entry,elapsed:studioClock.now,reverse:side==='guest',variant:0,stance:'karate'}:next(studioClock.now);
+    rig.frame(shot.entry,shot.elapsed,shot.reverse,{variant:shot.variant,stance:shot.stance});
+  };
+  studioCleanup=()=>rig.cancel();
+  draw();setInterval(draw,16);
+}
+for(const entry of sparringCatalogue)studioItem('Idle sparring',entry.id,entry.name,entry.duration,side=>studioSparring(entry,side));
+studioItem('Idle sparring','sparring-automatic-v9','Automatic sparring sequence',24000,side=>studioSparring(null,side));
+for(const entry of fingerGuessCatalogue){
+  const category=entry.category==='Successful Attacks'?'Finger Fight hits':'Finger Fight blocks';
+  studioItem(category,entry.id,entry.name,entry.duration,side=>{
+    const {winner,loser}=studioRun.options;
+    const looks={[side]:fighterPreset(FIGHTER_PRESETS[winner]),[other(side)]:fighterPreset(FIGHTER_PRESETS[loser])};
+    const rig=mountGuessPresentation(entry,side,{stance:'karate',variant:0,looks});
+    studioCleanup=()=>rig.cancel();
+    const draw=()=>rig.frame(studioClock.now);
+    draw();setInterval(draw,16);
+  });
+}
 studioItem('Standard combat','idle','Idle',2800,()=>{for(const side of ['host','guest'])fighterEl(side).classList.add('idle');});
 for(const [i,[name,right,left,leg,lift,lean]] of menuMoves.entries()){
   studioItem('Standard combat','spar-'+i,name,3300,winner=>{
