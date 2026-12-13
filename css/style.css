@@ -2902,6 +2902,8 @@ body:has(#menu.menu-keyboard:not([hidden])) #titleScenery .painted-track {animat
 #game:has(#mid:is([data-phase="intro"],[data-phase="tracking"])) #matchStage #banner:is(.round-start,.round-objective,.round-fight) {
   display:flex;inset:4% 4% auto;min-height:40%;
 }
+#game #matchStage:has(#banner.round-fight:not(:empty)) .fighter.idle,
+#game #matchStage:has(#banner.round-fight:not(:empty)) .fighter.idle :is(.arm-l,.arm-r) {animation:none;}
 #game #matchStage #banner.round-start > b {font-size:clamp(34px,11vw,64px);}
 #game #matchStage #banner.round-objective > b {font-size:clamp(26px,8.4vw,52px);}
 #game #matchStage #banner.round-fight > b {font-size:clamp(48px,16vw,92px);color:#fff4ae;}

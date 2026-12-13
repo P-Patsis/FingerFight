@@ -4829,7 +4829,6 @@ function startRoundSparring(){
   // Use the acquisition clock so neither side advances the choreography during the intro.
   const epoch=active.rps?Math.max(active.startsAt??0,active.endsAt-lightningWindow(active)):active.startsAt??Date.now();
   try{
-    mounted=mount();
     activeCombatAnimation=owner;
     const tick=(stamp=performance.now())=>{
       if(activeCombatAnimation!==owner)return;
@@ -4839,8 +4838,8 @@ function startRoundSparring(){
       if(now<(active.sparringAfter??epoch)||active.endsAt-now<=350||stamp-lastFrame<32){raf=requestAnimationFrame(tick);return;}
       lastFrame=stamp;
       try{
-        if(stage.clientWidth!==width||stage.clientHeight!==height){
-          mounted.cancel();width=stage.clientWidth;height=stage.clientHeight;mounted=mount();
+        if(!mounted||stage.clientWidth!==width||stage.clientHeight!==height){
+          mounted?.cancel();width=stage.clientWidth;height=stage.clientHeight;mounted=mount();
         }
         const {entry,reverse,variant,stance,elapsed}=sequence(Math.max(0,now-Math.max(epoch,active.sparringAfter??0)));
         mounted.frame(entry,elapsed,reverse!==(me==='guest'),{variant,stance});
