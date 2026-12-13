@@ -16,3 +16,7 @@ The release evidence and historical acceptance gates remain in RELEASE_CHECKLIST
 | J. Publication and maintenance | Staging and production are separate. | Obtain release approval, publish, and establish monitoring and maintenance. |
 
 The CPU fallback design uses the existing local CPU gameplay engine, random guesses, randomized appearance, name and personality, and no backend gameplay or TURN traffic. The search duration remains subject to owner confirmation. CPU difficulty levels, artificial online rankings and fake registered human accounts are outside the approved design.
+
+### 0.2.94 presentation acceptance
+
+The owner confirmed that the 0.2.93 animation integration progressed smoothly in play and reported FF-088 through FF-093. The 0.2.94 changes address the presentation issues and add diagnostics for the reported late input. Repeat the focused Android presentation and gesture checks described in HANDOFF.md. Physical audio, mobile performance under camera load and the remaining crossplay gates stay open.

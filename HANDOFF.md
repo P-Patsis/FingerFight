@@ -606,3 +606,13 @@ The initial campaign ran against staged source `792d46f`. Final source `06ac945`
 - On final source `06ac945`, the Firefox shared-room fixture played all 20 IDs in each local fighter position and found matching presentation IDs, captions and health. The hit and block Results screenshots were captured from this final source. The 320 px Studio frames and both campaign reports are in `/sdcard/Download/FingerFight-0.2.93/`.
 
 The signed Android staging APK uses version code 104 and the existing staging v2 signer. Its bundled gameplay assets matched the final staging build inputs. Downloads path `/sdcard/Download/FingerFight-0.2.93-staging.apk`. SHA-256 `90b5e81c3a9d1b26a26874fa36d481f0c20b14b5d589c0d3764a6a72af0bc08b`.
+
+## 0.2.94 presentation checkpoint
+
+Implemented FF-088 through FF-093 on the existing staging branch. The role announcements run during the existing shared preparation and acquisition schedule. The common fighter fit covers the existing SVG rig reference and the full Low Sweep envelope. The paired stage holds during the final 350 ms of acquisition while the camera keeps running. Camera feedback shows accepted values separately from current observations and keeps SCISSORS on one line. Results actions share a two-column grid, including Waiting for host.
+
+### Physical FF-092 reproduction
+
+Install the signed staging APK on the same Android device used for the report. Compare 0.2.92 and 0.2.94 separately, with the same light, camera, puppet appearance and pacing. Start a Finger Fight match and then standalone RPS. Open the in-match menu early and enable **Gesture diagnostics**, then return to the match. In separate rounds, change a numerical count or RPS pose at roughly 900, 450 and 150 ms before the deadline, first in good light and then in lower but usable light. Include Rock to Paper and Paper to Scissors changes. Hold the new pose through the lock. Note the match version, mode, round, approximate timing, visible gesture and locked value. If both peers participate, record both sides independently. From Results → Diagnostics, use **Copy diagnostics** and save the JSON with the notes. The in-match menu also has **Copy diagnostics**. The opt-in match export carries timing and recognition summaries, without photos or raw landmark sequences.
+
+Compare `captureRemainingMs`, `remainingMs`, `captureMono`, `inferenceMono`, `processedMono`, `stabilised`, `accepted` and the lock event. A late physical pose can be sampled too late, fail classification or lack the second observation required by existing RPS logic. The synthetic low-rate checks separate these cases from a valid frame processed during settling. The cause of the owner's physical report remains open pending an on-device trace.

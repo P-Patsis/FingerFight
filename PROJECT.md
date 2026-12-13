@@ -176,3 +176,7 @@ The title illustration stays below menu controls and pauses while the room-code 
 Staging integrates the approved V9 sparring and V1 Finger Guess packages. The API and peer-driven gameplay continue to resolve rounds as before. Both staging peers derive presentation choices from existing shared state. A peer missing the paired-combat capability uses the established legacy presentation.
 
 [Master roadmap](ROADMAP.md) tracks implementation, verification and physical release acceptance separately.
+
+## 0.2.94 combat presentation
+
+Midnight Express uses the shared menu exchange poses with train roof traversal. The existing acquisition schedule drives the Finger Fight introduction and the start of live sparring. Match fighters share a viewport-dependent size and the same sole-aligned rig across presentation controllers. Camera feedback separates current observations, retained selections, committed input and camera faults.

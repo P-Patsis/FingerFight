@@ -1661,7 +1661,7 @@ body:has(#game:not([hidden])) #scenery::after {
   background:linear-gradient(#140c1c7a,transparent 52%,#130b1b44);
 }
 /* The landing gap moves the stage floor without shrinking the fighters on short screens. */
-#game .match-stage {--fighter-height:min(calc(100% + var(--match-landing-gap) - 30px),65cqw,260px);min-height:0;overflow:visible;}
+#game .match-stage {--fighter-height:min(calc(100% + var(--match-landing-gap) - 30px),40cqw,260px);min-height:0;overflow:visible;}
 #game .match-stage::before {display:none;}
 #matchGround {display:none;position:absolute;left:12%;right:12%;bottom:0;height:8px;z-index:-1;}
 #game .match-stage[data-platform="raft"] #matchGround {
@@ -2847,7 +2847,8 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 #menu > .menu-duel {z-index:0;}
 #menu.menu-keyboard > .menu-duel {visibility:hidden;}
 #menu.menu-keyboard > .menu-duel * {animation-play-state:paused;}
-.menu-duel[data-arena="5"] :is(.menu-fighter,.menu-foe) .fsvg {transform:scaleX(var(--train-facing,1));}
+#menuDuel[data-arena="5"] #menuFighterArt .fsvg {transform:scaleX(var(--train-facing,1));}
+#menuDuel[data-arena="5"] #menuFoeArt .fsvg {transform:scaleX(var(--train-facing,-1));}
 .menu-duel[data-arena="5"] :is(.menu-fighter,.menu-foe).wagon-jump .leg-r {transform:rotate(-48deg);}
 .menu-duel[data-arena="5"] :is(.menu-fighter,.menu-foe).wagon-jump .leg-l {transform:rotate(28deg);}
 .menu-duel[data-arena="5"] :is(.menu-fighter,.menu-foe).wagon-jump .arm-r {transform:rotate(-38deg);}
@@ -2895,5 +2896,51 @@ body:has(#game[data-lightning]:not([hidden])) #scenery {filter:brightness(.43) s
 body:has(#menu.menu-keyboard:not([hidden])) #titleScenery .painted-track {animation-play-state:paused;}
 #matchStage[data-approved-animation="paired-combat"] .match-actor::before {display:none;}
 #matchStage[data-approved-animation="paired-combat"] .fighter.spar-shadowless::after {display:none!important;}
-/* Leave room for the approved knockback and falling poses in narrow arenas. */
-#game #matchStage[data-approved-animation="paired-combat"] .fighter {animation:none;height:min(var(--fighter-height),40cqw);}
+#game #matchStage[data-approved-animation="paired-combat"] .fighter {animation:none;}
+
+/* One centered lane for the introduction and combat outcomes. */
+#game:has(#mid:is([data-phase="intro"],[data-phase="tracking"])) #matchStage #banner:is(.round-start,.round-objective,.round-fight) {
+  display:flex;inset:4% 4% auto;min-height:40%;
+}
+#game #matchStage #banner.round-start > b {font-size:clamp(34px,11vw,64px);}
+#game #matchStage #banner.round-objective > b {font-size:clamp(26px,8.4vw,52px);}
+#game #matchStage #banner.round-fight > b {font-size:clamp(48px,16vw,92px);color:#fff4ae;}
+#game #banner.round-objective > small {
+  max-inline-size:34ch;padding:4px 9px;border-radius:6px;background:#180e22d9;
+  font:700 clamp(12px,3.6vw,16px)/1.25 system-ui;
+}
+#game #banner:is(.round-fight,.knockout) > b {text-shadow:0 4px #4a182d,0 7px #161021,0 0 19px #ff9b4ca6;}
+@media(prefers-reduced-motion:reduce){
+  #game #matchStage #banner.arena-announcement > :is(b,small) {animation:none;}
+}
+
+/* The viewfinder supplies the inline size for the longest RPS call. */
+#game #camBox {container-type:inline-size;}
+#game .camera-status-strip [data-kind="gesture"] #liveCount {
+  font-size:clamp(13px,15cqw,24px);white-space:nowrap;overflow-wrap:normal;letter-spacing:0;
+}
+.practice-camera-status[data-kind="gesture"] strong {white-space:nowrap;overflow-wrap:normal;}
+
+#overActions .action-pair {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+  inline-size:100%;align-items:stretch;
+}
+#overActions .results-primary:has(> [hidden] + [hidden]) {display:none;}
+#overActions .results-primary > .btn {margin:0;border-radius:11px;min-height:46px;font-size:clamp(13px,4vw,16px);}
+#overActions .results-primary > .btn:disabled {box-shadow:0 5px 0 #92400e,0 8px 14px #0008;}
+#overActions .result-customisation > .btn {justify-content:center;}
+
+@media(prefers-reduced-motion:no-preference){
+  .menu-duel[data-arena="5"].ground-fight .menu-impact {bottom:calc(var(--train-impact-y,0px) + 48px);}
+  .menu-duel[data-arena="5"].ground-fight .menu-foe .arm-r {animation:train-counter 3.3s linear;}
+  .menu-duel[data-arena="5"].ground-fight .menu-fighter .body {animation:train-dodge 3.3s ease-in-out;}
+}
+@keyframes train-counter {
+  0%,14%,41%,69%,100%{transform:none;}
+  23%,77%{transform:rotate(-66deg);}
+  51%,58%{transform:rotate(-111deg);}
+}
+@keyframes train-dodge {
+  0%,43%,64%,100%{transform:none;}
+  51%,56%{transform:translate(-7px,4px) rotate(-8deg);}
+}

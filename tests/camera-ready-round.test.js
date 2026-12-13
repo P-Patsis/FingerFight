@@ -273,9 +273,11 @@ test('a scissors lock survives image capture crossing the acquisition deadline',
     camera.snap=()=>{throw Error('synthetic image capture failure');};
     try{
       const scissors=makeHand({index:true,middle:true});
-      camera.onFrame({has:true,hands:[scissors],at:10});
-      camera.onFrame({has:true,hands:[scissors],at:90});
-      camera.onFrame({has:true,hands:[scissors],at:180});
+      camera.onFrame({has:true,hands:[makeHand({})]});
+      assert.equal($('liveCount').textContent,'ROCK');
+      // At a low frame rate the first valid change arrives well inside the final second.
+      advance(30);
+      camera.onFrame({has:true,hands:[scissors]});
       assert.equal($('liveCount').textContent,'SCISSORS');
       assert.equal($('liveReadout').dataset.state,'found');
       assert.equal($('bottomContent').dataset.frameState,'detected');
@@ -283,7 +285,13 @@ test('a scissors lock survives image capture crossing the acquisition deadline',
       camera.onFrame({has:false,hands:[]});
       assert.equal($('liveCount').textContent,'Show your hand');
       assert.equal($('liveCountLabel').textContent,'Selected: SCISSORS');
-      advance(51);advance(75);
+      const lastEligible=Date.now()+18;
+      advance(25);
+      camera.onFrame({has:true,hands:[scissors],capturedAt:lastEligible});
+      assert.equal($('liveCount').textContent,'SCISSORS','a pre-deadline sample can be processed during settling');
+      camera.onFrame({has:true,hands:[makeHand({})],capturedAt:Date.now()});
+      assert.equal($('liveCount').textContent,'SCISSORS','an after-deadline observation cannot replace the accepted display');
+      advance(75);
       assert.equal(phase(),'result');
       assert.equal($('roleLabel').children[0].textContent,'SCISSORS');
       advance(3500);
