@@ -182,6 +182,7 @@ async function campaign(){
   const standalone=process.env.FF_STANDALONE_RPS;
   const emoteChecks=process.env.FF_EMOTES==='1';
   let lightningResults=[];
+  const standaloneRounds=[];
   const reloadPhase=process.env.FF_RELOAD_PHASE||'result';
   async function reload(n=1){
     const start=performance.now();
@@ -267,7 +268,7 @@ async function campaign(){
             await tick(n===1?300:4000);
             const armed=s=>s[0].armed&&s.every(x=>x.n===n&&x.start);
             let peers=await wait(armed,'standalone RPS cameras armed');
-            if(inject&&n===2){
+            if(inject&&n===2&&dropPhase!=='chant'){
               const oldTicket=peers[0].ticket;
               await interrupt(index,n,'standalone RPS camera countdown');
               await tick(1505);
@@ -284,6 +285,12 @@ async function campaign(){
               const states=await all('state');
               assert.deepEqual(states.map(x=>x.cue),[word,oldUi?'':word]);
               assert.ok(states.every(x=>!x.lightning.revealed));
+              if(inject&&n===2&&dropPhase==='chant'&&beat===1){
+                await interrupt(index,n,'standalone RPS Paper callout');
+                const restored=await all('state');
+                assert.ok(restored.every((x,i)=>x.ticket===states[i].ticket&&x.expires===states[i].expires));
+                assert.deepEqual(restored.map(x=>x.cue),[word,oldUi?'':word]);
+              }
             }
             await host('rps',{value:'rock'});
             await guest('rps',{value:n===1?'rock':'scissors'});
@@ -294,6 +301,7 @@ async function campaign(){
             assert.deepEqual(resolved[0].health,resolved[1].health);
             assert.equal(resolved[0].winner,resolved[1].winner);
             assert.equal(resolved[0].winner,n===1?null:'host');
+            standaloneRounds.push({n,duration,cues:[...words,'SHOOT!'],winner:resolved[0].winner,legacyGuest:oldUi});
           }
           wins=1;
         }
@@ -485,7 +493,7 @@ async function campaign(){
     const states=await all('state');
     const transport=await all('transport');
     const applicationTraffic=await all('traffic');
-    console.log(JSON.stringify({scope:live?'deployed signalling and TURN configuration':'local signalling broker and native WebRTC',seed:73921,completed,faulted,rematches,reconnects,networkFaults,reloads,lightningResults,expiration,signallingOnly,timings,transport,applicationTraffic,failures,states},null,2));
+    console.log(JSON.stringify({scope:live?'deployed signalling and TURN configuration':'local signalling broker and native WebRTC',seed:73921,completed,faulted,rematches,reconnects,networkFaults,reloads,lightningResults,standaloneRounds,expiration,signallingOnly,timings,transport,applicationTraffic,failures,states},null,2));
     if(expiration)return;
     assert.equal(completed,normalN);
     assert.equal(faulted,faultN);

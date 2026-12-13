@@ -97,3 +97,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.91 is staged at `9ad57d7`. The signed staging APK is version code 102 and verified with the existing v2 signer. Repeat Android acceptance for remote puppet poses, carousel captions, Final Strike spectator playback, and a Finger Fight interruption during camera preparation.
 
 - Owner accepted physical 0.2.91 Finger Fight preparation reconnection, correct remote RPS puppets during live reveals and in Results, a complete Android RPS match, and Bubble Trouble Final Strike playback.
+
+- 0.2.92 staging source `16e7f19` passed the full suites and staging smoke. Signed Android staging version code 103 was verified. Confirm the Android software keyboard and audible RPS effects on device. Preserve the accepted 0.2.91 multiplayer results.
