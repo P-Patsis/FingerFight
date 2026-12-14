@@ -5812,6 +5812,15 @@ $('sparringTestOff').onchange=event=>{
   if(!sparringTestDisabled)startRoundSparring();
   matchTrace(sparringTestDisabled?'sparring-test-off':'sparring-test-on');
 };
+for(const mode of ['scenery','titles']){
+  const control=$(mode+'TestOff');
+  control.checked=perfModes.has(mode);
+  control.onchange=()=>{
+    if(control.checked)perfModes.add(mode);else perfModes.delete(mode);
+    document.body.classList.toggle('perf-off-'+mode,control.checked);
+    matchTrace(control.checked?'isolation-enabled':'isolation-disabled',null,{component:mode});
+  };
+}
 const renderingTrace={frames:[],sparring:[],longTasks:[],heap:[]};
 let renderDiagnosticFrame=0,renderDiagnosticObserver=null;
 function boundedSample(buffer,value){
@@ -5883,6 +5892,7 @@ function recordRecognition(sample,reading,reason,accepted,acceptedAt,end,phase,s
 $('recognitionDiagnostics').onchange=event=>{
   $('recognitionReadout').hidden=!event.target.checked;
   $('sparringTestLabel').hidden=!event.target.checked;
+  for(const mode of ['scenery','titles'])$(mode+'TestLabel').hidden=!event.target.checked||!(STAGING||DEVELOPMENT_TOOLS);
   stopRenderDiagnostics();
   if(event.target.checked){
     recognitionFrames.length=0;lastRecognitionPaint=-Infinity;
@@ -5898,6 +5908,7 @@ if(performanceDebug&&perfQuery.get('perf')==='1'){
 const MATCH_DIAGNOSTICS_LIMIT=180;
 const matchDiagnostics=[];
 const diagnosticFields={
+  component:['scenery','titles'],
   operation:['session','cancel-stale','join','ready','poll','relay','ack','signalling','connect'],
   matchmakingCode:['empty_queue','rate_limited','queue_disabled','relay_disabled','relay_budget','relay_usage_unverified','relay_credential_capacity','relay_unavailable','stale_search','backend_capacity','unavailable'],
   value:['rock','paper','scissors','none'],
