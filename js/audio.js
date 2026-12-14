@@ -24,7 +24,7 @@ function clamp01(v) { return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 
 
 // Diagnostics contain fixed cue names, graph state and gain only.
 const audioEvents=[];
-let nativeFocus=false,effectsDuckUntil=0,voiceDuckUntil=0;
+let diagnosticAudioDisabled=false,nativeFocus=false,effectsDuckUntil=0,voiceDuckUntil=0;
 function audioTrace(channel,cue,event){
   audioEvents.push({at:Date.now(),channel,cue,event,context:ctx?.state||'uninitialised',
     gain:Math.round((channel==='effects'?sfxBus:channel==='announcer'?voiceBus:channel==='music'?musicBus:master)?.gain.value*1000)||0});
@@ -287,6 +287,8 @@ export function createGameAnnouncementAudio(){
 }
 
 export const sfx = {
+  disableForDiagnostics(){diagnosticAudioDisabled=true;},
+  resources(){return {audioContexts:Number(!!ctx&&ctx.state!=='closed')};},
   get muted() { return muted; },
   get effectsMuted() { return effectsMuted; },
   setEffectsMuted(value,persist=true) {
@@ -302,6 +304,7 @@ export const sfx = {
   setMuted(m,persist=true) { muted = !!m; if(persist)save('ff-muted', muted ? '1' : '0'); applyVolume(); if (muted) {this.stopMatch();music.pauseSoon();} else music.resume(); },
   setVolume(v) { volume = clamp01(v); save('ff-vol', String(volume)); applyVolume(); if(!volume)announcer.stop(); },
   unlock(interaction=false) {
+    if(diagnosticAudioDisabled)return;
     if(interaction&&!nativeFocus&&!globalThis.document?.hidden)background=false;
     try {
       if(ctx?.state==='closed'){music.pauseSoon();ctx=null;noiseBuf=null;}

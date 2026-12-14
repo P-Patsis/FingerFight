@@ -206,3 +206,7 @@ The staging candidate defers the cosmetics catalogue and announcement renderer, 
 The candidate separates camera readiness from decorative preview rendering and gives round preparation explicit ownership. See [HANDOFF.md](HANDOFF.md) for desktop and Android profiling and reproduction steps. Physical acceptance remains open.
 
 Staging serves `07afb73`. The signed comparison candidate is Android version code 110 in Downloads. Application, backend and supplied animation suites passed. The owner acceptance gate is unchanged.
+
+## 0.3.00 camera pipeline diagnostics
+
+The staging candidate records video-frame timing through MediaPipe, gesture acceptance and canvas submission, and provides an opt-in minimal match and local three-pane comparison. Physical latency attribution and acceptance remain open. See [HANDOFF.md](HANDOFF.md).

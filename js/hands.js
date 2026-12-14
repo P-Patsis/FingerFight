@@ -43,7 +43,13 @@ function drawSkeleton(ctx, hands, w, h, lineWidth, color = '#22d3ee', skelStyle 
   for (const lm of hands) drawBones(ctx, lm.map(p => ({ x: p.x * w, y: p.y * h })), color, lineWidth, skelStyle);
 }
 
+const cameraStreams=new Set(),cameraTrackers=new Set(),cameraLoops=new Set();
+
 export class HandCam {
+  static resources(){
+    return {streams:cameraStreams.size,trackers:cameraTrackers.size,inferenceLoops:cameraLoops.size,
+      canvasLoops:0,workers:0};
+  }
   constructor(video, canvas, {loadVision=()=>import(MP+'/vision_bundle.mjs')}={}) {
     this.loadVision=loadVision;
     this.video = video; this.canvas = canvas; this.ctx = canvas.getContext('2d');
@@ -83,7 +89,12 @@ export class HandCam {
     this.diagnose('vision-loaded',null,resolved-started);
     const make = delegate => mod.HandLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numHands: 2 });
-    try { this.landmarker = await make('GPU'); this.delegate = 'GPU'; } catch { this.landmarker = await make('CPU'); this.delegate = 'CPU'; }
+    if(this.preferredDelegate!=='CPU'){
+      try { this.landmarker = await make('GPU'); this.delegate = 'GPU'; }
+      catch(error){this.diagnose('gpu-fallback',error);}
+    }
+    if(!this.landmarker){this.landmarker=await make('CPU');this.delegate='CPU';}
+    cameraTrackers.add(this);
     this.make = make;
     this.diagnose('tracker-ready',null,performance.now()-resolved);
   }
@@ -94,12 +105,14 @@ export class HandCam {
     this.invalidateTracker();
     this.delegate = 'CPU';
     this.landmarker = await this.make('CPU');
+    cameraTrackers.add(this);
     return true;
   }
 
   invalidateTracker() {
     try { this.landmarker?.close?.(); } catch { /* A broken WASM runtime may also fail on close. */ }
     this.landmarker=null;
+    cameraTrackers.delete(this);
   }
 
   diagnose(stage,error,elapsedMs=0) {
@@ -132,6 +145,7 @@ export class HandCam {
       return 'cancelled';
     }
     this.stream = stream;
+    cameraStreams.add(this);
     this.diagnose('acquire',null,performance.now()-requested);
     if(!playback)return null;
     for (const t of stream.getVideoTracks?.() || stream.getTracks()) {
@@ -198,15 +212,23 @@ export class HandCam {
   run({startupMs=8000}={}) {
     if (this.running || !this.landmarker) return;
     this.running = true;
+    cameraLoops.add(this);
     const runId=this.runId=(this.runId||0)+1;
     this.lastTime=-1;
     this.samples = [];
     let lastFrame=performance.now(),lastInference=lastFrame;
-    let receivedFrame=false, inferred=false;
-    const step = () => {
-      const v = this.video;
-      if (v.readyState >= 2 && v.videoWidth>0 && v.videoHeight>0 && v.currentTime !== this.lastTime) {
-        this.lastTime = v.currentTime;
+    let receivedFrame=false, inferred=false,streamGeneration=this.gen,lastPresentedFrames;
+    const v=this.video;
+    const videoCallbacks=!this.useAnimationFrame&&typeof v.requestVideoFrameCallback==='function'&&typeof v.cancelVideoFrameCallback==='function';
+    const step = (callbackMono,metadata) => {
+      if(streamGeneration!==this.gen){
+        streamGeneration=this.gen;
+        this.lastTime=-1;
+        lastPresentedFrames=undefined;
+      }
+      const mediaTime=metadata?.mediaTime??v.currentTime;
+      if (v.readyState >= 2 && v.videoWidth>0 && v.videoHeight>0 && mediaTime !== this.lastTime) {
+        this.lastTime = mediaTime;
         lastFrame=performance.now();
         if(!receivedFrame)this.diagnose('first-frame',null,lastFrame-lastInference);
         receivedFrame=true;
@@ -214,6 +236,16 @@ export class HandCam {
         const capturedAt = Date.now();
         const capturedMono = performance.now();
         const t0 = performance.now();
+        const trace=this.onTiming?{
+          scheduler:metadata?'video':videoCallbacks?'watchdog':'raf',delegate:this.delegate,
+          mediaTime,videoTime:v.currentTime,callbackMono,selectedMono:capturedMono,inferenceStartMono:t0,
+          captureMono:metadata?.captureTime??null,videoSubmitMono:metadata?.presentationTime??null,
+          videoExpectedDisplayMono:metadata?.expectedDisplayTime??null,
+          presentedFrames:metadata?.presentedFrames??null,
+          skippedVideoFrames:metadata&&lastPresentedFrames!==undefined?Math.max(0,metadata.presentedFrames-lastPresentedFrames-1):null,
+          videoWidth:v.videoWidth,videoHeight:v.videoHeight,
+        }:null;
+        if(Number.isFinite(metadata?.presentedFrames))lastPresentedFrames=metadata.presentedFrames;
         let res;
         try { res = this.landmarker.detectForVideo(v, t0); } catch (e) {
           if (this.delegate==='GPU'&&!this.pendingCpu){
@@ -239,6 +271,7 @@ export class HandCam {
         this.frameTimes.push(now); if (this.frameTimes.length > 20) this.frameTimes.shift();
         if (this.frameTimes.length > 1) this.fps = (this.frameTimes.length - 1) * 1000 / (now - this.frameTimes[0]);
         const s = { capturedAt, capturedMono, inferenceMs:t1-t0, inferenceEndedMono:t1, modelHands, at: now, has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
+        if(trace){trace.inferenceEndMono=t1;trace.landmarksReadyMono=now;trace.classifiedMono=performance.now();}
         if (this.overlay.skin === 'painting') {
           const dt = this.lastPaint ? (now - this.lastPaint) / 1000 : 0;
           this.lastPaint = now;
@@ -271,7 +304,10 @@ export class HandCam {
           this.lastOverlayPaint=now;this.lastOverlayHands=hands.length;
         }
         const drawStart=performance.now();
-        if(paint&&!this.skipOverlay)s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds);
+        if(paint&&!this.skipOverlay){
+          if(this.basicPreview)drawSkeleton(this.ctx,hands,v.videoWidth,v.videoHeight,3);
+          else s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds,trace);
+        }
         const t2 = performance.now();
         this.timing = { detect: this.timing.detect * 0.8 + (t1 - t0) * 0.2, draw: this.timing.draw * 0.8 + (t2 - t1) * 0.2 };
         lastInference=t2;inferred=true;
@@ -280,7 +316,18 @@ export class HandCam {
         s.previewWorkMs=drawStart-t1;
         s.previewRendered=previewRendered&&!this.ctx.isContextLost?.();
         s.streamGeneration=this.gen;
+        if(trace){
+          trace.puppetStartMono=drawStart;
+          trace.canvasSubmittedMono=paint&&!this.skipOverlay?t2:null;
+          trace.observationAgeAtDrawMs=trace.captureMono==null||trace.canvasSubmittedMono==null?null:t2-trace.captureMono;
+          trace.deliveryMono=performance.now();
+          s.pipeline=trace;
+        }
         this.onFrame?.(s);
+        if(trace){
+          trace.deliveryCompleteMono=performance.now();
+          this.onTiming?.(trace, s);
+        }
       }
     };
     let bad=0;
@@ -292,13 +339,33 @@ export class HandCam {
       if(this.onFailure)this.onFailure(stage);
       else this.onError?.('Hand tracking stopped. Retry the camera.');
     };
-    const loop=()=>{
+    const clearScheduled=()=>{
+      if(this.frameCallback!==undefined){v.cancelVideoFrameCallback(this.frameCallback);this.frameCallback=undefined;}
+      if(this.animationCallback!==undefined){globalThis.cancelAnimationFrame?.(this.animationCallback);this.animationCallback=undefined;}
+      clearTimeout(this.frameTimer);this.frameTimer=undefined;
+    };
+    this.cancelScheduledFrame=clearScheduled;
+    let scheduled=0;
+    const schedule=()=>{
       if(!this.running||this.runId!==runId)return;
+      const ticket=++scheduled;
+      const next=(stamp,metadata)=>{if(ticket===scheduled)loop(stamp,metadata);};
+      if(this.pendingCpu||bad){
+        this.frameTimer=setTimeout(()=>next(performance.now()),this.backoffMs);
+      }else if(videoCallbacks){
+        this.frameCallback=v.requestVideoFrameCallback(next);
+        // A paused or stalled video may never deliver its callback.
+        this.frameTimer=setTimeout(()=>next(performance.now()),350);
+      }else this.animationCallback=requestAnimationFrame(next);
+    };
+    const loop=(callbackMono=performance.now(),metadata)=>{
+      if(!this.running||this.runId!==runId)return;
+      clearScheduled();
       const now=performance.now();
       if(this.flipping||globalThis.document?.hidden){lastFrame=lastInference=now;}
       else{
         // Sample the video before treating delayed scheduling as a dead camera.
-        if(!this.pendingCpu)try{step();bad=0;}catch(error){
+        if(!this.pendingCpu)try{step(callbackMono,metadata);bad=0;}catch(error){
           if(!bad)this.diagnose('inference',error,now-lastInference);
           if(++bad>=MAX_BAD_FRAMES){fail('tracker-stopped',error,now-lastInference);return;}
         }
@@ -306,10 +373,9 @@ export class HandCam {
         if(now-lastFrame>(receivedFrame?2500:startupMs)&&!this.pendingCpu){fail('frame-stall',null,now-lastFrame);return;}
         if(now-lastInference>(inferred?8000:startupMs)){fail('inference-stall',null,now-lastInference);return;}
       }
-      if(this.pendingCpu||bad)setTimeout(()=>requestAnimationFrame(loop),this.backoffMs);
-      else requestAnimationFrame(loop);
+      schedule();
     };
-    loop();
+    if(videoCallbacks)schedule();else loop();
   }
 
   /** The picture drawn over MY camera view follows what my opponent sees: puppet views get the puppet, the others the skeleton. */
@@ -332,7 +398,7 @@ export class HandCam {
     this.video.classList?.toggle('feed-hidden', !v.startsWith('photo-'));   // Only explicitly selected photo views show camera pixels.
   }
 
-  #drawOverlay(hands, scores = [], count = 0, worlds = []) {
+  #drawOverlay(hands, scores = [], count = 0, worlds = [], trace) {
     const w = this.canvas.width, h = this.canvas.height;
     if(!hands.length){this.particles.update(0,[]);this.hd=[];}
     if(!hands.length&&this.overlay.rec?.skin.id==='comic')this.comic.clear();
@@ -363,7 +429,13 @@ export class HandCam {
             d.observedSide=side;
             if(!d.poseSide||d.sideFrames>=3)d.poseSide=side;
           }
-          d.pose=smoothRenderHand(d.pose,renderLandmarks(hand,worlds[i]),dt,width);
+          const target=renderLandmarks(hand,worlds[i]);
+          d.pose=this.unsmoothedPreview?target:smoothRenderHand(d.pose,target,dt,width);
+          if(trace){
+            trace.poseUpdatedMono=performance.now();
+            trace.smoothingDistance=Math.max(trace.smoothingDistance??0,
+              ...d.pose.map((point,j)=>Math.hypot(point.x-target[j].x,point.y-target[j].y)/width));
+          }
           d.update(d.pose,dt,rec.skin,rec.layers,handBack(d.pose,d.poseSide));
           const frames=nailNormals(d.pose,d.poseSide,CHAIN);
           pts.push(d.pose);
@@ -397,6 +469,25 @@ export class HandCam {
     pts.forEach((lm,i)=>drawPuppetHand(ctx,lm,rec.skin,rec.layers,backs?.[i],dynamics?.[i],nails?.[i],normals?.[i],{overlayOnly:true}));
   }
 
+  paintComparison(sample){
+    const parent=this.video.parentElement;
+    if(!parent)return;
+    if(!this.comparisonCanvas){
+      this.comparisonCanvas=document.createElement('canvas');
+      this.comparisonCanvas.setAttribute('aria-label','Immediate unsmoothed landmarks');
+      this.comparisonContext=this.comparisonCanvas.getContext('2d');
+    }
+    if(this.comparisonCanvas.parentElement!==parent)parent.append(this.comparisonCanvas);
+    parent.classList.add('camera-compare');
+    this.comparisonCanvas.className=this.facing==='user'?'immediate-landmarks mirror':'immediate-landmarks';
+    const canvas=this.comparisonCanvas,ctx=this.comparisonContext;
+    if(!ctx)return;
+    const {videoWidth:w,videoHeight:h}=this.video;
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    ctx.clearRect(0,0,w,h);
+    drawSkeleton(ctx,sample.hands,w,h,3);
+  }
+
   setMatchPreview(enabled,layered=false){
     this.matchPreview=enabled;
     this.layeredMatchPreview=layered;
@@ -407,6 +498,10 @@ export class HandCam {
   pause() {
     this.canvas.classList?.remove?.('camera-composited');
     this.running = false;this.runId=(this.runId||0)+1;
+    this.cancelScheduledFrame?.();this.cancelScheduledFrame=null;
+    this.video.parentElement?.classList.remove('camera-compare');
+    this.comparisonCanvas?.remove();
+    cameraLoops.delete(this);
     this.cloak.clear();
     this.comic.clear();
     this.particles.clear(); this.lastPaint = 0; this.lastDraw = 0; this.lastPts = null;
@@ -419,6 +514,7 @@ export class HandCam {
     this.gen++;                                  // cancels a camera start that is still pending
     try { this.stream?.getTracks().forEach(t => t.stop()); } catch { /* ignore */ }
     this.stream = null;
+    cameraStreams.delete(this);
     try { this.video.pause(); this.video.srcObject = null; } catch { /* ignore */ }
   }
 
@@ -434,8 +530,7 @@ export class HandCam {
   async dispose() {
     this.release();
     await Promise.allSettled([this.loading,this.pendingCpu]);
-    this.landmarker?.close?.();
-    this.landmarker=null;
+    this.invalidateTracker();
   }
 
   get cameraOn() { return !!this.stream && this.stream.getTracks().some(t => t.readyState === 'live'); }

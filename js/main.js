@@ -84,6 +84,10 @@ function showFatal(e) {
 }
 globalThis.addEventListener?.('error', ev => showFatal(ev.error || ev.message));
 globalThis.addEventListener?.('unhandledrejection', ev => showFatal(ev.reason));
+const perfQuery=new URLSearchParams(location.search);
+const performanceDebug=(STAGING||DEVELOPMENT_TOOLS)&&perfQuery.get('dev')==='1';
+const minimalRuntime=performanceDebug&&perfQuery.get('minimal')==='1';
+const poseComparison=performanceDebug&&perfQuery.get('camera')==='compare';
 const SIM = DEVELOPMENT_TOOLS && new URLSearchParams(location.search).has('sim');   // ?sim=1: no camera, set the hand by tapping (for testing)
 const PROTOCOL = 2;
 let peerNormalCommit=false,peerPairedCombat=false,peerPairedVariety=false,peerArcadeIntro=false,peerArcadeRecovery=false,peerIntroSpacing=false,practicePresentationSeed=0,presentationMatchTicket=null;
@@ -385,6 +389,12 @@ let currentBg = -1, currentMusic = -1;
 function setBackground(index) {
   const i=playableArena(index);
   if (i === currentBg) return;
+  if(minimalRuntime){
+    currentBg=i;
+    $('scenery').replaceChildren();
+    $('titleScenery').replaceChildren();
+    return;
+  }
   currentBg = i;
   $('stage').className = 'bg-' + i;
   $('scenery').innerHTML = backgroundHTML(i);
@@ -475,6 +485,7 @@ $('randomFavArena').onclick=()=>{
   if(fav.music<0)playArenaMusic(arenaTrack(currentBg));
 };
 function playArenaMusic(index){
+  if(minimalRuntime)return;
   try{
     const result=index===null?music.stop():music.setArena(index);
     Promise.resolve(result).catch(error=>matchTrace('audio-failure',error));
@@ -492,12 +503,12 @@ function later(ms,fn){const t=token;deadlines.after(ms,fn,()=>t===token);}
 
 let arcadeController, arcadeRunStyle, arcadePreview, createAnnouncements, arcadeRendererRequest;
 function prepareArcadeRenderer(){
-  if(!STAGING||createAnnouncements)return;
+  if(minimalRuntime||!STAGING||createAnnouncements)return;
   arcadeRendererRequest??=import('./announcements/controller.mjs').then(module=>{
     createAnnouncements=module.createAnnouncements;
   }).catch(()=>{arcadeRendererRequest=null;});
 }
-const arcadeEnabled=()=> STAGING&&typeof Element!=='undefined'&&typeof Element.prototype.animate==='function';
+const arcadeEnabled=()=> !minimalRuntime&&STAGING&&typeof Element!=='undefined'&&typeof Element.prototype.animate==='function';
 const sharedArcadeIntro=()=> STAGING&&(matchKind==='computer'||peerArcadeIntro);
 const sharedArcadeRecovery=()=>STAGING&&(matchKind==='computer'||peerArcadeRecovery);
 const arcadePreference=$('announcementStyle');
@@ -561,6 +572,7 @@ function prepareArcadeRhythm(){
 const introductionLength=plan=>(plan??[]).reduce((total,cue)=>total+cue.ms+(cue.gap??0),0);
 
 function showBanner(big, small = '', ms = 900, cls = '', voiceCue) {
+  if(minimalRuntime)return;
   const b = $('banner');
   b.className = 'arena-announcement '+cls;
   b.dataset.motion=cls.includes('cue')?'beat':cls.includes('move')?'sweep':cls.includes('warning')?'alarm':
@@ -2317,7 +2329,12 @@ const storePreviewVisible=()=>currentScreen==='store'&&!handEditorActive;
 const previewScreen=()=>handEditorActive||['profile','lobby','over'].includes(currentScreen);
 const inProfileCust = () => cust.on && previewScreen();
 function storePreviewLoadout(){const load=storePreviewId?inv.loadoutWith(storePreviewId):inv.loadout();if(storePreviewId&&storePreviewColor){if(entryOf(storePreviewId)?.layer==='base')load.baseColor=storePreviewColor;else load.stack=load.stack.map(s=>({...s,color:storePreviewColor}));}return load;}
-const applyOverlay=()=>{const load=storePreviewVisible()?storePreviewLoadout():handPreviewLoadout();cam?.setOverlay?.(tryOn.on?(previewScreen()?style.mode:tryOnView()):effectiveStyle().mode,load.base,load.stack,load.baseColor,style.skel,style.skelStyle,!me||matchKind==='computer'||privacy.allowed('allowShare'));};   // a try-on shows the puppet alone on a dark background, or over my own live picture when Photo is on (preview only, never sent)
+const applyOverlay=()=>{
+  if((minimalRuntime||performanceDebug&&perfQuery.get('puppet')==='basic')&&inGame){
+    cam?.setOverlay?.(effectiveStyle().mode.startsWith('photo-')?'photo-puppet':'puppet','cartoon',[]);
+    return;
+  }
+  const load=storePreviewVisible()?storePreviewLoadout():handPreviewLoadout();cam?.setOverlay?.(tryOn.on?(previewScreen()?style.mode:tryOnView()):effectiveStyle().mode,load.base,load.stack,load.baseColor,style.skel,style.skelStyle,!me||matchKind==='computer'||privacy.allowed('allowShare'));};   // a try-on shows the puppet alone on a dark background, or over my own live picture when Photo is on (preview only, never sent)
 
 $('randomPuppet').onclick=()=>{
   if(favouriteHandsOnly){
@@ -3676,6 +3693,7 @@ function nextMenuOpponent(){
   paintMenuHand('menuPlayerHand',getSkin(store_get('ff-puppet')||'cartoon'),1+Math.floor(Math.random()*5));
 }
 function paintMenuFighters(){
+  if(minimalRuntime)return;
   const scene=$('menuDuel');
   if(currentScreen==='menu'&&!$('menu').classList.contains('menu-keyboard')&&!menuFrame&&globalThis.requestAnimationFrame&&globalThis.matchMedia?.('(prefers-reduced-motion:no-preference)').matches){
     groundFight=null;
@@ -4301,7 +4319,7 @@ function startGame(restored=null) {
   presentationMatchTicket=restored?.presentationMatchTicket??null;
   delete $('game').dataset.terminalView;
   closePlayerReport();
-  if(lightningAllowed()&&settings.gameMode!=='rps')music.preloadLightning();
+  if(!minimalRuntime&&lightningAllowed()&&settings.gameMode!=='rps')music.preloadLightning();
   for(const {art} of Object.values(resultCast))playFighterOutcome(art,null);
   setGen({ sd: newSeed() });                          // a new painting for every match: my seed, sent with each picture, so the opponent draws the same one
   serverMatchUsed=true;if(!restored)saveSession();
@@ -4795,7 +4813,9 @@ function trackLightning(sample){
   if(at<(rps.lastObservedAt??-Infinity)){recordRecognition(sample,null,'out-of-order',active.acceptedInput?.value,active.acceptedInput?.at,end,'rps');return;}
   rps.lastObservedAt=at;
   const stats=rps.metrics??={frames:0,hands:0,recognized:0,rejected:0,maxLatencyMs:0,totalLatencyMs:0,reasons:{}};
+  const readStart=sample.pipeline?performance.now():0;
   const read=sample.synthetic?{value:sample.synthetic,confidence:1}:readRps(sample,cam.video?.videoWidth/cam.video?.videoHeight||1);
+  if(sample.pipeline)sample.pipeline.rpsClassifiedMono=performance.now();
   const latency=Math.max(0,Date.now()-at);
   stats.frames++;
   if(sample.has||sample.synthetic)stats.hands++;
@@ -4806,9 +4826,15 @@ function trackLightning(sample){
   if(reason){
     stats.rejected++;stats.reasons[reason]=(stats.reasons[reason]||0)+1;
   }else if(read.value)stats.recognized++;
+  const filterStart=sample.pipeline?performance.now():0;
   const confirmed=confirmRpsChange(active.acceptedInput?.value,rps.pendingRead,read,at);
   if(at<end)rps.pendingRead=confirmed.pending;
   active.acceptedInput=acceptRoundInput(active,confirmed.value,sample,start);
+  if(sample.pipeline)Object.assign(sample.pipeline,{
+    rpsClassificationMs:sample.pipeline.rpsClassifiedMono-readStart,
+    filterStartMono:filterStart,acceptedMono:performance.now(),
+    rawGesture:read.value??null,stabilisedGesture:confirmed.value??null,acceptedGesture:active.acceptedInput?.value??null,
+    rejected:reason??(confirmed.value?null:'confirming-change')});
   const selected=active.acceptedInput?.value;
   const detected=read.value;
   recordRecognition(sample,read,reason||(confirmed.value?'accepted':'confirming-change'),selected,active.acceptedInput?.at,active.endsAt,'rps',null,confirmed.value);
@@ -4934,7 +4960,7 @@ function renderLightningReveal(players){
 function startRoundSparring(){
   const active=round;
   const eligible=()=>STAGING&&inGame&&round===active&&!!active&&!game?.over&&!practicePaused&&
-    !appInBackground()&&!link?.grace&&!sparringTestDisabled&&(matchKind==='computer'||peerPairedCombat)&&
+    !appInBackground()&&!link?.grace&&!minimalRuntime&&!sparringTestDisabled&&(matchKind==='computer'||peerPairedCombat)&&
     active.phase==='guess'&&!active.settlingInput;
   if(activeCombatAnimation||!eligible()||typeof requestAnimationFrame!=='function'||fx.reducedMotion())return;
   const stage=$('matchStage');
@@ -5618,6 +5644,9 @@ function setupCameraUI() {
     if(round?.phase!=='guess')return;
     const count=normalCandidate(s,curMin(),curMax());
     round.acceptedInput=acceptRoundInput(round,count,s);
+    if(s.pipeline)Object.assign(s.pipeline,{acceptedMono:performance.now(),rawCount:count,
+      acceptedCount:round.acceptedInput?.value??null,rejected:count===null?'missing-or-outside-range':
+      round.acceptedInput?.sample===s?null:'outside-window'});
     recordRecognition(s,null,count===null?'missing-or-outside-range':round.acceptedInput?.sample===s?'accepted':'outside-window',round.acceptedInput?.value,round.acceptedInput?.at,round.endsAt,'finger',null,count);
     const accepted=round.acceptedInput;
     if(sampleRoundTime(round,s)<round.endsAt)showDetectedHand(s.has,s.count,accepted?.value);
@@ -5688,7 +5717,8 @@ function hookCamera() {
   };
 }
 
-function observeCamera(camera){
+function observeCamera(camera,source='match'){
+  configureCameraDiagnostics(camera,source);
   camera.onDiagnostic=details=>matchTrace('camera-pipeline',null,details);
 }
 function setCameraInterrupted(message='Hand tracking interrupted.'){
@@ -5797,13 +5827,15 @@ function releaseCamera() {
   if (camBox.parentElement !== document.body) document.body.append(camBox);
 }
 
-const perfQuery=new URLSearchParams(location.search);
-const performanceDebug=(STAGING||DEVELOPMENT_TOOLS)&&perfQuery.get('dev')==='1';
 const perfModes=new Set(performanceDebug
   ? (perfQuery.get('isolate')??'').split(',').filter(mode=>['scenery','titles','puppet','sparring','hud','audio'].includes(mode)) : []);
 for(const mode of perfModes)document.body.classList.add('perf-off-'+mode);
+if(minimalRuntime){
+  document.body.classList.add('perf-minimal');
+  sfx.disableForDiagnostics();
+}
 if(perfModes.has('audio'))sfx.setMuted(true,false);
-let sparringTestDisabled=perfModes.has('sparring')||perfQuery.get('sparring')==='off';
+let sparringTestDisabled=minimalRuntime||perfModes.has('sparring')||perfQuery.get('sparring')==='off';
 $('game').classList.toggle('sparring-test-off',sparringTestDisabled);
 $('sparringTestOff').checked=sparringTestDisabled;
 $('sparringTestOff').onchange=event=>{
@@ -5822,7 +5854,51 @@ for(const mode of ['scenery','titles']){
     matchTrace(control.checked?'isolation-enabled':'isolation-disabled',null,{component:mode});
   };
 }
-const renderingTrace={frames:[],sparring:[],longTasks:[],heap:[]};
+const renderingTrace={frames:[],sparring:[],longTasks:[],heap:[],camera:[],resources:[]};
+let lastCameraTrace,lastCanvasSubmission;
+function runtimeResources(){
+  return {...HandCam.resources(),roundTimers:deadlines.jobs.size,diagnosticRaf:Number(!!renderDiagnosticFrame),
+    menuRaf:Number(!!menuFrame),roundInterval:Number(!!roundTick),combatControllers:Number(!!activeCombatAnimation),
+    ...sfx.resources()};
+}
+function runtimeDiagnostics(){
+  const distributions={};
+  const series={
+    inferenceMs:renderingTrace.camera.map(f=>f.inferenceEndMono-f.inferenceStartMono),
+    puppetMs:renderingTrace.camera.flatMap(f=>f.canvasSubmittedMono==null?[]:[f.canvasSubmittedMono-f.puppetStartMono]),
+    cameraAgeAtDrawMs:renderingTrace.camera.map(f=>f.observationAgeAtDrawMs),
+    frameIntervalMs:renderingTrace.frames.map(f=>f.ms),
+  };
+  for(const [key,values] of Object.entries(series)){
+    const sorted=values.filter(Number.isFinite).sort((a,b)=>a-b);
+    if(sorted.length)distributions[key]={count:sorted.length,p50:sorted[Math.floor((sorted.length-1)*.5)],
+      p95:sorted[Math.floor((sorted.length-1)*.95)],p99:sorted[Math.floor((sorted.length-1)*.99)]};
+  }
+  return {browser:navigator.userAgent,requestedDelegate:performanceDebug&&perfQuery.get('delegate')==='cpu'?'CPU':'GPU with CPU fallback',
+    actualDelegate:lastCameraTrace?.delegate??null,distributions,
+    minimal:minimalRuntime,comparison:poseComparison,resources:runtimeResources()};
+}
+function configureCameraDiagnostics(camera,source){
+  if(!camera)return;
+  if(performanceDebug){
+    camera.preferredDelegate=perfQuery.get('delegate')==='cpu'?'CPU':undefined;
+    camera.useAnimationFrame=perfQuery.get('scheduler')==='raf';
+    camera.unsmoothedPreview=perfQuery.get('smoothing')==='off';
+    camera.basicPreview=minimalRuntime||perfQuery.get('puppet')==='landmarks';
+  }
+  if(poseComparison||$('recognitionDiagnostics').checked){
+    camera.onTiming=(entry,sample)=>{
+      if(poseComparison){
+        const started=performance.now();
+        try{camera.paintComparison(sample);}catch(error){matchTrace('camera-comparison-failure',error);}
+        entry.comparisonDrawMs=performance.now()-started;
+      }
+      lastCameraTrace={...entry,source,round:round?.n,phase:round?.phase};
+      boundedSample(renderingTrace.camera,lastCameraTrace);
+      if(entry.canvasSubmittedMono!=null)lastCanvasSubmission=entry.canvasSubmittedMono;
+    };
+  }else camera.onTiming=null;
+}
 let renderDiagnosticFrame=0,renderDiagnosticObserver=null;
 function boundedSample(buffer,value){
   if(buffer.length===900)buffer.shift();
@@ -5846,10 +5922,12 @@ function startRenderDiagnostics(){
     if(!inGame||currentScreen!=='game'||appInBackground()){stopRenderDiagnostics();return;}
     const phase=round?.phase??'match-entry',n=round?.n;
     if(previous!==undefined)
-      boundedSample(renderingTrace.frames,{at:stamp,ms:stamp-previous,sparring:!!activeCombatAnimation?.sparring,round:n,phase});
+      boundedSample(renderingTrace.frames,{at:stamp,ms:stamp-previous,sparring:!!activeCombatAnimation?.sparring,round:n,phase,
+        lastCanvasSubmissionMono:lastCanvasSubmission??null});
     if(phase!==lastPhase||n!==lastRound){
       const bytes=performance.memory?.usedJSHeapSize;
       if(Number.isFinite(bytes))boundedSample(renderingTrace.heap,{round:n,phase,bytes});
+      boundedSample(renderingTrace.resources,{at:stamp,round:n,phase,...runtimeResources()});
       lastPhase=phase;lastRound=n;
     }
     previous=stamp;renderDiagnosticFrame=requestAnimationFrame(tick);
@@ -5900,15 +5978,17 @@ $('recognitionDiagnostics').onchange=event=>{
   $('sparringTestLabel').hidden=!event.target.checked;
   for(const mode of ['scenery','titles'])$(mode+'TestLabel').hidden=!event.target.checked||!(STAGING||DEVELOPMENT_TOOLS);
   stopRenderDiagnostics();
+  configureCameraDiagnostics(cam,'match');
   if(event.target.checked){
-    recognitionFrames.length=0;lastRecognitionPaint=-Infinity;
+    recognitionFrames.length=0;lastRecognitionPaint=-Infinity;lastCameraTrace=lastCanvasSubmission=undefined;
     for(const buffer of Object.values(renderingTrace))buffer.length=0;
     startRenderDiagnostics();
   }
 };
-if(performanceDebug&&perfQuery.get('perf')==='1'){
+if(performanceDebug&&(perfQuery.get('perf')==='1'||poseComparison||minimalRuntime)){
   $('recognitionDiagnostics').checked=true;
-  $('recognitionDiagnostics').onchange({target:$('recognitionDiagnostics')});
+  // Defer until the camera and screen state have finished initializing.
+  queueMicrotask(()=>$('recognitionDiagnostics').onchange({target:$('recognitionDiagnostics')}));
 }
 
 const MATCH_DIAGNOSTICS_LIMIT=180;
@@ -5945,7 +6025,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.99-prototype',isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
+    const report=JSON.stringify({application:'0.3.00-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
       firstPaintMs:performance.getEntriesByName?.('first-contentful-paint')[0]?.startTime},
       recognition:recognitionFrames,rendering:renderingTrace,audio:audioDiagnostics()},null,2);
     try{
@@ -6978,7 +7058,8 @@ $('gesturePractice').onclick=async()=>{
   let diagnostic=null,recordUntil=0,recorded=[],pendingRead;
   record.onclick=()=>{recorded=[];recordUntil=performance.now()+3000;record.textContent='Recording locally…';};
   copy.onclick=async()=>{
-    const json=JSON.stringify({current:diagnostic,recorded},null,2);
+    const json=JSON.stringify({current:diagnostic,recorded,runtime:runtimeDiagnostics(),
+      camera:renderingTrace.camera.filter(frame=>frame.source==='practice'),events:matchDiagnostics},null,2);
     try{await navigator.clipboard.writeText(json);}
     catch{exportText.hidden=false;exportText.value=json;exportText.select();}
   };
@@ -6992,7 +7073,7 @@ $('gesturePractice').onclick=async()=>{
   dialog.showModal();
   const camera=new HandCam(video,overlay);
   const selected=effectiveStyle();
-  camera.setOverlay('photo-puppet',selected.skin,selected.stack,selected.baseColor,style.skel,style.skelStyle);
+  camera.setOverlay('photo-puppet',perfQuery.get('puppet')==='basic'&&performanceDebug?'cartoon':selected.skin,performanceDebug&&perfQuery.get('puppet')==='basic'?[]:selected.stack,selected.baseColor,style.skel,style.skelStyle);
   let accepted=null,deadline=Infinity,opened=performance.now(),timer,watchdog,attempt=0,ready=false;
   const label=value=>value==null?'None':String(value).toUpperCase();
   const reset=()=>{
@@ -7023,6 +7104,7 @@ $('gesturePractice').onclick=async()=>{
     },50);
   };
   camera.onFrame=sample=>{
+    let stabilised=null;
     if(!dialog.isConnected||!camera.cameraOn)return;
     if(!ready){
       clearTimeout(watchdog);ready=true;start.disabled=flip.disabled=false;
@@ -7034,6 +7116,7 @@ $('gesturePractice').onclick=async()=>{
     if(now<=deadline+RPS_SETTLE_MS&&sample.capturedMono<deadline){
       const confirmed=modes.value==='rps'?confirmRpsChange(accepted?.value,pendingRead,reading,sample.capturedMono):candidate;
       pendingRead=confirmed.pending;
+      stabilised=confirmed.value;
       accepted=acceptInput(accepted,confirmed.value,sample,sample.capturedMono,opened,deadline);
     }
     diagnostic={fingers:Object.fromEntries(['thumb','index','middle','ring','pinky'].map(key=>[key,
@@ -7044,6 +7127,9 @@ $('gesturePractice').onclick=async()=>{
     if(recordUntil>now&&recorded.length<90)recorded.push({...diagnostic,at:sample.capturedMono,hands:sample.hands,worlds:sample.worlds});
     if(recordUntil&&now>=recordUntil){recordUntil=0;record.textContent='Record landmarks for 3 seconds';}
     if(details.open)trace.textContent=JSON.stringify(diagnostic,null,2);
+    if(sample.pipeline)Object.assign(sample.pipeline,{acceptedMono:performance.now(),
+      rawGesture:reading.value??null,stabilisedGesture:stabilised??null,acceptedGesture:accepted?.value??null,
+      rejected:candidate.value==null?reading.reason??'confirming-change':null});
     const detected=candidate.value;
     const detail=accepted&&accepted.value!==detected?'Selected: '+label(accepted.value):detected!=null?'Detected':'';
     practiceObservation(detected==null?(sample.has?'Gesture unclear':'Show your hand'):label(detected),detail,
@@ -7057,7 +7143,7 @@ $('gesturePractice').onclick=async()=>{
     if(/tracking stopped/i.test(message))fail(message);
     else status.textContent='Tracking retry · '+message;
   };
-  observeCamera(camera);
+  observeCamera(camera,'practice');
   camera.onFailure=()=>fail('Hand tracking stopped. Retry to resume recognition.');
   camera.onLost=()=>fail('Camera stopped. Retry to resume recognition.');
   async function openCamera(switching=false){

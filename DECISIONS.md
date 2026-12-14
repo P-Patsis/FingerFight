@@ -729,3 +729,5 @@ Keep gesture observation, accepted selection and committed input visually distin
 ### 0.2.99 camera readiness and presentation ownership
 
 Camera readiness uses a recent successful inference from the active decoded stream. The local puppet overlay can skip draws without invalidating recognition. The round and current preparation attempt own startup checks. CPU retries preserve the match. Introductions schedule from the shared round start and negotiate the new cue spacing separately. Local voice playback cannot move acquisition deadlines.
+
+- 0.3.00 uses browser video frame notifications where supported with a compatible fallback. Driver-provided capture timestamps are diagnostic. The existing selection timestamp and shared commitment rules remain authoritative.

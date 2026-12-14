@@ -42,3 +42,7 @@ Measure cold and warm startup, camera and MediaPipe latency, sustained sparring,
 ### P0 gate before presentation work
 
 Cross-platform camera startup, gesture acceptance and frame pacing remain open after the 0.2.98 Android and laptop reports. Verify the 0.2.99 candidate using the controlled comparison in [HANDOFF.md](HANDOFF.md). Require stable acquisition and recovery, one introduction per round, and repeated warm matches without degradation before resuming graphical work.
+
+### 0.3.00 camera pipeline gate
+
+The 0.2.99 physical desktop test failed, including with decorative animations disabled. Compare live video, raw landmarks and the final puppet on the same devices using the diagnostic matrix in [HANDOFF.md](HANDOFF.md). Keep physical Android and desktop acceptance, dominant latency attribution and any worker adoption open.

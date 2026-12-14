@@ -60,3 +60,37 @@ test('checking camera permission in the lobby does not wait for hidden video pla
  camera.stopCamera();
  assert.equal(stopped,true);
 });
+
+test('video callbacks skip obsolete frames, ignore duplicates and cancel on pause',()=>{
+ const browser=installBrowser('?');
+ const video=browser.byId.get('video'),canvas=browser.byId.get('overlayCanvas');
+ const callbacks=new Map();
+ let nextId=0, detects=0;
+ video.requestVideoFrameCallback=fn=>{callbacks.set(++nextId,fn);return nextId;};
+ video.cancelVideoFrameCallback=id=>callbacks.delete(id);
+ Object.assign(video,{readyState:4,videoWidth:640,videoHeight:480,currentTime:0});
+ const camera=new HandCam(video,canvas),trace=[];
+ camera.landmarker={detectForVideo:()=>{detects++;return {landmarks:[]};}};
+ camera.onTiming=sample=>trace.push(sample);
+ const emit=(mediaTime,presentedFrames)=>{
+   assert.equal(callbacks.size,1);
+   video.currentTime=mediaTime;
+   const callback=callbacks.values().next().value;
+   callback(performance.now(),{mediaTime,presentedFrames,captureTime:performance.now()-40});
+   return callback;
+ };
+ try{
+   camera.run();
+   assert.equal(detects,0,'waits for video rather than running on an unchanged display frame');
+   emit(1,1);emit(1,1);
+   const stale=emit(1.1,4);
+   assert.equal(detects,2);
+   assert.equal(trace.at(-1).skippedVideoFrames,2);
+   assert.ok(trace.at(-1).observationAgeAtDrawMs>=40);
+   camera.pause();
+   assert.equal(callbacks.size,0);
+   stale(performance.now(),{mediaTime:2,presentedFrames:5});
+   assert.equal(detects,2);
+   assert.equal(HandCam.resources().inferenceLoops,0);
+ }finally{camera.release();}
+});

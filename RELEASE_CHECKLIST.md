@@ -124,3 +124,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.98 component probes passed 120/120 camera callbacks with zero ordinary preview copies. Native Lightning deadline and 0.2.97 reconnect and rematch checks passed. Physical Android performance, audio synchronization and complete portrait clearance remain acceptance gates.
 
 - 0.2.99 cross-platform performance acceptance remains open. Verify cold and warm camera start, RPS acceptance, frame pacing, round cue ordering and rematches on physical Android and a laptop browser.
+
+- 0.3.00 camera performance acceptance requires responsive desktop and Android gameplay, camera startup and rematch measurements, and same-session comparison of video, landmarks and puppet timing.
