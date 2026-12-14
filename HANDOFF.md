@@ -772,3 +772,5 @@ The initial-menu fixture recorded 55 cosmetics JSON requests in each baseline an
 ### 0.2.98 delivery
 
 Staging serves build `b838242` and passed smoke. The version-code-109 Android staging APK is in `/sdcard/Download/FingerFight-0.2.98-staging.apk`. Gradle completed in the isolated retry and APK v2 signature verification passed. SHA-256 `c68a3afa264f2ec7323b6ca2e2d8ba60e1a7a5e7213d7d43a0a17e412df81d8e`. The start-up and camera component probes are in the companion Downloads directory.
+
+The full application rerun passed 571/571 before the final visual corrections. The four-width browser pass then identified a screen positioning override and Low Sweep overflow. The final source `cc16de9` retains the full viewport and limits the sweep reaction only at the edge. At 320, 360, 390 and 430 CSS px, sampled common rig heights were 147, 166, 196 and 216 px. Across six resolved moves, both sides and twelve samples per move, the minimum horizontal clearance was 2 px at each width. Complete sequence capture, other finisher envelopes and on-device performance remain open.
