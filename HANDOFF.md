@@ -768,3 +768,7 @@ A synthetic HandCam probe processed 120 samples in each of 0.2.92, 0.2.96, 0.2.9
 Native WebRTC completed a same-version embedded Lightning case and agreed on its winner and outcome. The mixed 0.2.97 run completed one normal and one interrupted-preparation match, one reconnect and one rematch. Local profiles and replay reports are under `.git/playtest-reports/0.2.98/`.
 
 The initial-menu fixture recorded 55 cosmetics JSON requests in each baseline and zero in 0.2.98. PRoot interrupted the complete browser capture and full application rerun with syscall and libuv failures. Focused tests passed after updating fixture waits for the lazy catalogue. The complete backend suite passed 73 tests and the supplied suites passed 20 combat, seven Finger Guess and seven FF-089 tests. The instrumented native run additionally verified Rock, Paper, Scissors and Shoot across the common deadline.
+
+### 0.2.98 delivery
+
+Staging serves build `b838242` and passed smoke. The version-code-109 Android staging APK is in `/sdcard/Download/FingerFight-0.2.98-staging.apk`. Gradle completed in the isolated retry and APK v2 signature verification passed. SHA-256 `c68a3afa264f2ec7323b6ca2e2d8ba60e1a7a5e7213d7d43a0a17e412df81d8e`. The start-up and camera component probes are in the companion Downloads directory.
