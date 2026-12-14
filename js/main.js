@@ -4351,7 +4351,7 @@ function startGame(restored=null) {
   setScene();
   for (const side of ['host', 'guest']) {
     const f = fighterEl(side);
-    try{f.innerHTML=fighterSVG(side,side===me?fighterLook:opponentFighter,{grounded:true});}
+    try{f.innerHTML=fighterSVG(side,side===me?fighterLook:opponentFighter,{grounded:true,effects:!minimalRuntime});}
     catch(error){matchTrace('fighter-render-failure',error);f.innerHTML=fighterSVG(side,{},{grounded:true,effects:false});}
     f.className = 'fighter idle';
   }
@@ -4760,7 +4760,7 @@ function skipLightning(active){
 
 const lightningWindow=active=>Math.round(active.seconds*1000)-(settings.gameMode==='rps'?0:EXPLAIN_MS+CHANT_MS);
 function lightningCue(active,left){
-  if(active.rps.local)return;
+  if(minimalRuntime||active.rps.local)return;
   const elapsed=active.seconds*1000-left;
   const explanation=EXPLAIN_MS+(active.rps.deadlineChant?CHANT_MS:0);
   const index=elapsed<explanation?-1:Math.min(3,Math.floor((elapsed-EXPLAIN_MS)/(CHANT_MS/3)));
@@ -5541,6 +5541,7 @@ function camIndicator(on) { $('camLive').hidden = !on; }
 
 const standaloneRpsWords=['Rock','Paper','Scissors','Shoot!'];
 function presentStandaloneRps(index,left,windowMs){
+  if(minimalRuntime)return;
   const ms=index===3?650:windowMs/3;
   const offset=index===3?0:Math.max(0,windowMs-left-index*ms);
   if(playArcade(rpsCalls[index],ms,{offset}))return;
