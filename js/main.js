@@ -4354,6 +4354,7 @@ function startGame(restored=null) {
   composeMatchArena(settings.background);
   setMatchPhase('ready');
   show('game');
+  startRenderDiagnostics();
   preparePhotoSession();
   matchTrace(restored?'match-restoring':'match-started',null,{fighter:fighterLook.outfit,opponentFighter:opponentFighter.outfit,skin:style.skin});
   if(restored){
@@ -5837,22 +5838,27 @@ function stopRenderDiagnostics(){
 }
 function startRenderDiagnostics(){
   if(renderDiagnosticFrame||!$('recognitionDiagnostics').checked||!inGame||
-     round?.phase!=='guess'||typeof requestAnimationFrame!=='function')return;
-  const active=round;
+     currentScreen!=='game'||appInBackground()||typeof requestAnimationFrame!=='function')return;
   const memory=performance.memory?.usedJSHeapSize;
-  if(Number.isFinite(memory))boundedSample(renderingTrace.heap,{round:round.n,bytes:memory});
-  let previous;
+  if(Number.isFinite(memory))boundedSample(renderingTrace.heap,{round:round?.n,bytes:memory});
+  let previous,lastPhase,lastRound;
   const tick=stamp=>{
-    if(!inGame||round!==active||active.phase!=='guess'||appInBackground()){stopRenderDiagnostics();return;}
+    if(!inGame||currentScreen!=='game'||appInBackground()){stopRenderDiagnostics();return;}
+    const phase=round?.phase??'match-entry',n=round?.n;
     if(previous!==undefined)
-      boundedSample(renderingTrace.frames,{at:stamp,ms:stamp-previous,sparring:!sparringTestDisabled,round:round.n});
+      boundedSample(renderingTrace.frames,{at:stamp,ms:stamp-previous,sparring:!!activeCombatAnimation?.sparring,round:n,phase});
+    if(phase!==lastPhase||n!==lastRound){
+      const bytes=performance.memory?.usedJSHeapSize;
+      if(Number.isFinite(bytes))boundedSample(renderingTrace.heap,{round:n,phase,bytes});
+      lastPhase=phase;lastRound=n;
+    }
     previous=stamp;renderDiagnosticFrame=requestAnimationFrame(tick);
   };
   renderDiagnosticFrame=requestAnimationFrame(tick);
   if(globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){
     renderDiagnosticObserver=new PerformanceObserver(list=>{
       for(const task of list.getEntries()){
-        if(inGame&&round?.phase==='guess')boundedSample(renderingTrace.longTasks,{at:task.startTime,ms:task.duration,round:round.n});
+        if(inGame&&currentScreen==='game')boundedSample(renderingTrace.longTasks,{at:task.startTime,ms:task.duration,round:round?.n,phase:round?.phase});
       }
     });
     renderDiagnosticObserver.observe({type:'longtask'});
@@ -7121,6 +7127,7 @@ function resumeMatchView(){
     nextRound();
   }
   deadlines.flush();
+  startRenderDiagnostics();
   roundTick?.();
   link?.nudge?.();
   redrawThumbnails();
