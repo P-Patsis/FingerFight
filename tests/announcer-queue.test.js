@@ -39,13 +39,14 @@ test('approved audio queues behind a speaking clip, expires stale cues and cance
     assert.equal(voices.length,1);
     first.end();
     assert.equal(await waiting,true);
-    assert.equal(await expired,false);
     assert.equal(voices.length,2);
 
     let current=true;
     const previousRound=announcer.play('round-3',{current:()=>current});
     current=false;
     voices[1].end();
+    // The active clip can hold the expired entry until the next queue drain.
+    assert.equal(await expired,false);
     assert.equal(await previousRound,false);
     assert.equal(voices.length,2);
 
