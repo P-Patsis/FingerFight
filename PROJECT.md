@@ -204,3 +204,5 @@ The staging candidate defers the cosmetics catalogue and announcement renderer, 
 ## 0.2.99 cross-platform performance gate
 
 The candidate separates camera readiness from decorative preview rendering and gives round preparation explicit ownership. See [HANDOFF.md](HANDOFF.md) for desktop and Android profiling and reproduction steps. Physical acceptance remains open.
+
+Staging serves `07afb73`. The signed comparison candidate is Android version code 110 in Downloads. Application, backend and supplied animation suites passed. The owner acceptance gate is unchanged.
