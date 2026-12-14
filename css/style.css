@@ -2963,8 +2963,9 @@ body:has(#menu.menu-keyboard:not([hidden])) #titleScenery .painted-track {animat
   #game .match-stage {--fighter-height:min(calc(100% + var(--match-landing-gap) - 82px),45cqw,260px);}
 }
 
-/* Keep the interactive Final Strike panel available while its title plays. */
-#game:has(#combatAnnouncements [aria-label="FINAL STRIKE!"]) .final-combo-box > strong {visibility:hidden;}
+/* Give the Final Strike title its own space while keeping Skip available. */
+#game:has(#combatAnnouncements [aria-label="FINAL STRIKE!"]) .final-combo-box {visibility:hidden;}
+#game:has(#combatAnnouncements [aria-label="FINAL STRIKE!"]) .final-combo-box > button {visibility:visible;}
 
 /* Position the reviewed artwork in the free portrait space above the health HUD. */
 @media (max-width:699px) and (orientation:portrait){
