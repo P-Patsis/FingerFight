@@ -28,3 +28,5 @@ Browser profiling identified synchronous SVG layout work in the older sparring r
 ### 0.2.96 sparring continuity and portrait acceptance
 
 Verify sustained sparring and the adaptive load diagnostic on Android, approve the common portrait fighter scale and complete the repeated-match camera and memory comparison. The combat catalogue distinguishes generic finishers, Studio aliases, pending previews and compatibility restrictions. FF-089 remains the Animation Agent's independent delivery.
+
+The 0.2.96 candidate is available on staging and as the signed Android version-code-107 APK. Browser and native peer evidence is recorded in HANDOFF.md. Keep handset camera latency, repeated-match memory, sustained continuous sparring, and the owner’s clearance and scale review open.

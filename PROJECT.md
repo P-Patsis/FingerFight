@@ -188,3 +188,5 @@ The paired sparring renderer uses cached SVG geometry and adapts decorative cade
 ## 0.2.96 combat continuity and catalogue
 
 Acquisition retains continuous paired motion under ordinary device pressure. A severe static fallback has a diagnostic reason and recovery path. Combat bags advance on resolved eligible outcomes and share the existing live candidate packet. The tall-portrait combat layout uses a larger common rig with a narrower starting stance and measured room for the Low Sweep. [Catalogue and eligibility](ANIMATION_CATALOGUE.md)
+
+Staging 0.2.96 is deployed from `eb457be`. The signed staging APK is Android version code 107. See [the combat catalogue](ANIMATION_CATALOGUE.md) for the approved inventory and activation paths, and [the handoff](HANDOFF.md) for browser and native peer verification and the Android acceptance procedure.
