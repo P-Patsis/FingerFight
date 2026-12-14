@@ -146,7 +146,10 @@ async function liveMatch(ids,mode,index){
    const recovered=await waitFor(b.state,s=>s.connected&&!s.reconnecting,'channel recovery',20000);
    result.recovery=Boolean(recovered.connected);
   }
-  const ended=await waitFor(a.state,s=>s.screen==='over','live match results',owner?240000:145000);
+  // A drawn Lightning round can be followed by several non-scoring rounds.
+  // Include the negotiated introductions in the engineering fixture budget.
+  const resultBudget=owner||mode==='lightning'?240000:145000;
+  const ended=await waitFor(a.state,s=>s.screen==='over','live match results',resultBudget);
   if(!owner){
    const remote=await waitFor(b.state,s=>s.screen==='over','guest results',30000);
    assert.deepEqual(ended.health,remote.health,'Live health diverged');

@@ -2965,3 +2965,18 @@ body:has(#menu.menu-keyboard:not([hidden])) #titleScenery .painted-track {animat
 
 /* Keep the interactive Final Strike panel available while its title plays. */
 #game:has(#combatAnnouncements [aria-label="FINAL STRIKE!"]) .final-combo-box > strong {visibility:hidden;}
+
+/* Position the reviewed artwork in the free portrait space above the health HUD. */
+@media (max-width:699px) and (orientation:portrait){
+  body:not(.animation-studio-arena) #combatAnnouncements.ff089-layer {
+    --arcade-slot-height:clamp(127px,22dvh,208px);
+    inset:auto 0 calc(14px + var(--fighter-height) * .88 + 62px);
+    height:var(--arcade-slot-height);
+  }
+  body:not(.animation-studio-arena) #combatAnnouncements .cardfx {
+    width:min(86%,calc(var(--arcade-slot-height) * 1.8));
+  }
+  body:not(.animation-studio-arena) #combatAnnouncements .cardfx.compact {
+    width:min(82%,calc(var(--arcade-slot-height) * 1.65));
+  }
+}
