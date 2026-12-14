@@ -1,0 +1,827 @@
+{
+  "assignment": "FF-089",
+  "version": "4.2",
+  "approval": "Owner accepted review catalogue on 2026-12-14",
+  "styleSelection": "All retained; no exclusive style chosen",
+  "styles": [
+    {
+      "id": "steel",
+      "name": "Steel Crown",
+      "tag": "forged tournament"
+    },
+    {
+      "id": "volt",
+      "name": "Voltage",
+      "tag": "electric broadcast"
+    },
+    {
+      "id": "slash",
+      "name": "Inkstrike",
+      "tag": "graphic combat"
+    }
+  ],
+  "defaultStyle": "steel",
+  "announcements": [
+    {
+      "id": "round1",
+      "text": "ROUND 1",
+      "group": "Round introduction",
+      "tone": "round",
+      "voice": "round-1",
+      "lines": [
+        "ROUND",
+        "1"
+      ],
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "round2",
+      "text": "ROUND 2",
+      "group": "Round introduction",
+      "tone": "round",
+      "voice": "round-2",
+      "lines": [
+        "ROUND",
+        "2"
+      ],
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "round3",
+      "text": "ROUND 3",
+      "group": "Round introduction",
+      "tone": "round",
+      "voice": "round-3",
+      "lines": [
+        "ROUND",
+        "3"
+      ],
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "round4",
+      "text": "ROUND 4",
+      "group": "Round introduction",
+      "tone": "round",
+      "voice": "round-4",
+      "lines": [
+        "ROUND",
+        "4"
+      ],
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "round5",
+      "text": "ROUND 5",
+      "group": "Round introduction",
+      "tone": "round",
+      "voice": "round-5",
+      "lines": [
+        "ROUND",
+        "5"
+      ],
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "round6",
+      "text": "ROUND 6",
+      "group": "Round introduction",
+      "tone": "round",
+      "voice": "round-6",
+      "lines": [
+        "ROUND",
+        "6"
+      ],
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "finalround",
+      "text": "FINAL ROUND",
+      "group": "Round introduction",
+      "tone": "final",
+      "voice": "final",
+      "lines": [
+        "FINAL",
+        "ROUND"
+      ],
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "guess",
+      "text": "GUESS THE FINGERS!",
+      "group": "Round introduction",
+      "tone": "instruction",
+      "voice": null,
+      "lines": [
+        "GUESS THE",
+        "FINGERS!"
+      ],
+      "durationsMs": [
+        220,
+        1450,
+        260
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "show",
+      "text": "SHOW YOUR FINGERS!",
+      "group": "Round introduction",
+      "tone": "instruction",
+      "voice": null,
+      "lines": [
+        "SHOW YOUR",
+        "FINGERS!"
+      ],
+      "durationsMs": [
+        220,
+        1450,
+        260
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "fight",
+      "text": "FIGHT!",
+      "group": "Round introduction",
+      "tone": "fight",
+      "voice": "fight",
+      "lines": null,
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "rock",
+      "text": "ROCK.",
+      "group": "Rock / Paper / Scissors",
+      "tone": "rock",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        135,
+        630,
+        115
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "paper",
+      "text": "PAPER.",
+      "group": "Rock / Paper / Scissors",
+      "tone": "paper",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        135,
+        630,
+        115
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "scissors",
+      "text": "SCISSORS.",
+      "group": "Rock / Paper / Scissors",
+      "tone": "scissors",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        135,
+        630,
+        115
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "shoot",
+      "text": "SHOOT!",
+      "group": "Rock / Paper / Scissors",
+      "tone": "fight",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "hit",
+      "text": "HIT!",
+      "group": "Combat events",
+      "tone": "hit",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "blocked",
+      "text": "BLOCKED!",
+      "group": "Combat events",
+      "tone": "block",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "draw",
+      "text": "DRAW!",
+      "group": "Combat events",
+      "tone": "draw",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "lightning",
+      "text": "LIGHTNING ROUND!",
+      "group": "Combat events",
+      "tone": "light",
+      "voice": "lightning",
+      "lines": [
+        "LIGHTNING",
+        "ROUND!"
+      ],
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "meteor",
+      "text": "METEOR CRUSH",
+      "group": "Signature attacks",
+      "tone": "signature",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "mummy",
+      "text": "MUMMY WRAP",
+      "group": "Signature attacks",
+      "tone": "signature",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "phantom",
+      "text": "PHANTOM SLICE",
+      "group": "Signature attacks",
+      "tone": "signature",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "a1",
+      "text": "POWER CROSS",
+      "group": "Finger Guess attacks",
+      "tone": "hit",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "a2",
+      "text": "DOUBLE TROUBLE",
+      "group": "Finger Guess attacks",
+      "tone": "hit",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "a3",
+      "text": "UPPERCUT",
+      "group": "Finger Guess attacks",
+      "tone": "hit",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "a4",
+      "text": "BODY BLOW",
+      "group": "Finger Guess attacks",
+      "tone": "hit",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "a5",
+      "text": "HOOK COMBO",
+      "group": "Finger Guess attacks",
+      "tone": "hit",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "a6",
+      "text": "FRONT KICK",
+      "group": "Finger Guess attacks",
+      "tone": "hit",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "a7",
+      "text": "ROUNDHOUSE KICK",
+      "group": "Finger Guess attacks",
+      "tone": "hit",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "a8",
+      "text": "LOW SWEEP",
+      "group": "Finger Guess attacks",
+      "tone": "hit",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "a9",
+      "text": "FLYING KICK",
+      "group": "Finger Guess attacks",
+      "tone": "hit",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "a10",
+      "text": "SUPERMAN PUNCH",
+      "group": "Finger Guess attacks",
+      "tone": "hit",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "a11",
+      "text": "TORNADO KICK",
+      "group": "Finger Guess attacks",
+      "tone": "hit",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "a12",
+      "text": "MARTIAL ARTS COMBO",
+      "group": "Finger Guess attacks",
+      "tone": "hit",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "d1",
+      "text": "CROSS GUARD",
+      "group": "Defensive moves",
+      "tone": "block",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "d2",
+      "text": "PARRY",
+      "group": "Defensive moves",
+      "tone": "block",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "d3",
+      "text": "DUCK & MISS",
+      "group": "Defensive moves",
+      "tone": "block",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "d4",
+      "text": "MATRIX DODGE",
+      "group": "Defensive moves",
+      "tone": "block",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "d5",
+      "text": "KICK CATCH",
+      "group": "Defensive moves",
+      "tone": "block",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "d6",
+      "text": "LEG CHECK",
+      "group": "Defensive moves",
+      "tone": "block",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "d7",
+      "text": "SWEEP ESCAPE",
+      "group": "Defensive moves",
+      "tone": "block",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "d8",
+      "text": "PERFECT DEFENCE",
+      "group": "Defensive moves",
+      "tone": "block",
+      "voice": null,
+      "lines": null,
+      "durationsMs": [
+        150,
+        920,
+        210
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "finalstrike",
+      "text": "FINAL STRIKE!",
+      "group": "Match conclusion",
+      "tone": "final",
+      "voice": null,
+      "lines": [
+        "FINAL",
+        "STRIKE!"
+      ],
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "ko",
+      "text": "K.O.!",
+      "group": "Match conclusion",
+      "tone": "ko",
+      "voice": "knockout",
+      "lines": null,
+      "durationsMs": [
+        250,
+        1130,
+        250
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "win",
+      "text": "YOU WIN!",
+      "group": "Match conclusion",
+      "tone": "win",
+      "voice": "victory",
+      "lines": null,
+      "durationsMs": [
+        250,
+        1700,
+        330
+      ],
+      "visualStatus": "Approved"
+    },
+    {
+      "id": "lose",
+      "text": "YOU LOSE!",
+      "group": "Match conclusion",
+      "tone": "lose",
+      "voice": "defeat",
+      "lines": null,
+      "durationsMs": [
+        250,
+        1700,
+        330
+      ],
+      "visualStatus": "Approved"
+    }
+  ],
+  "sequences": {
+    "guess": [
+      "round1",
+      "guess",
+      "fight"
+    ],
+    "show": [
+      "round1",
+      "show",
+      "fight"
+    ],
+    "rps": [
+      "rock",
+      "paper",
+      "scissors",
+      "shoot"
+    ],
+    "lightning": [
+      "lightning",
+      "guess",
+      "fight"
+    ],
+    "win": [
+      "finalstrike",
+      "ko",
+      "win"
+    ],
+    "lose": [
+      "finalstrike",
+      "ko",
+      "lose"
+    ]
+  },
+  "voiceMetadata": {
+    "dragon/Second-Round": {
+      "duration": 2709,
+      "path": "assets/audio/announcer/dragon/Second-Round.wav"
+    },
+    "dragon/Third-Round": {
+      "duration": 2523,
+      "path": "assets/audio/announcer/dragon/Third-Round.wav"
+    },
+    "dragon/Victor": {
+      "duration": 2209,
+      "path": "assets/audio/announcer/dragon/Victor.wav"
+    },
+    "dragon/dragon-Fight": {
+      "duration": 2120,
+      "path": "assets/audio/announcer/dragon/dragon-Fight.wav"
+    },
+    "dragon/dragon-First-Round": {
+      "duration": 2515,
+      "path": "assets/audio/announcer/dragon/dragon-First-Round.wav"
+    },
+    "dragon/dragon-Knockout": {
+      "duration": 2430,
+      "path": "assets/audio/announcer/dragon/dragon-Knockout.wav"
+    },
+    "female/Female-Fight": {
+      "duration": 655,
+      "path": "assets/audio/announcer/female/Female-Fight.wav"
+    },
+    "female/Female-KO": {
+      "duration": 1195,
+      "path": "assets/audio/announcer/female/Female-KO.wav"
+    },
+    "female/Female-Round-One": {
+      "duration": 1241,
+      "path": "assets/audio/announcer/female/Female-Round-One.wav"
+    },
+    "female/final_round": {
+      "duration": 1103,
+      "path": "assets/audio/announcer/female/final_round.wav"
+    },
+    "female/game_over": {
+      "duration": 1950,
+      "path": "assets/audio/announcer/female/game_over.wav"
+    },
+    "female/perfect": {
+      "duration": 862,
+      "path": "assets/audio/announcer/female/perfect.wav"
+    },
+    "female/round_2": {
+      "duration": 1310,
+      "path": "assets/audio/announcer/female/round_2.wav"
+    },
+    "female/round_3": {
+      "duration": 1184,
+      "path": "assets/audio/announcer/female/round_3.wav"
+    },
+    "female/round_4": {
+      "duration": 1321,
+      "path": "assets/audio/announcer/female/round_4.wav"
+    },
+    "female/round_5": {
+      "duration": 1333,
+      "path": "assets/audio/announcer/female/round_5.wav"
+    },
+    "female/round_6": {
+      "duration": 1229,
+      "path": "assets/audio/announcer/female/round_6.wav"
+    },
+    "happy/Defeat": {
+      "duration": 3049,
+      "path": "assets/audio/announcer/happy/Defeat.wav"
+    },
+    "happy/Final-Round": {
+      "duration": 3537,
+      "path": "assets/audio/announcer/happy/Final-Round.wav"
+    },
+    "happy/Round-1": {
+      "duration": 2849,
+      "path": "assets/audio/announcer/happy/Round-1.wav"
+    },
+    "happy/Round-2": {
+      "duration": 3150,
+      "path": "assets/audio/announcer/happy/Round-2.wav"
+    },
+    "happy/Round-3": {
+      "duration": 3149,
+      "path": "assets/audio/announcer/happy/Round-3.wav"
+    },
+    "happy/mr-happy-Bonus-Round": {
+      "duration": 3336,
+      "path": "assets/audio/announcer/happy/mr-happy-Bonus-Round.wav"
+    },
+    "happy/mr-happy-Fight": {
+      "duration": 2776,
+      "path": "assets/audio/announcer/happy/mr-happy-Fight.wav"
+    },
+    "happy/mr-happy-Victory": {
+      "duration": 3405,
+      "path": "assets/audio/announcer/happy/mr-happy-Victory.wav"
+    }
+  },
+  "productionIntegration": "Pending",
+  "androidPerformance": "Pending",
+  "newVoiceRecordings": "Not approved; none introduced"
+}

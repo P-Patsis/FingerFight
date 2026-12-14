@@ -1,0 +1,317 @@
+[
+  {
+    "style": "steel",
+    "tone": "round",
+    "file": "audio/sfx/steel-round.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -6.821672217014509
+  },
+  {
+    "style": "steel",
+    "tone": "final",
+    "file": "audio/sfx/steel-final.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -7.076661839671644
+  },
+  {
+    "style": "steel",
+    "tone": "instruction",
+    "file": "audio/sfx/steel-instruction.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -8.152566222517459
+  },
+  {
+    "style": "steel",
+    "tone": "fight",
+    "file": "audio/sfx/steel-fight.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -7.076661839671644
+  },
+  {
+    "style": "steel",
+    "tone": "rock",
+    "file": "audio/sfx/steel-rock.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -8.655214397277824
+  },
+  {
+    "style": "steel",
+    "tone": "paper",
+    "file": "audio/sfx/steel-paper.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -8.241069115463342
+  },
+  {
+    "style": "steel",
+    "tone": "scissors",
+    "file": "audio/sfx/steel-scissors.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -8.429773169810744
+  },
+  {
+    "style": "steel",
+    "tone": "hit",
+    "file": "audio/sfx/steel-hit.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -6.822784487129812
+  },
+  {
+    "style": "steel",
+    "tone": "block",
+    "file": "audio/sfx/steel-block.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -7.868179752535777
+  },
+  {
+    "style": "steel",
+    "tone": "draw",
+    "file": "audio/sfx/steel-draw.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -7.3111472344145625
+  },
+  {
+    "style": "steel",
+    "tone": "light",
+    "file": "audio/sfx/steel-light.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -7.111671107960433
+  },
+  {
+    "style": "steel",
+    "tone": "signature",
+    "file": "audio/sfx/steel-signature.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -7.2499951562008755
+  },
+  {
+    "style": "steel",
+    "tone": "ko",
+    "file": "audio/sfx/steel-ko.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -6.334084981445409
+  },
+  {
+    "style": "steel",
+    "tone": "win",
+    "file": "audio/sfx/steel-win.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -6.2017861123246565
+  },
+  {
+    "style": "steel",
+    "tone": "lose",
+    "file": "audio/sfx/steel-lose.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -6.913722488269372
+  },
+  {
+    "style": "volt",
+    "tone": "round",
+    "file": "audio/sfx/volt-round.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -8.012617683981597
+  },
+  {
+    "style": "volt",
+    "tone": "final",
+    "file": "audio/sfx/volt-final.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -6.286953689482048
+  },
+  {
+    "style": "volt",
+    "tone": "instruction",
+    "file": "audio/sfx/volt-instruction.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -7.227276806549858
+  },
+  {
+    "style": "volt",
+    "tone": "fight",
+    "file": "audio/sfx/volt-fight.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -6.286953689482048
+  },
+  {
+    "style": "volt",
+    "tone": "rock",
+    "file": "audio/sfx/volt-rock.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -7.701129604156836
+  },
+  {
+    "style": "volt",
+    "tone": "paper",
+    "file": "audio/sfx/volt-paper.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -7.120963802198422
+  },
+  {
+    "style": "volt",
+    "tone": "scissors",
+    "file": "audio/sfx/volt-scissors.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -7.436015953426537
+  },
+  {
+    "style": "volt",
+    "tone": "hit",
+    "file": "audio/sfx/volt-hit.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -6.474651032865161
+  },
+  {
+    "style": "volt",
+    "tone": "block",
+    "file": "audio/sfx/volt-block.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -8.040325544289923
+  },
+  {
+    "style": "volt",
+    "tone": "draw",
+    "file": "audio/sfx/volt-draw.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -7.665084230831097
+  },
+  {
+    "style": "volt",
+    "tone": "light",
+    "file": "audio/sfx/volt-light.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -7.089113326003198
+  },
+  {
+    "style": "volt",
+    "tone": "signature",
+    "file": "audio/sfx/volt-signature.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -6.321446302749736
+  },
+  {
+    "style": "volt",
+    "tone": "ko",
+    "file": "audio/sfx/volt-ko.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -6.222677391390667
+  },
+  {
+    "style": "volt",
+    "tone": "win",
+    "file": "audio/sfx/volt-win.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -6.052114160807239
+  },
+  {
+    "style": "volt",
+    "tone": "lose",
+    "file": "audio/sfx/volt-lose.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -7.6208616194930965
+  },
+  {
+    "style": "slash",
+    "tone": "round",
+    "file": "audio/sfx/slash-round.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -4.355627859861507
+  },
+  {
+    "style": "slash",
+    "tone": "final",
+    "file": "audio/sfx/slash-final.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -3.4883072920137055
+  },
+  {
+    "style": "slash",
+    "tone": "instruction",
+    "file": "audio/sfx/slash-instruction.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -4.220277953832424
+  },
+  {
+    "style": "slash",
+    "tone": "fight",
+    "file": "audio/sfx/slash-fight.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -3.4883072920137055
+  },
+  {
+    "style": "slash",
+    "tone": "rock",
+    "file": "audio/sfx/slash-rock.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -4.691332213608744
+  },
+  {
+    "style": "slash",
+    "tone": "paper",
+    "file": "audio/sfx/slash-paper.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -4.354779917607081
+  },
+  {
+    "style": "slash",
+    "tone": "scissors",
+    "file": "audio/sfx/slash-scissors.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -4.071056169884889
+  },
+  {
+    "style": "slash",
+    "tone": "hit",
+    "file": "audio/sfx/slash-hit.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -3.628063441914873
+  },
+  {
+    "style": "slash",
+    "tone": "block",
+    "file": "audio/sfx/slash-block.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -3.3740153007611533
+  },
+  {
+    "style": "slash",
+    "tone": "draw",
+    "file": "audio/sfx/slash-draw.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -3.9557074043757767
+  },
+  {
+    "style": "slash",
+    "tone": "light",
+    "file": "audio/sfx/slash-light.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -4.142074809967222
+  },
+  {
+    "style": "slash",
+    "tone": "signature",
+    "file": "audio/sfx/slash-signature.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -3.6412679773248
+  },
+  {
+    "style": "slash",
+    "tone": "ko",
+    "file": "audio/sfx/slash-ko.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -3.655791425676824
+  },
+  {
+    "style": "slash",
+    "tone": "win",
+    "file": "audio/sfx/slash-win.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -3.3692899087805555
+  },
+  {
+    "style": "slash",
+    "tone": "lose",
+    "file": "audio/sfx/slash-lose.ogg",
+    "durationMs": 720,
+    "sourcePeakDbfs": -4.041842335489568
+  }
+]

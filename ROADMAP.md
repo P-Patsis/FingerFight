@@ -30,3 +30,7 @@ Browser profiling identified synchronous SVG layout work in the older sparring r
 Verify sustained sparring and the adaptive load diagnostic on Android, approve the common portrait fighter scale and complete the repeated-match camera and memory comparison. The combat catalogue distinguishes generic finishers, Studio aliases, pending previews and compatibility restrictions. FF-089 remains the Animation Agent's independent delivery.
 
 The 0.2.96 candidate is available on staging and as the signed Android version-code-107 APK. Browser and native peer evidence is recorded in HANDOFF.md. Keep handset camera latency, repeated-match memory, sustained continuous sparring, and the owner’s clearance and scale review open.
+
+### 0.2.97 approved FF-089 announcement and audio acceptance
+
+V4.2 is integrated with the existing combat and announcement Studio. Keep physical Android visual timing, offline sound and volume controls, repeated-match camera latency, and device-tier effects profiling open. Missing prerecorded speech is listed in ANNOUNCEMENT_CATALOGUE.md and remains a separate recording package.

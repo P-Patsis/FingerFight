@@ -12,6 +12,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="js/animations/rps/src/animation-overlays.css">
+  <link rel="stylesheet" href="js/announcements/announcements.css">
 </head>
 <body>
   <div id="camLive" class="cam-live" role="status" hidden>● CAMERA ON</div>
@@ -117,7 +118,7 @@
         <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.2.96-prototype</p>
+        <p>Version: 0.2.97-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
@@ -282,6 +283,7 @@
         <label for="mixMusic">Music</label><input id="mixMusic" type="range" min="0" max="100" step="5"><button id="musicMuteBtn" class="toggle" type="button" role="switch" aria-label="Music enabled">On</button>
         <label for="mixEffects">Effects</label><input id="mixEffects" type="range" min="0" max="100" step="5"><button id="effectsMuteBtn" class="toggle" type="button" role="switch" aria-label="Effects enabled">On</button>
         <label for="mixAnnouncer">Announcer</label><input id="mixAnnouncer" type="range" min="0" max="100" step="5"><button id="voicePreview" class="btn tiny ghost" type="button" aria-label="Preview announcer">▶</button>
+        <label for="announcementStyle">Combat titles</label><select id="announcementStyle"><option value="steel">Steel Crown</option><option value="volt">Voltage</option><option value="slash">Inkstrike</option></select><span></span>
         <select id="voiceStyle" aria-label="Announcer voice"></select>
       </div>
       <div id="privacyControls"><div class="set"><span>Hide rude gestures</span><button id="rudeBtn" class="toggle on">On</button></div>
@@ -380,6 +382,7 @@
       <div id="matchGround" aria-hidden="true"></div>
       <div id="rpsCallout" aria-hidden="true"></div>
       <div id="banner" role="status" aria-live="polite"></div>
+      <div id="combatAnnouncements" role="status" aria-live="polite"></div>
       <div id="fx"></div><pre id="recognitionReadout" hidden></pre>
       <div class="match-actor" id="localMatchEmote"><div class="fighter" id="bottomFighter"></div><button id="gameEmote" class="emote-trigger fighter-chat" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden><i></i></button><button id="fighterEmote" class="fighter-emote-trigger" type="button" aria-label="Quick emotes" aria-haspopup="dialog" hidden></button></div>
       <div class="match-actor" id="remoteMatchEmote"><div class="fighter" id="topFighter"></div><span id="cpuReaction" hidden></span></div>

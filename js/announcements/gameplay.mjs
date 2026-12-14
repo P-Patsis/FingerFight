@@ -1,0 +1,41 @@
+import {map, duration} from './registry.mjs';
+
+// Fixed for both peers. The longest spoken Round and Fight phrases have
+// trailing silence in their packaged WAVs. The audible phrases fit these slots.
+export const ROUND_TITLE_MS = 1750;
+export const ROUND_ROLE_MS = 1100;
+export const FIGHT_TITLE_MS = 1350;
+export const LIGHTNING_TITLE_MS = 2000;
+export const FINAL_STRIKE_INTRO_MS = 1630;
+export const KNOCKOUT_TITLE_MS = 1630;
+export const OUTCOME_TITLE_MS = 2280;
+export const rpsCalls = ['rock','paper','scissors','shoot'];
+
+export function roundAnnouncementPlan(round, role){
+  const calls = [{id:round<=6?'round'+round:'round1',ms:ROUND_TITLE_MS,
+    ...(round>6?{label:'ROUND '+round,lines:['ROUND',String(round)],silent:true}:{})}];
+  if(role)calls.push({id:role,ms:ROUND_ROLE_MS});
+  calls.push({id:'fight',ms:FIGHT_TITLE_MS});
+  return calls;
+}
+
+export function announcementTiming(id, ms){
+  const [entrance,,exit] = duration(map[id]);
+  const factor = Math.min(1, ms*.48/(entrance+exit));
+  return [entrance*factor,ms-(entrance+exit)*factor,exit*factor];
+}
+
+export function guessAnnouncement(id){
+  const move=/^guess-([ad])0?(\d+)-v1$/.exec(id);
+  return move?move[1]+Number(move[2]):null;
+}
+
+export function signatureAnnouncement(id, label){
+  const known={
+    'signature-meteor-polish-v1':'meteor',
+    'signature-mummy-polish-v1':'mummy',
+    'signature-phantom-quickdraw-v4':'phantom',
+  };
+  return known[id] || ({'Meteor Crush':'meteor','Mummy Wrap':'mummy','Phantom Slice':'phantom'})[label]
+    || (id?.startsWith('rps-paper-')?'mummy':id?.startsWith('rps-scissors-')?'phantom':'meteor');
+}

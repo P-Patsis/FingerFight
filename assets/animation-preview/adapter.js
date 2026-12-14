@@ -1,4 +1,5 @@
 import {APPROVED_IDS, getAnimation, createGhostHandAdapter} from '../js/animations/registry.mjs';
+import {duration as arcadeDuration} from '../js/announcements/registry.mjs';
 import {PIANO_PREVIEW_ID, GHOST_PREVIEW_ID} from '../js/combat-animation.js';
 // Appended to the staging-only arena module, where it can invoke the real controllers.
 const studioCatalogue=[];
@@ -126,10 +127,35 @@ for(const [arena,name,move] of [
     'No shared arena animation exists yet.');
   studioCatalogue.at(-1).arena=BACKGROUNDS.indexOf(arena);
 }
+function studioArcadeSequence(calls){
+  let start=0;
+  for(const cue of calls){
+    const play=()=>showCombatCue(cue.id,arcadeCalls[cue.id].text,cue.ms,'',{speed:studioRun.options.rate});
+    if(start)later(start,play);else play();
+    start+=cue.ms;
+  }
+}
+for(const call of Object.values(arcadeCalls)){
+  const ms=arcadeDuration(call).reduce((sum,time)=>sum+time,0);
+  studioItem('Arcade announcements','arcade-'+call.id,call.text,ms,()=>studioArcadeSequence([{id:call.id,ms}]));
+}
+const arcadeDemoRps=rpsCalls.map((id,i)=>({id,ms:i===3?650:1000}));
+for(const [id,name,calls] of [
+  ['guess','Finger Fight · Guess',roundAnnouncementPlan(1,'guess')],
+  ['show','Finger Fight · Show',roundAnnouncementPlan(1,'show')],
+  ['rps','Standalone RPS · Round to Shoot',[...roundAnnouncementPlan(1,null),...arcadeDemoRps]],
+  ['lightning','Lightning Round',[{id:'lightning',ms:LIGHTNING_TITLE_MS},...arcadeDemoRps]],
+  ['exchange','Hit and defence',[{id:'a1',ms:1280},{id:'d1',ms:1280}]],
+  ['final','Final Strike to victory',[{id:'finalstrike',ms:FINAL_STRIKE_INTRO_MS},{id:'ko',ms:KNOCKOUT_TITLE_MS},{id:'win',ms:OUTCOME_TITLE_MS}]],
+  ['defeat','Knockout to defeat',[{id:'ko',ms:KNOCKOUT_TITLE_MS},{id:'lose',ms:OUTCOME_TITLE_MS}]],
+]){
+  studioItem('Arcade sequences','arcade-demo-'+id,name,introductionLength(calls),()=>studioArcadeSequence(calls));
+}
 function studioAudio(options){
   sfx.setMuted(!options.effects&&!options.music&&!options.voice,false);
   sfx.setEffectsMuted(!options.effects,false);music.setMuted(!options.music,false);
-  announcer.setStyle(options.voice?'dragon':'off',false);
+  announcer.setStyle(options.voice?(options.voiceStyle??'dragon'):'off',false);
+  if(Number.isFinite(options.effectsLevel))sfx.setLevel('effects',options.effectsLevel,false);
   activeCombatAnimation?.refreshAudio();
 }
 function studioPlayCombat(entry,side,options={}){
@@ -212,13 +238,18 @@ function studioStop(){
   delete $('game').dataset.terminalView;
   studioRun=null;cancelCombatAnimation();studioCleanup?.();studioCleanup=null;
   signatureCleanup?.();signatureCleanup=null;
-  clearFinalCombo();clearLightningUi();deadlines.clear();studioTimers.clear();studioClock=null;
+  arcadePreview=null;clearFinalCombo();clearLightningUi();deadlines.clear();studioTimers.clear();studioClock=null;
   sfx.stopMatch();fx.clearFx();
   $('banner').replaceChildren();$('fx').replaceChildren();
 }
 function studioStart(item,options){
   studioStop();
+  arcadePreview={style:cleanArcadeStyle(options.arcadeStyle),quality:options.arcadeQuality??'low',reduced:options.arcadeReduced,voice:options.voice};
   studioAudio(options);sfx.unlock();
+  if(item.id.startsWith('arcade-')){
+    preloadAnnouncementEffects(arcadeStyles.findIndex(value=>value.id===arcadePreview.style),Object.values(arcadeCalls).map(call=>call.tone));
+    announcer.preload(Object.values(arcadeCalls).map(call=>call.voice).filter(Boolean));
+  }
   const arena=typeof item.arena==='number'?item.arena:options.arena;
   me='host';matchKind='computer';inGame=false;settings=normalizeSettings({background:arena,music:arenaTrack(arena)});
   game=newGame(settings);round={n:1,pointer:options.side||'host',rps:{},synced:true};

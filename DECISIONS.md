@@ -714,3 +714,9 @@ Keep gesture observation, accepted selection and committed input visually distin
 - Consume only the selected gesture after a resolved win. Use the existing live round candidate IDs for compatibility. Keep the original Lightning signature family when the peer supports the earlier animation protocol. Keep Piano Drop V5 and Ghost Hand Slap restricted to the Studio.
 - Use one portrait fit across combat controllers, with closer starting positions on tall portrait devices. The Low Sweep boundary guided the fit. Keep gameplay camera dimensions and the common ground plane.
 - Negotiate the opening-ticket seed for private Finger Guess presentation only when both peers support it. Mixed-version matches keep the established room-based seed so compatible peers agree on the presentation.
+
+## 0.2.97 approved FF-089 integration
+
+- Keep the three approved V4.2 families as match-local display preferences. Use Steel Crown as the initial preference and the supplied low effects setting for gameplay pending handset profiling. Studio also exposes full quality and reduced motion.
+- Share the preparation schedule only with capable peers. Local graphics, audio and asset readiness never set an acquisition or commitment deadline. An older peer keeps the original clock.
+- Reuse the original WAVs and the approved OGG effects. No additional speech was provided. Results use the actual resolved move identity. The final-round title remains reviewable because existing game rules do not declare a fixed final round.

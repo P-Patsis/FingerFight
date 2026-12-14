@@ -2962,3 +2962,6 @@ body:has(#menu.menu-keyboard:not([hidden])) #titleScenery .painted-track {animat
 @media (orientation:portrait) and (min-height:800px) and (min-width:385px) and (max-width:599px){
   #game .match-stage {--fighter-height:min(calc(100% + var(--match-landing-gap) - 82px),45cqw,260px);}
 }
+
+/* Keep the interactive Final Strike panel available while its title plays. */
+#game:has(#combatAnnouncements [aria-label="FINAL STRIKE!"]) .final-combo-box > strong {visibility:hidden;}

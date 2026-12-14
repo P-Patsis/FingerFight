@@ -714,3 +714,13 @@ The short headless Firefox PRoot fixture used a synthetic 6 ms camera-like task 
 The supplemental frame pass sampled 18 intermediate frames for each of eight Finger Guess attacks, with both placements at each width. The sampled horizontal clearance was at least 5.5, 6.2, 3.6 and 4.0 px at 320, 360, 390 and 430 CSS px respectively. This includes Power Cross, Roundhouse Kick, Low Sweep, Flying Kick and Tornado Kick. The Downloads evidence index includes successive sparring frames and the portrait comparisons.
 
 The final application suite passed 566/566 with the Node test runner limited to three workers. A higher-concurrency run had one native-auth timing assertion and one cancelled announcer test. Both passed on the complete rerun. Backend passed 73/73. The supplied animation suites passed 20/20 existing animation checks and 7/7 Finger Guess checks. The Downloads visual index also contains intermediate RPS and large finisher samples at 320 and 430 CSS px. Wide scenery effects can reach behind the health bars in the rendered samples. The handset review includes the full large-prop sequences and HUD clearance.
+
+## 0.2.97 FF-089 approved source checkpoint
+
+Recovered the delivered 0.2.96 branch at `0014339`. The V4.2 source is `/sdcard/Download/FingerFight_FF089_Announcement_Integration_V4_2.zip`, SHA-256 `73f0772d4fb23bd00fabc95a461efc8b2c7c5b5ce3918ce2cb21898977aa4429`. The ZIP integrity check and supplied per-file checksums passed. The separately downloaded V4.2 review HTML is byte-identical to the archive reference. All three approved families are available. The package supplies original effects and references the existing WAVs. It contains no additional approved recordings.
+
+### 0.2.97 integration checkpoint
+
+The game and Animation Review Studio use the same approved vector renderer. Steel Crown is the initial preference and both peers keep their own selected family. Gameplay uses the approved low-effects budget and respects the reduced-motion setting. Audio uses the existing effects bus and owner-scoped announcer requests. The original OGG effects are bundled for offline playback.
+
+Capable peers schedule the Round, local role and Fight before opening acquisition. The roles differ by player and the start and commitment timestamps remain shared. Round is 1750 ms, role is 1100 ms and Fight is 1350 ms. Those slots include the audible portion of the bundled recordings, based on WAV inspection. A peer missing the new capability retains the original preparation schedule. Standalone RPS uses the existing deadline and three equal acquisition beats. The terminal sequence uses a 1630 ms K.O. and a 2280 ms win or loss. The Final Strike introduction is 1630 ms before the existing challenge may accept input.

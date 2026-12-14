@@ -190,3 +190,7 @@ The paired sparring renderer uses cached SVG geometry and adapts decorative cade
 Acquisition retains continuous paired motion under ordinary device pressure. A severe static fallback has a diagnostic reason and recovery path. Combat bags advance on resolved eligible outcomes and share the existing live candidate packet. The tall-portrait combat layout uses a larger common rig with a narrower starting stance and measured room for the Low Sweep. [Catalogue and eligibility](ANIMATION_CATALOGUE.md)
 
 Staging 0.2.96 is deployed from `eb457be`. The signed staging APK is Android version code 107. See [the combat catalogue](ANIMATION_CATALOGUE.md) for the approved inventory and activation paths, and [the handoff](HANDOFF.md) for browser and native peer verification and the Android acceptance procedure.
+
+## 0.2.97 approved arcade announcements
+
+FF-089 V4.2 uses the approved vector renderer through a single match overlay and the existing effects and announcer buses. A negotiated preparation schedule puts Round, the local objective and Fight before input acquisition. Standalone RPS uses its existing acquisition deadline for the rhythm. [Inventory, event mappings and voice coverage](ANNOUNCEMENT_CATALOGUE.md)
