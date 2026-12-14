@@ -2950,34 +2950,39 @@ body:has(#menu.menu-keyboard:not([hidden])) #titleScenery .painted-track {animat
 #game.sparring-test-off .match-stage.sparring .fighter.idle,
 #game.sparring-test-off .match-stage.sparring .fighter.idle :is(.arm-l,.arm-r) {animation:none;}
 
-/* Tall portrait arenas have headroom above the common ground-aligned rig.
-   Bring the actors inward to reserve room for falls and wide strikes. */
-@media (orientation:portrait) and (min-height:740px) and (max-width:599px){
-  #game .match-stage {
-    --fighter-height:min(calc(100% + var(--match-landing-gap) - 82px),44cqw,260px);
-  }
-  #game #localMatchEmote {left:10.8cqw;}
-  #game #remoteMatchEmote {right:10.8cqw;}
-}
-@media (orientation:portrait) and (min-height:800px) and (min-width:385px) and (max-width:599px){
-  #game .match-stage {--fighter-height:min(calc(100% + var(--match-landing-gap) - 82px),45cqw,260px);}
-}
-
 /* Give the Final Strike title its own space while keeping Skip available. */
 #game:has(#combatAnnouncements [aria-label="FINAL STRIKE!"]) .final-combo-box {visibility:hidden;}
 #game:has(#combatAnnouncements [aria-label="FINAL STRIKE!"]) .final-combo-box > button {visibility:visible;}
 
-/* Position the reviewed artwork in the free portrait space above the health HUD. */
-@media (max-width:699px) and (orientation:portrait){
-  body:not(.animation-studio-arena) #combatAnnouncements.ff089-layer {
-    --arcade-slot-height:clamp(127px,22dvh,208px);
-    inset:auto 0 calc(14px + var(--fighter-height) * .88 + 62px);
-    height:var(--arcade-slot-height);
-  }
-  body:not(.animation-studio-arena) #combatAnnouncements .cardfx {
-    width:min(86%,calc(var(--arcade-slot-height) * 1.8));
-  }
-  body:not(.animation-studio-arena) #combatAnnouncements .cardfx.compact {
-    width:min(82%,calc(var(--arcade-slot-height) * 1.65));
-  }
+/* The title sits outside the fighter stage's isolated stack. Its bounds
+   follow the stage and health HUD when the viewport changes. */
+#game.screen {position:relative;}
+#game #combatAnnouncements.ff089-layer {
+  inset:var(--title-top,20%) auto auto var(--title-left,0px);
+  width:var(--title-width,100%);height:var(--title-height,45%);
+  z-index:35;pointer-events:none;
 }
+#game #combatAnnouncements .cardfx {
+  width:min(86%,calc(var(--title-height,220px) * 1.8));
+}
+#game #combatAnnouncements .cardfx.compact {
+  width:min(82%,calc(var(--title-height,220px) * 1.65));
+}
+@media (orientation:portrait) and (min-height:740px) and (max-width:599px){
+  #game .match-stage {--fighter-height:min(calc(100% + var(--match-landing-gap) - 82px),48cqw,260px);}
+  #game #localMatchEmote {left:7.5cqw;}
+  #game #remoteMatchEmote {right:7.5cqw;}
+  #game .match-hud {bottom:calc(24px + var(--fighter-height) * .88);}
+}
+@media (orientation:portrait) and (min-height:800px) and (min-width:385px) and (max-width:599px){
+  #game .match-stage {--fighter-height:min(calc(100% + var(--match-landing-gap) - 82px),52cqw,260px);}
+}
+body:has(#game[data-lightning]:not([hidden])) #scenery {filter:none;}
+body:has(#game[data-lightning]:not([hidden])) #scenery::after {
+  content:"";position:absolute;inset:0;background:#10122e91;pointer-events:none;
+}
+body:has(#game:not([hidden]) #mid[data-phase="tracking"]) #scenery .city-rain {
+  animation-play-state:paused;
+}
+
+#game:has(#mid[data-phase="intro"]) #timerWrap {visibility:hidden;}

@@ -94,7 +94,7 @@ test('new special hands remain data-only for strangers; private photo rules stil
 });
 
 test('Nails-only length slider persists, clear-all removes worn items, and elemental selector updates the preview',async()=>{
- await import('../js/main.js');$('profileBtn').onclick();$('custBtn').onclick();await until(()=>$('profileGrid').children.length,'catalog');
+ await import('../js/main.js');$('profileBtn').onclick();await $('custBtn').onclick();await until(()=>$('profileGrid').children.length,'catalog');
  const chip=value=>$('profileLayers').children.find(c=>c.dataset.value===value);
  assert.equal(chip('nails').textContent,'Nails');chip('nails').onclick();
  const sl=find($('catColor'),'naillength');assert.ok(sl);

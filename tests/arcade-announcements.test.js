@@ -57,13 +57,14 @@ test('combat move IDs select their approved title template',()=>{
 test('arcade effects and existing voices share the game mixer and cancel together',async()=>{
   const prior={window:globalThis.window,fetch:globalThis.fetch};
   const active=[];
+  let decoded=0;
   const node=()=>({connect(){},disconnect(){}});
   class FixtureAudio {
     state='running';
     currentTime=0;
     destination=node();
     createGain(){return {...node(),gain:{value:1,cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){}}};}
-    decodeAudioData(bytes){return Promise.resolve({tag:Buffer.from(bytes).subarray(0,4).toString(),duration:2.5});}
+    decodeAudioData(bytes){decoded++;return Promise.resolve({tag:Buffer.from(bytes).subarray(0,4).toString(),duration:2.5});}
     createBufferSource(){
       return {...node(),playbackRate:{value:1},start(){active.push(this);},stop(){this.stopped=true;}};
     }
@@ -85,6 +86,7 @@ test('arcade effects and existing voices share the game mixer and cancel togethe
     sfx.unlock();announcer.setStyle('dragon',false);
     preloadAnnouncementEffects(0,['round','fight']);
     announcer.preload(['round-1','fight']);
+    await until(()=>decoded===4);
     bridge.start({id:'round1',style:0,tone:'round',voiceCall:'round-1',voice:true,offsetMs:0,speed:1,totalMs:1750});
     await until(()=>active.length===2);
     assert.deepEqual(active.map(s=>s.buffer.tag).sort(),['OggS','RIFF']);
@@ -97,4 +99,12 @@ test('arcade effects and existing voices share the game mixer and cancel togethe
     bridge.stop();sfx.stopMatch();
     globalThis.window=prior.window;globalThis.fetch=prior.fetch;
   }
+});
+
+test('new peers retain the opening role title and use shorter later sequences',()=>{
+  assert.deepEqual(roundAnnouncementPlan(1,'show',true).map(c=>c.id),['round1','show','fight']);
+  assert.deepEqual(roundAnnouncementPlan(2,'show',true).map(c=>c.id),['round2','fight']);
+  assert.ok(roundAnnouncementPlan(2,'guess',true).reduce((sum,c)=>sum+c.ms,0)
+    <roundAnnouncementPlan(1,'guess',true).reduce((sum,c)=>sum+c.ms,0));
+  assert.deepEqual(roundAnnouncementPlan(2,'show').map(c=>c.id),['round2','show','fight']);
 });

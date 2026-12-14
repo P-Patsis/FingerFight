@@ -264,8 +264,8 @@ export function createGameAnnouncementAudio(){
     stop();
     const owner={};current=owner;
     const started=performance.now();
-    if(cue.voiceCall&&cue.voice&&cue.offsetMs<160){
-      void announcer.play(cue.voiceCall,{owner,ttl:Math.min(300,cue.totalMs),current:()=>current===owner});
+    if(cue.voiceCall&&cue.voice&&cue.offsetMs<240){
+      void announcer.play(cue.voiceCall,{owner,ttl:Math.min(500,Math.max(80,cue.totalMs-cue.offsetMs-240)),current:()=>current===owner});
     }
     if(cue.offsetMs>=650||!allowed('effects','announcement-'+cue.id))return;
     const context=ctx;

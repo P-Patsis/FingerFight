@@ -29,8 +29,8 @@ const reset = () => { events.length = 0; startErr = null; loadErr = null; startD
 
 test('Test snap in the Store turns the camera on and draws what is worn, in the worn order, on the live hand', async () => {
   reset();
+  $('profileBtn').onclick();await $('custBtn').onclick();
   await until(() => catalogReady(), 'catalogue');
-  $('profileBtn').onclick();$('custBtn').onclick();
   const choose=(layer,id)=>{$('profileLayers').children.find(c=>c.dataset.value===layer).onclick();$('profileGrid').children.find(c=>c.dataset.id===id).onclick();};
   choose('glove','whiteglove');choose('ring','goldring');choose('ring','silverring');choose('nails','nailpolish');
   $('profileBack').onclick();$('storeBtn').onclick();

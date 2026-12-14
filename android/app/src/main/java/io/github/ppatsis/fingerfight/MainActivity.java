@@ -1,11 +1,10 @@
 package io.github.ppatsis.fingerfight;
 
-import android.animation.ValueAnimator;
 import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.webkit.WebView;
+import android.util.Log;
 import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
@@ -15,17 +14,16 @@ public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle savedInstanceState) {
         long started = SystemClock.uptimeMillis();
         SplashScreen splash = SplashScreen.installSplashScreen(this);
-        boolean animate = savedInstanceState == null && Build.VERSION.SDK_INT >= 31
-            && ValueAnimator.areAnimatorsEnabled();
-        long earliest = started + (animate ? 2180 : 0);
         long deadline = started + 2500;
-        splash.setKeepOnScreenCondition(() -> {
-            long now = SystemClock.uptimeMillis();
-            return now < deadline && (!pageReady || now < earliest);
+        splash.setKeepOnScreenCondition(() -> !pageReady && SystemClock.uptimeMillis() < deadline);
+        splash.setOnExitAnimationListener(view -> {
+            Log.i("FingerFightStartup", "native splash exit ms=" + (SystemClock.uptimeMillis() - started));
+            view.remove();
         });
         bridgeBuilder.addWebViewListener(new WebViewListener() {
             @Override public void onPageLoaded(WebView view) {
                 pageReady = true;
+                Log.i("FingerFightStartup", "web page loaded ms=" + (SystemClock.uptimeMillis() - started));
             }
         });
         registerPlugin(PushStatus.class);

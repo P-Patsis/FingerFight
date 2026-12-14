@@ -58,3 +58,7 @@ All 45 entries are playable in the staging Animation Review Studio. Steel Crown,
 - Final Strike introduction 1630 ms, K.O. 1630 ms, win or loss 2280 ms. The Final Strike challenge clock still begins with its first eligible camera sample.
 
 No approved voice supplies Rock, Paper, Scissors, Shoot, or Final Strike. Aimee lacks an approved victory or Lightning cue. Dragon lacks defeat, Lightning and rounds 4 onward. Mr. Happy lacks knockout and numbered rounds 4 onward. Aimee has numbered rounds 1–6. Guess and Show are intentionally effects-only. The licence and original credit records are retained in `js/announcements/`.
+
+### 0.2.98 staging timing
+
+The negotiated 0.2.98 opening uses Round 1750 ms, optional Finger Fight role 1200 ms, and Fight 1350 ms. Later introductions use Round 1650 ms and Fight 1250 ms for rounds 2–6. Later round numbers use 950 ms. The recorded clips informed these durations. Later Finger Fight roles remain in the ordinary match HUD. Mixed matches use the 0.2.97 clock. The embedded Lightning experiment retains the original lead-in and eligible acquisition interval. The three cues divide that interval and Shoot is scheduled at the commitment deadline.

@@ -122,7 +122,7 @@ for(const [joint,angle] of [['finger',6],['knuckle',11]]){
 }
 for(let index=0;index<frames.length;index++){
   writeFileSync(`${root}/animator/startup_pose_${index}.xml`,`<?xml version="1.0" encoding="utf-8"?>
-<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android" android:duration="${duration}" android:interpolator="@android:interpolator/linear">
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android" android:duration="${duration}" android:repeatCount="infinite" android:interpolator="@android:interpolator/linear">
 ${keyframes(index,'fillAlpha')}
 ${keyframes(index,'strokeAlpha')}
 </objectAnimator>\n`);

@@ -250,23 +250,33 @@ export class HandCam {
         if (this.debug) s.dbg = hands.map(lm => fingerDebug(lm, aspect));
         this.samples.push(s);
         if (this.samples.length > SAMPLES) this.samples.shift();
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        let previewRendered=false;
-        if(this.matchPreview){
-          try{
-            this.ctx.drawImage(v,0,0,this.canvas.width,this.canvas.height);
-            this.canvas.classList?.add('camera-composited');
-            previewRendered=true;
-          }catch{
-            // Keep drawing the puppet and let the underlying video show through.
-            this.canvas.classList?.remove?.('camera-composited');
+        const layered=this.matchPreview&&this.layeredMatchPreview&&!this.overlay.cloak;
+        const cost=this.timing.detect+this.timing.draw;
+        const spacing=cost>40?65:cost>22?48:0;
+        const paint=!layered||this.lastOverlayHands!==hands.length||now-(this.lastOverlayPaint??-Infinity)>=spacing;
+        let previewRendered=layered;
+        if(paint){
+          this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
+          if(layered)this.canvas.classList?.remove?.('camera-composited');
+          else if(this.matchPreview){
+            try{
+              this.ctx.drawImage(v,0,0,this.canvas.width,this.canvas.height);
+              this.canvas.classList?.add('camera-composited');
+              previewRendered=true;
+            }catch{
+              this.canvas.classList?.remove?.('camera-composited');
+            }
           }
+          this.lastOverlayPaint=now;this.lastOverlayHands=hands.length;
         }
-        s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds);
+        const drawStart=performance.now();
+        if(paint)s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds);
         const t2 = performance.now();
         this.timing = { detect: this.timing.detect * 0.8 + (t1 - t0) * 0.2, draw: this.timing.draw * 0.8 + (t2 - t1) * 0.2 };
         lastInference=t2;inferred=true;
         s.timing = this.timing;
+        s.puppetPaintMs=t2-drawStart;
+        s.previewWorkMs=drawStart-t1;
         s.previewRendered=previewRendered&&!this.ctx.isContextLost?.();
         s.streamGeneration=this.gen;
         this.onFrame?.(s);
@@ -382,8 +392,10 @@ export class HandCam {
     pts.forEach((lm,i)=>drawPuppetHand(ctx,lm,rec.skin,rec.layers,backs?.[i],dynamics?.[i],nails?.[i],normals?.[i],{overlayOnly:true}));
   }
 
-  setMatchPreview(enabled){
+  setMatchPreview(enabled,layered=false){
     this.matchPreview=enabled;
+    this.layeredMatchPreview=layered;
+    this.lastOverlayPaint=undefined;this.lastOverlayHands=undefined;
     if(!enabled)this.canvas.classList?.remove?.('camera-composited');
   }
 

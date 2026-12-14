@@ -7,7 +7,7 @@ const b=installBrowser('?sim=1'),$=id=>b.byId.get(id);
 await import('../js/main.js');
 const find=(n,act)=>n.dataset?.act===act?n:n.children?.map(c=>find(c,act)).find(Boolean);
 test('custom colour is the only toolbar icon and hand sizing shares its row and stays open during editing',async()=>{
- $('profileBtn').onclick();$('custBtn').onclick();await until(()=>$('profileGrid').children.length,'catalog');
+ $('profileBtn').onclick();await $('custBtn').onclick();await until(()=>$('profileGrid').children.length,'catalog');
  $('profileLayers').children.find(c=>c.dataset.value==='base').onclick();
  const row=()=>$('catColor').children.find(c=>c.classList.contains('cprow'));
  assert.equal(row().children[0].dataset.act,'any');assert.equal(row().children[1].dataset.act,'saved-looks');assert.equal(row().children[2].tagName,'DETAILS');

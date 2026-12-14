@@ -48,7 +48,7 @@ test('Paw claws extend independently with fingers, retract on a fist and follow 
 });
 
 test('category switches reset card and screen scrolling after rebuild; equipping preserves position',async()=>{
-  await import('../js/main.js');$('profileBtn').onclick();$('profileHand').onclick();$('custBtn').onclick();
+  await import('../js/main.js');$('profileBtn').onclick();await $('profileHand').onclick();
   await until(()=>$('profileGrid').children.length,'catalog');
   const oldRaf=globalThis.requestAnimationFrame;
   const queue=[];globalThis.requestAnimationFrame=cb=>{queue.push(cb);return queue.length;};

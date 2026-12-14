@@ -11,11 +11,12 @@ export const KNOCKOUT_TITLE_MS = 1630;
 export const OUTCOME_TITLE_MS = 2280;
 export const rpsCalls = ['rock','paper','scissors','shoot'];
 
-export function roundAnnouncementPlan(round, role){
-  const calls = [{id:round<=6?'round'+round:'round1',ms:ROUND_TITLE_MS,
+export function roundAnnouncementPlan(round, role, compact=false){
+  const later=compact&&round>1;
+  const calls = [{id:round<=6?'round'+round:'round1',ms:later?(round<=6?1650:950):ROUND_TITLE_MS,
     ...(round>6?{label:'ROUND '+round,lines:['ROUND',String(round)],silent:true}:{})}];
-  if(role)calls.push({id:role,ms:ROUND_ROLE_MS});
-  calls.push({id:'fight',ms:FIGHT_TITLE_MS});
+  if(role&&!later)calls.push({id:role,ms:compact?1200:ROUND_ROLE_MS});
+  calls.push({id:'fight',ms:later?1250:FIGHT_TITLE_MS});
   return calls;
 }
 

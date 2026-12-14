@@ -80,9 +80,9 @@ export function createSparringBudget(){
         if(severeMs>=1000){staticPose=true;reliefMs=0;}
       }
       if(staticPose)return Infinity;
-      if(pressure>62)return 125;
-      if(pressure>35)return 83;
-      if(pressure>23)return 49;
+      if(pressure>65)return 72;
+      if(pressure>42)return 49;
+      if(pressure>25)return 33;
       return 15;
     },
     paint(ms){paintMs+=.2*(ms-paintMs);},

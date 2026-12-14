@@ -1,7 +1,9 @@
+import {createAnnouncements as createStudioAnnouncements} from '../js/announcements/controller.mjs';
 import {APPROVED_IDS, getAnimation, createGhostHandAdapter} from '../js/animations/registry.mjs';
 import {duration as arcadeDuration} from '../js/announcements/registry.mjs';
 import {PIANO_PREVIEW_ID, GHOST_PREVIEW_ID} from '../js/combat-animation.js';
 // Appended to the staging-only arena module, where it can invoke the real controllers.
+createAnnouncements=createStudioAnnouncements;
 const studioCatalogue=[];
 function studioItem(category,id,name,duration,run,reason){
   studioCatalogue.push({category,id,name,duration,run,ready:!!run,reason});
