@@ -2985,3 +2985,7 @@ body:has(#game:not([hidden]) #mid[data-phase="tracking"]) #scenery .city-rain {
 }
 
 #game:has(#mid[data-phase="intro"]) #timerWrap {visibility:hidden;}
+
+/* Local engineering isolation, only enabled through the development query. */
+body.perf-off-scenery:has(#game:not([hidden])) #scenery > :not(.painted-frame) {display:none;}
+.perf-off-hud #game :is(.match-hud,#topContent,#fx) {visibility:hidden;}

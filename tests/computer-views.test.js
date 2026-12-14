@@ -15,7 +15,7 @@ HandCam.prototype.startCamera=async function(){
  this.video.videoWidth=640;this.video.videoHeight=480;this.stream={getTracks:()=>[{readyState:'live',stop(){}}]};return null;};
 HandCam.prototype.run=function(){
  this.running=true;Object.assign(this.video,{readyState:2,videoWidth:640,videoHeight:480});
- const frame=()=>{const sample={has:true,count:5,previewRendered:true,streamGeneration:this.gen,capturedMono:performance.now(),at:performance.now(),capturedAt:Date.now(),gesture:null,hands:[makeHand(ALL,FAN)]};
+ const frame=()=>{const sample={has:true,count:5,previewRendered:true,inferenceEndedMono:performance.now(),streamGeneration:this.gen,capturedMono:performance.now(),at:performance.now(),capturedAt:Date.now(),gesture:null,hands:[makeHand(ALL,FAN)]};
   this.samples=[sample];this.onFrame?.(sample);};
  frame();
  const timer=setInterval(()=>{if(this.running)frame();else clearInterval(timer);},80);

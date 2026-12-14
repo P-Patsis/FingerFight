@@ -156,7 +156,7 @@ function pumpVoice(){
       const source=ctx.createBufferSource();
       source.buffer=entry.buffer;source.connect(voiceBus);
       voiceSource=source;voiceOwner=entry.owner;
-      source.onended=()=>finishVoice(source);
+      source.onended=()=>{if(voiceSource===source)audioTrace('announcer',entry.call,'ended');finishVoice(source);};
       source.start();duckMusic(entry.buffer.duration,true);
       audioTrace('announcer',entry.call,'scheduled-on-bus');entry.finish(true);
       return;
@@ -204,6 +204,7 @@ export const announcer={
       audioTrace('announcer',call,'queue-full');return Promise.resolve(false);
     }
     return new Promise(finish=>{
+      audioTrace('announcer',call,'requested');
       const key=voice+'/'+file;
       const entry={call,finish,owner,context:ctx,deadline:Date.now()+ttl,current,buffer:voiceCache.get(key)};
       voiceQueue.push(entry);audioTrace('announcer',call,'queued');

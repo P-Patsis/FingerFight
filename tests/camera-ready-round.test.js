@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { installBrowser, until, peers, Conn, FakePeer } from './harness.js';
+import { installBrowser, until as poll, peers, Conn, FakePeer } from './harness.js';
 import { HandCam } from '../js/hands.js';
 import { effectiveMax, effectiveMin, liveRoundSeconds, normalizeSettings } from '../js/logic.js';
 import { synchronizedStart } from '../js/round-clock.js';
@@ -9,6 +9,14 @@ const browser=installBrowser('?'),$=id=>browser.byId.get(id);
 const listeners=new Map();
 document.addEventListener=(name,fn)=>listeners.set(name,[...listeners.get(name)||[],fn]);
 const originalNow=Date.now;
+const until=(condition,message)=>{
+  const deadline=performance.now()+5000;
+  return poll(()=>{
+    if(condition())return true;
+    if(performance.now()>deadline)throw Error(message);
+    return false;
+  },message);
+};
 let clock=1_000_000,camera,opens=0,modelReady;
 Date.now=()=>clock;
 HandCam.prototype.load=async function(){camera=this;await modelReady;};
@@ -29,7 +37,7 @@ function advance(ms=0, hidden=false){
   for(const fn of listeners.get('visibilitychange')||[])fn();
 }
 const frame=(has=false,count=0,proof={})=>{
-  const sample={has,count,gesture:null,hands:[],previewRendered:true,streamGeneration:camera.gen,...(!has&&phase()==='intro'?{capturedMono:performance.now()}:{}),...proof};
+  const sample={has,count,gesture:null,hands:[],previewRendered:true,inferenceEndedMono:performance.now(),streamGeneration:camera.gen,...(!has&&phase()==='intro'?{capturedMono:performance.now()}:{}),...proof};
   camera.samples=[sample];
   camera.onFrame(sample);
 };
@@ -68,7 +76,7 @@ test('the first displayed inference gates six usable seconds and the next round 
   await until(()=>camera.running,'cold camera running');
   assert.equal(phase(),'intro');
   assert.equal($('camBox').classList.contains('camera-starting'),true);
-  frame(false,0,{previewRendered:false});
+  frame(false,0,{inferenceEndedMono:undefined});
   frame(false,0,{streamGeneration:-1});
   frame(false,0,{capturedMono:performance.now()-3000});
   camera.video.videoWidth=0;frame();camera.video.videoWidth=640;
@@ -80,8 +88,8 @@ test('the first displayed inference gates six usable seconds and the next round 
   assert.deepEqual(browser.visible(),['game']);
   advance(0,false);
   await until(()=>camera.running,'camera restarted after minimizing during preparation');
-  frame(false);
-  await until(()=>phase()==='tracking','first processed frame was painted');
+  frame(false,0,{previewRendered:false});
+  await until(()=>phase()==='tracking','first inference enables gameplay even if the overlay skipped drawing');
   assert.equal($('timerNum').textContent,'6');
   assert.equal($('camBox').classList.contains('camera-starting'),false);
   const originalSnap=camera.snap;
@@ -189,12 +197,11 @@ test('missing usable video times out and releases the camera without scoring',as
   await until(()=>camera.running,'stream started');
   assert.equal(phase(),'intro');
   advance(15000);
-  assert.deepEqual(browser.visible(),['lobby']);
-  assert.match($('lobbyMsg').textContent,/readiness timed out/);
+  assert.deepEqual(browser.visible(),['game']);
+  assert.match($('cameraPrepLine').textContent,/readiness timed out/);
   assert.equal(camera.cameraOn,false);
-  assert.equal($('startBtn').textContent,'Retry camera');
-  await $('startBtn').onclick();
-  advance(300);
+  assert.equal($('cameraRetry').hidden,false);
+  $('cameraRetry').onclick();
   await until(()=>camera.running,'retry starts a new camera attempt');
   assert.equal($('roundLabel').textContent,'ROUND 1');
   frame();
@@ -223,6 +230,7 @@ test('a live guest acknowledges only a ready camera and starts on the host deadl
   connection.send({t:'round',n:1,sent:clock-50,ticket});
   await until(()=>phase()==='intro'&&camera.running,'guest camera is initialising');
   connection.send({t:'camera-start',n:1,ticket,start:clock+500});
+  await new Promise(resolve=>setTimeout(resolve,30));
   advance(50);
   assert.equal(connection.received.some(m=>m.t==='camera-armed'),false);
   assert.match($('roleLabel').children[0].textContent,/GUESS TO HIT/);
@@ -268,7 +276,7 @@ test('a scissors lock survives image capture crossing the acquisition deadline',
     advance(2010);
     await until(()=>phase()==='tracking','lightning tracking');
     const openBefore=opens;
-    advance(9350);
+    advance(9340);
     const snap=camera.snap;
     camera.snap=()=>{throw Error('synthetic image capture failure');};
     try{
@@ -282,7 +290,7 @@ test('a scissors lock survives image capture crossing the acquisition deadline',
       assert.equal($('liveReadout').dataset.state,'found');
       assert.equal($('bottomContent').dataset.frameState,'detected');
       assert.equal(camera.cameraOn,true,'camera stays active while the window is actionable');
-      camera.onFrame({has:false,hands:[]});
+      camera.onFrame({has:false,hands:[],capturedAt:Date.now()});
       assert.equal($('liveCount').textContent,'Show your hand');
       assert.equal($('liveCountLabel').textContent,'Selected: SCISSORS');
       const lastEligible=Date.now()+18;

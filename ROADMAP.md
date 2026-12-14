@@ -38,3 +38,7 @@ V4.2 is integrated with the existing combat and announcement Studio. Keep physic
 ### 0.2.98 physical acceptance
 
 Measure cold and warm startup, camera and MediaPipe latency, sustained sparring, title and voice alignment, and fighter clearance on the same Android handset. Component probes and local network simulations are recorded in HANDOFF.md.
+
+### P0 gate before presentation work
+
+Cross-platform camera startup, gesture acceptance and frame pacing remain open after the 0.2.98 Android and laptop reports. Verify the 0.2.99 candidate using the controlled comparison in [HANDOFF.md](HANDOFF.md). Require stable acquisition and recovery, one introduction per round, and repeated warm matches without degradation before resuming graphical work.

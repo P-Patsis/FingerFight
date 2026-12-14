@@ -5,7 +5,7 @@ const b=installBrowser('?'),$=id=>b.byId.get(id);
 const {HandCam}=await import('../js/hands.js');let camera,starts=0;
 HandCam.prototype.load=async function(){camera=this;};
 HandCam.prototype.startCamera=async function(){starts++;this.stream={getTracks:()=>[{readyState:'live',stop(){}}]};return null;};
-HandCam.prototype.run=function(){this.running=true;Object.assign(this.video,{readyState:2,videoWidth:640,videoHeight:480});this.onFrame?.({has:false,count:0,gesture:null,previewRendered:true,streamGeneration:this.gen,capturedMono:performance.now()});};
+HandCam.prototype.run=function(){this.running=true;Object.assign(this.video,{readyState:2,videoWidth:640,videoHeight:480});this.onFrame?.({has:false,count:0,gesture:null,previewRendered:true,inferenceEndedMono:performance.now(),streamGeneration:this.gen,capturedMono:performance.now()});};
 await import('../js/main.js');
 test('between-match try-on releases its camera and the next round restores match camera safety hooks',async()=>{
  await $('computerBtn').onclick();await until(()=>!$('startBtn').disabled,'ready');$('custBtn').onclick();$('tryNow').onclick();await until(()=>camera.running&&$('camBox').parentElement===$('liveBox'),'try on');

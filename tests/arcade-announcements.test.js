@@ -108,3 +108,14 @@ test('new peers retain the opening role title and use shorter later sequences',(
     <roundAnnouncementPlan(1,'guess',true).reduce((sum,c)=>sum+c.ms,0));
   assert.deepEqual(roundAnnouncementPlan(2,'show').map(c=>c.id),['round2','show','fight']);
 });
+
+test('negotiated introductions reserve silence before acquisition and preserve the legacy plan',()=>{
+  const opening=roundAnnouncementPlan(1,'show',true,true);
+  assert.deepEqual(opening.map(({id,ms,gap})=>[id,ms,gap]),[
+    ['round1',1800,300],['show',1200,300],['fight',1300,300],
+  ]);
+  assert.deepEqual(roundAnnouncementPlan(2,'show',true,true).map(({id,ms,gap})=>[id,ms,gap]),[
+    ['round2',1500,160],['fight',1100,150],
+  ]);
+  assert.equal(roundAnnouncementPlan(1,null,true).reduce((total,cue)=>total+cue.ms+cue.gap,0),3100);
+});

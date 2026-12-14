@@ -200,3 +200,7 @@ The staging source is `f73fc5a` and the signed Android staging APK is version co
 ## 0.2.98 presentation recovery
 
 The staging candidate defers the cosmetics catalogue and announcement renderer, uses layered video for ordinary local previews, and negotiates the shorter introductions and deadline-aligned embedded Lightning calls. [Verification and handset acceptance](HANDOFF.md)
+
+## 0.2.99 cross-platform performance gate
+
+The candidate separates camera readiness from decorative preview rendering and gives round preparation explicit ownership. See [HANDOFF.md](HANDOFF.md) for desktop and Android profiling and reproduction steps. Physical acceptance remains open.

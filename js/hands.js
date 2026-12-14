@@ -253,7 +253,8 @@ export class HandCam {
         const layered=this.matchPreview&&this.layeredMatchPreview&&!this.overlay.cloak;
         const cost=this.timing.detect+this.timing.draw;
         const spacing=cost>40?65:cost>22?48:0;
-        const paint=!layered||this.lastOverlayHands!==hands.length||now-(this.lastOverlayPaint??-Infinity)>=spacing;
+        const changed=this.lastOverlayHands!==hands.length;
+        const paint=!layered||changed||hands.length>0&&now-(this.lastOverlayPaint??-Infinity)>=spacing;
         let previewRendered=layered;
         if(paint){
           this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
@@ -270,7 +271,7 @@ export class HandCam {
           this.lastOverlayPaint=now;this.lastOverlayHands=hands.length;
         }
         const drawStart=performance.now();
-        if(paint)s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds);
+        if(paint&&!this.skipOverlay)s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds);
         const t2 = performance.now();
         this.timing = { detect: this.timing.detect * 0.8 + (t1 - t0) * 0.2, draw: this.timing.draw * 0.8 + (t2 - t1) * 0.2 };
         lastInference=t2;inferred=true;
@@ -295,11 +296,15 @@ export class HandCam {
       if(!this.running||this.runId!==runId)return;
       const now=performance.now();
       if(this.flipping||globalThis.document?.hidden){lastFrame=lastInference=now;}
-      else if(now-lastFrame>(receivedFrame?2500:startupMs)&&!this.pendingCpu){fail('frame-stall',null,now-lastFrame);return;}
-      else if(now-lastInference>(inferred?8000:startupMs)){fail('inference-stall',null,now-lastInference);return;}
-      else if(!this.pendingCpu)try{step();bad=0;}catch(error){
-        if(!bad)this.diagnose('inference',error,now-lastInference);
-        if(++bad>=MAX_BAD_FRAMES){fail('tracker-stopped',error,now-lastInference);return;}
+      else{
+        // Sample the video before treating delayed scheduling as a dead camera.
+        if(!this.pendingCpu)try{step();bad=0;}catch(error){
+          if(!bad)this.diagnose('inference',error,now-lastInference);
+          if(++bad>=MAX_BAD_FRAMES){fail('tracker-stopped',error,now-lastInference);return;}
+        }
+        if(!this.running||this.runId!==runId)return;
+        if(now-lastFrame>(receivedFrame?2500:startupMs)&&!this.pendingCpu){fail('frame-stall',null,now-lastFrame);return;}
+        if(now-lastInference>(inferred?8000:startupMs)){fail('inference-stall',null,now-lastInference);return;}
       }
       if(this.pendingCpu||bad)setTimeout(()=>requestAnimationFrame(loop),this.backoffMs);
       else requestAnimationFrame(loop);

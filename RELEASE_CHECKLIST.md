@@ -122,3 +122,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - The final regressions passed 570 application, 73 backend, 27 combat animation, and seven FF-089 package tests. The low-effects browser Studio passed 135 title-and-family combinations with cleanup. Android audio, frame pacing and camera latency remain physical acceptance gates.
 
 - 0.2.98 component probes passed 120/120 camera callbacks with zero ordinary preview copies. Native Lightning deadline and 0.2.97 reconnect and rematch checks passed. Physical Android performance, audio synchronization and complete portrait clearance remain acceptance gates.
+
+- 0.2.99 cross-platform performance acceptance remains open. Verify cold and warm camera start, RPS acceptance, frame pacing, round cue ordering and rematches on physical Android and a laptop browser.

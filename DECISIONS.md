@@ -725,3 +725,7 @@ Keep gesture observation, accepted selection and committed input visually distin
 
 - Keep camera inference and input acceptance independent of decorative preview cadence. Preserve cloak compositing and the shared match clocks.
 - Keep the approved V4.2 artwork in a click-through layer above the camera and combat HUD. Negotiate the embedded Lightning rhythm and revised introduction separately from recognition and scoring.
+
+### 0.2.99 camera readiness and presentation ownership
+
+Camera readiness uses a recent successful inference from the active decoded stream. The local puppet overlay can skip draws without invalidating recognition. The round and current preparation attempt own startup checks. CPU retries preserve the match. Introductions schedule from the shared round start and negotiate the new cue spacing separately. Local voice playback cannot move acquisition deadlines.
