@@ -152,7 +152,7 @@ test('the first displayed inference gates six usable seconds and the next round 
   assert.deepEqual(browser.visible(),['menu']);
 });
 
-test('a live host waits for remote readiness and acknowledgement before running the shared clock',async()=>{
+test('a healthy armed round survives its old preparation timeout',async()=>{
   await $('createBtn').onclick();
   const peer=peers.find(p=>p.id?.startsWith('ffight-p-'));
   const guest=new Conn();
@@ -168,7 +168,7 @@ test('a live host waits for remote readiness and acknowledgement before running 
   assert.ok(startOfRound?.ticket);
   frame(false);
   await until(()=>$('cameraPrepLine').textContent.includes('both cameras'),'local frame committed');
-  advance(1600);
+  advance(14500);
   assert.equal(guest.sent.some(m=>m.t==='camera-start'),false);
   assert.equal(phase(),'intro');
   const offset=7000;
