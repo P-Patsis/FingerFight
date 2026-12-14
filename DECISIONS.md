@@ -720,3 +720,8 @@ Keep gesture observation, accepted selection and committed input visually distin
 - Keep the three approved V4.2 families as match-local display preferences. Use Steel Crown as the initial preference and the supplied low effects setting for gameplay pending handset profiling. Studio also exposes full quality and reduced motion.
 - Share the preparation schedule only with capable peers. Local graphics, audio and asset readiness never set an acquisition or commitment deadline. An older peer keeps the original clock.
 - Reuse the original WAVs and the approved OGG effects. No additional speech was provided. Results use the actual resolved move identity. The final-round title remains reviewable because existing game rules do not declare a fixed final round.
+
+## 0.2.98 presentation recovery
+
+- Keep camera inference and input acceptance independent of decorative preview cadence. Preserve cloak compositing and the shared match clocks.
+- Keep the approved V4.2 artwork in a click-through layer above the camera and combat HUD. Negotiate the embedded Lightning rhythm and revised introduction separately from recognition and scoring.

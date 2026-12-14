@@ -196,3 +196,7 @@ Staging 0.2.96 is deployed from `eb457be`. The signed staging APK is Android ver
 FF-089 V4.2 uses the approved vector renderer through a single match overlay and the existing effects and announcer buses. A negotiated preparation schedule puts Round, the local objective and Fight before input acquisition. Standalone RPS uses its existing acquisition deadline for the rhythm. [Inventory, event mappings and voice coverage](ANNOUNCEMENT_CATALOGUE.md)
 
 The staging source is `f73fc5a` and the signed Android staging APK is version code 108. The verified sequence and performance reports are documented in [the handoff](HANDOFF.md).
+
+## 0.2.98 presentation recovery
+
+The staging candidate defers the cosmetics catalogue and announcement renderer, uses layered video for ordinary local previews, and negotiates the shorter introductions and deadline-aligned embedded Lightning calls. [Verification and handset acceptance](HANDOFF.md)

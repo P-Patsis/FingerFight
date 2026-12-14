@@ -34,3 +34,7 @@ The 0.2.96 candidate is available on staging and as the signed Android version-c
 ### 0.2.97 approved FF-089 announcement and audio acceptance
 
 V4.2 is integrated with the existing combat and announcement Studio. Keep physical Android visual timing, offline sound and volume controls, repeated-match camera latency, and device-tier effects profiling open. Missing prerecorded speech is listed in ANNOUNCEMENT_CATALOGUE.md and remains a separate recording package.
+
+### 0.2.98 physical acceptance
+
+Measure cold and warm startup, camera and MediaPipe latency, sustained sparring, title and voice alignment, and fighter clearance on the same Android handset. Component probes and local network simulations are recorded in HANDOFF.md.
