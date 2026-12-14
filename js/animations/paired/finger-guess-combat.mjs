@@ -234,7 +234,16 @@ function createSparring(stage,left,right,{reduced=false,onCue=()=>{},hitHeads=[]
   }
   if(!hit&&def==='check'){p[j].frontLeg=far?'leg-l':'leg-r';p[j][far?'ll':'lr']=mix(p[j][far?'ll':'lr'],-69,block);}
   if(reduced){for(let n=0;n<2;n++){p[n]=idle(0,n,stance);xs[n]=center+(n?1:-1)*gap*unit/2;lifts[n]=0;}}
-  const drawActor=n=>{pose(actors[n],p[n],xs[n]);ground(actors[n],lifts[n],p[n].fallen);};
+  const drawActor=n=>{
+    const actor=actors[n];
+    pose(actor,p[n],xs[n]);
+    if(entry.id==='guess-a08-v1'&&n===j&&box.width<500){
+      const bounds=actor.rig.getBoundingClientRect();
+      const correction=Math.max(0,box.left+2-bounds.left)-Math.max(0,bounds.right-box.right+2);
+      if(correction)pose(actor,p[n],xs[n]+correction);
+    }
+    ground(actor,lifts[n],p[n].fallen);
+  };
   for(let n=0;n<2;n++)if(actors[n].face){const sad=hit&&n===j&&react>.16&&!reduced;actors[n].face.normal.style.display=sad?'none':'';actors[n].face.sad.style.display=sad?'':'none';}
   drawActor(j);drawActor(i);
   const limb=A.limbs[k],partGroup=limb?.parentNode;
