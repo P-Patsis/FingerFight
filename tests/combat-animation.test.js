@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {APPROVED_IDS} from '../js/animations/registry.mjs';
-import {createCombatAttackPicker, combatAttackFamily, chooseCombatFinisher, approvedCombatAnimation, PIANO_PREVIEW_ID, GHOST_PREVIEW_ID} from '../js/combat-animation.js';
+import {createCombatAttackPicker, combatAttackFamily, createCombatFinisherPicker, approvedCombatAnimation, PIANO_PREVIEW_ID, GHOST_PREVIEW_ID} from '../js/combat-animation.js';
 
 const manifest = JSON.parse(readFileSync(new URL('../js/animations/approved-animation-manifest.json',import.meta.url),'utf8'));
 
@@ -39,12 +39,31 @@ test('the host chooses from each gesture pool and the receiver resolves the same
   assert.equal(pick(null,'rps'),null);
 });
 
-test('Final Strike selection stays inside its approved family and avoids the previous ID', () => {
-  const first=chooseCombatFinisher(null,()=>0);
-  const next=chooseCombatFinisher(first.id,()=>0);
-  assert.notEqual(first.id,next.id);
-  assert.equal(approvedCombatAnimation(first.id,'final-strike'),first);
-  assert.equal(approvedCombatAnimation(next.id,'final-strike'),next);
+test('unused live reservations stay available and each approved finisher plays once per bag',()=>{
+  const picker=createCombatAttackPicker(()=>.25);
+  const paper=manifest.entries.filter(entry=>entry.family==='rps'&&entry.gesture==='paper');
+  const seen=new Set();
+  for(let i=0;i<paper.length;i++){
+    const reserve=picker.reserve('paper','rps');
+    assert.equal(picker.reserve('paper','rps'),reserve);
+    assert.ok(!seen.has(reserve.id));
+    seen.add(reserve.id);
+    picker.consume('paper','rps',reserve.id);
+  }
+  assert.deepEqual(seen,new Set(paper.map(entry=>entry.id)));
+  const finisher=createCombatFinisherPicker(()=>0);
+  const eligible=manifest.entries.filter(entry=>approvedCombatAnimation(entry.id,'final-strike'));
+  let last;
+  for(let cycle=0;cycle<3;cycle++){
+    const selected=new Set();
+    for(const entry of eligible){
+      const next=finisher();
+      assert.notEqual(next.id,last);
+      assert.equal(approvedCombatAnimation(next.id,'final-strike'),next);
+      selected.add(next.id);last=next.id;
+    }
+    assert.deepEqual(selected,new Set(eligible.map(entry=>entry.id)));
+  }
 });
 
 test('approved finishers schedule their cues on the game mixer and stop when effects are muted or playback is cancelled', async () => {

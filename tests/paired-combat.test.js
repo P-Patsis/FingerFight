@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSparringSequence,sparringCatalogue,fingerGuessCatalogue,selectFingerGuessAnimation} from '../js/paired-combat.js';
+import {createSparringBudget,createSparringSequence,sparringCatalogue,fingerGuessCatalogue,selectFingerGuessAnimation} from '../js/paired-combat.js';
 
 test('approved sparring rotates deterministically through all 22 entries',()=>{
   const first=createSparringSequence(54),second=createSparringSequence(54);
@@ -43,4 +43,24 @@ for(const [reason,category,score,size] of [
 test('missing inputs have no paired resolved animation',()=>{
   assert.equal(selectFingerGuessAnimation('nohand',12,[]),null);
   assert.equal(selectFingerGuessAnimation('noguess',12,[]),null);
+});
+
+test('ordinary slow frames keep all 22 exchanges and six stances moving across shuffle boundaries',()=>{
+  const sequence=createSparringSequence(52),budget=createSparringBudget();
+  const entries=new Set(),stances=new Set();
+  let previous,offset=0;
+  for(let i=0;i<66;i++){
+    for(let j=0;j<35;j++)assert.ok(Number.isFinite(budget.interval(57,46)));
+    const frame=sequence(offset);
+    assert.notEqual(frame.entry.id,previous);
+    entries.add(frame.entry.id);stances.add(frame.stance);
+    assert.equal(sequence(offset+100).elapsed,100);
+    previous=frame.entry.id;offset+=frame.entry.duration;
+  }
+  assert.equal(entries.size,22);assert.equal(stances.size,6);
+  for(let i=0;i<30;i++)budget.interval(120,75);
+  assert.equal(budget.interval(120,75),Infinity);
+  assert.ok(budget.reason);
+  for(let i=0;i<90;i++)budget.interval(17,18);
+  assert.ok(Number.isFinite(budget.interval(17,18)));
 });

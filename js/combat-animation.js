@@ -27,37 +27,60 @@ export function combatSeed(ticket, purpose = '') {
   return hash >>> 0;
 }
 
-// Only the host draws. A bag is shared by standalone RPS and expanded Lightning.
+function combatBag(pool,random){
+  let bag=[],last;
+  return {
+    peek(previous=last){
+      if(!bag.length){
+        bag=[...pool];
+        for(let i=bag.length-1;i>0;i--){
+          const j=Math.floor(random()*(i+1));
+          [bag[i],bag[j]]=[bag[j],bag[i]];
+        }
+        if(bag.length>1&&bag.at(-1).id===(previous??last)){
+          [bag[0],bag[bag.length-1]]=[bag.at(-1),bag[0]];
+        }
+      }
+      return bag.at(-1);
+    },
+    consume(id){
+      if(bag.at(-1)?.id!==id)return;
+      last=bag.pop().id;
+    },
+  };
+}
+
+// A live host reserves one candidate per gesture in the existing round packet.
+// Only a resolved win consumes its reservation. CPU resolves before drawing.
 export function createCombatAttackPicker(random = Math.random) {
   const bags = new Map();
-  return (gesture, family, previousId) => {
-    const pool = pools.get(family + ':' + gesture);
-    if (!pool?.length) return null;
-    const key = family + ':' + gesture;
-    let bag = bags.get(key);
-    if (!bag?.length) {
-      bag = [...pool];
-      for (let i = bag.length - 1; i > 0; i--) {
-        const j = Math.floor(random() * (i + 1));
-        [bag[i], bag[j]] = [bag[j], bag[i]];
-      }
-      bags.set(key, bag);
-    }
-    const next = bag.findLastIndex(entry => entry.id !== previousId);
-    if (next >= 0) return bag.splice(next, 1)[0];
-    // Keep the last undrawn entry available for a later round.
-    if (pool.length > 1) return pool.find(entry => entry.id !== previousId);
-    return bag.pop();
+  const bagFor=(gesture,family)=>{
+    const key=family+':'+gesture,pool=pools.get(key);
+    if(!pool?.length)return null;
+    if(!bags.has(key))bags.set(key,combatBag(pool,random));
+    return bags.get(key);
   };
+  const pick=(gesture,family,previousId)=>{
+    const bag=bagFor(gesture,family),entry=bag?.peek(previousId);
+    if(entry)bag.consume(entry.id);
+    return entry??null;
+  };
+  pick.reserve=(gesture,family,previousId)=>bagFor(gesture,family)?.peek(previousId)??null;
+  pick.consume=(gesture,family,id)=>bagFor(gesture,family)?.consume(id);
+  return pick;
 }
 
 export function combatAttackFamily(standalone, expandedLightning) {
   return standalone || expandedLightning ? 'rps' : 'signature';
 }
 
-export function chooseCombatFinisher(previousId, random = Math.random) {
-  const pool = pools.get('final-strike').filter(entry => entry.id !== previousId);
-  return pool[Math.floor(random() * pool.length)];
+export function createCombatFinisherPicker(random=Math.random){
+  const bag=combatBag(pools.get('final-strike'),random);
+  return ()=>{
+    const entry=bag.peek();
+    bag.consume(entry.id);
+    return entry;
+  };
 }
 
 export function createCombatAudio(entry, bridge) {

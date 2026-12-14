@@ -24,3 +24,7 @@ The owner confirmed that the 0.2.93 animation integration progressed smoothly in
 ### 0.2.95 camera performance and audio acceptance
 
 Browser profiling identified synchronous SVG layout work in the older sparring renderer. Measure enabled and disabled sparring against the pre-sparring build on physical Android using the match diagnostic export. Close the camera and memory acceptance gates with repeated complete matches. The owner can audition the existing announcers on staging. FF-089 announcement graphics and the dedicated Announcement Review Studio are a separate Animation Agent delivery, pending owner approval. Human recordings for the missing RPS and combat phrases remain a separate approval item.
+
+### 0.2.96 sparring continuity and portrait acceptance
+
+Verify sustained sparring and the adaptive load diagnostic on Android, approve the common portrait fighter scale and complete the repeated-match camera and memory comparison. The combat catalogue distinguishes generic finishers, Studio aliases, pending previews and compatibility restrictions. FF-089 remains the Animation Agent's independent delivery.

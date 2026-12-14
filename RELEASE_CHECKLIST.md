@@ -112,3 +112,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 
 - 0.2.95 covers the FF-094 sparring workload, FF-088 Midnight Express encounter lifecycle and FF-014 recorded announcer queue. Keep physical Android camera performance, memory over repeated matches, voice audibility and synchronization open. FF-089 graphics and Announcement Review Studio development remain a separate approval gate.
 - Final 0.2.95 staged source `747974e` passed 565 application, 73 backend and 27 supplied animation tests, staging smoke, and same-version and mixed-version WebRTC recovery. APK version code 106 passed asset and v2 signature checks. The physical performance and audio procedures are in HANDOFF.md.
+
+- 0.2.96 acceptance covers continuous sparring, the combat catalogue and the tall portrait common rig. Physical Android performance, longer repeated matches, and owner visual approval of the portrait fit remain release gates.

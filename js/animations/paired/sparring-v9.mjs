@@ -210,9 +210,14 @@ function createSparring(stage,left,right,{reduced=false,onCue=()=>{}}={}){
    write(a.rig,'transform',`translate(${dx} ${dy}) translate(60 163) rotate(${p.lean}) scale(1 ${p.sy}) translate(-60 -163)`);
    part(a,'arm-r',p.ar,p.er,p.dr);part(a,'arm-l',p.al,p.el,p.dl);part(a,'leg-r',p.lr);part(a,'leg-l',p.ll);
  }
- function frame(entry,ms,reverse=false,{scoring=false,limbMode='mixed',variant=0,stance='karate'}={}){
+ function frame(entry,ms,reverse=false,{scoring=false,limbMode='mixed',variant=0,stance='karate',previousStance=null}={}){
   if(done)return;sd.clearRect(0,0,width,height);if(effectsDrawn){c.clearRect(0,0,width,height);effectsDrawn=false;}
-  const p=[idle(0,0,stance),idle(0,1,stance)],xs=[center-gap*unit/2,center+gap*unit/2];
+  const p=[idle(0,0,stance),idle(0,1,stance)];
+  if(previousStance&&ms<180&&!reduced){
+    const prior=idle(0,0,previousStance),weight=S(ms/180);
+    for(const pose of p)for(const key of ['ar','al','er','el','lr','ll','lean'])pose[key]=mix(prior[key],pose[key],weight);
+  }
+  const xs=[center-gap*unit/2,center+gap*unit/2];
   const end=entry.duration;const phase=2*Math.PI*ms/end;const env=Math.sin(Math.PI*ms/end)**2;const lead=reverse?-1:1;const room=Math.max(0,Math.min(center-gap*unit/2,width-center-gap*unit/2)/unit-48);const travel=Math.min(35,room);const drift=lead*travel*Math.sin(phase)*env;const close=14*env;for(let i=0;i<2;i++){const sign=actors[i].sign;const stride=Math.sin(phase*2+(i?Math.PI:0))*env;xs[i]+=(drift+sign*close)*unit;p[i].y=-1.4-3*Math.abs(stride);p[i].ar+=3*stride;p[i].al-=3*stride;p[i].er+=4*stride;p[i].el-=4*stride;p[i].lr-=17*stride;p[i].ll-=17*stride;p[i].lean+=6*stride;}
   if(reduced){for(let i=0;i<2;i++){xs[i]=center+(i?1:-1)*gap*unit/2;p[i]=idle(0,i,stance);}}
   let active=null;for(const [index,beat] of (reduced?[]:entry.beats).entries()){const [at,move,def,side]=beat,wind=move.startsWith('jump')?320:210,after=scoring?390:230;if(ms>=at-wind&&ms<=at+after){active={at,move,def,i:reverse?1-side:side,wind,after,k:limbFor(entry,index,scoring?'near':limbMode,variant)};break;}}

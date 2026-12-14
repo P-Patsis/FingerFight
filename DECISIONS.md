@@ -707,3 +707,9 @@ Keep gesture observation, accepted selection and committed input visually distin
 - Midnight Express and Desert Ruins share the encounter outcome, fall animation and challenger replacement. Train roof geometry controls gap traversal and the encounter moves with its wagon while the fighters engage.
 - Keep 0.2.94 announcement graphics, preparation clocks and Review Studio. Use the existing banner event to enqueue an approved recording when one matches. Queue entries have a presentation expiry. New rounds, leaving the screen, reconnect, backgrounding, muting and changing voice clear the old context. Audio completion never advances a game phase.
 - Keep the approved Aimee Smith, Dragon and Mr. Happy recordings. No approved files match Rock, Paper, Scissors, Shoot, Blocked, or Final Strike. Preserve the rhythmic effects and the existing Final Strike timing. Gameplay keeps the current recording inventory.
+
+## 0.2.96 sparring, selection and portrait fit
+
+- Keep the optimized sparring renderer mounted across exchanges. Advance the shuffled choreography with elapsed time and blend the next guard while keeping the shared deadline and final input-priority window.
+- Consume only the selected gesture after a resolved win. Use the existing live round candidate IDs for compatibility. Keep the original Lightning signature family when the peer supports the earlier animation protocol. Keep Piano Drop V5 and Ghost Hand Slap restricted to the Studio.
+- Use one portrait fit across combat controllers, with closer starting positions on tall portrait devices. The Low Sweep boundary guided the fit. Keep gameplay camera dimensions and the common ground plane.

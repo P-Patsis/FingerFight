@@ -184,3 +184,7 @@ Midnight Express uses the shared menu exchange poses with train roof traversal. 
 ## 0.2.95 camera-priority combat presentation
 
 The paired sparring renderer uses cached SVG geometry and adapts decorative cadence to browser and camera workload. Midnight Express uses the shared decorative knockout and challenger lifecycle while fitting motion to the moving wagons. Recorded announcer cues use a bounded event queue and the existing graphics. FF-089 visual design and Announcement Review Studio development are deferred to the Animation Agent for owner approval.
+
+## 0.2.96 combat continuity and catalogue
+
+Acquisition retains continuous paired motion under ordinary device pressure. A severe static fallback has a diagnostic reason and recovery path. Combat bags advance on resolved eligible outcomes and share the existing live candidate packet. The tall-portrait combat layout uses a larger common rig with a narrower starting stance and measured room for the Low Sweep. [Catalogue and eligibility](ANIMATION_CATALOGUE.md)

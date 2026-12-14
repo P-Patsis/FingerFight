@@ -48,26 +48,39 @@ export function mountPairedRig(stage,left,right,renderer,options){
 
 export function createSparringSequence(seed){
   const draw=shuffleBag(seed);
-  const stance=sparringStances[seed%sparringStances.length];
-  let offset=0,clip=draw();
+  const first=seed%sparringStances.length;
+  let offset=0,clip=draw(),index=0;
   return elapsed=>{
     while(elapsed>=offset+clip.entry.duration){
       offset+=clip.entry.duration;
-      clip=draw();
+      clip=draw();index++;
     }
-    return {...clip,stance,elapsed:Math.max(0,elapsed-offset)};
+    return {...clip,stance:sparringStances[(first+index)%sparringStances.length],
+      previousStance:index?sparringStances[(first+index-1)%sparringStances.length]:null,
+      elapsed:Math.max(0,elapsed-offset)};
   };
 }
 
-// Only presentation reads this budget. It never changes a capture or deadline.
+// The budget affects decorative paint only. Slow displays and ordinary
+// inference pressure lower the cadence without stopping the timeline.
 export function createSparringBudget(){
-  let frameMs=16.7,paintMs=0,pressure=0;
+  let frameMs=16.7,paintMs=0,pressure=16.7,severeMs=0,reliefMs=0,staticPose=false;
   return {
+    get reason(){return staticPose?'sustained-frame-and-workload-stalls':null;},
     interval(sampleMs,inferenceMs){
-      if(sampleMs>0)frameMs+=.15*(Math.min(sampleMs,150)-frameMs);
-      const load=Math.max(frameMs,(inferenceMs||0)+paintMs);
-      pressure+=.09*(load-pressure);
-      if(pressure>52)return Infinity;
+      const elapsed=Math.min(Math.max(0,sampleMs),150);
+      if(elapsed)frameMs+=.15*(elapsed-frameMs);
+      pressure+=.09*(Math.max(frameMs,(inferenceMs||0)+paintMs)-pressure);
+      const severe=frameMs>=95&&((inferenceMs||0)>=50||paintMs>=22);
+      if(staticPose){
+        reliefMs=severe?0:reliefMs+elapsed;
+        if(reliefMs>=350){staticPose=false;severeMs=0;}
+      }else{
+        severeMs=severe?severeMs+elapsed:0;
+        if(severeMs>=1000){staticPose=true;reliefMs=0;}
+      }
+      if(staticPose)return Infinity;
+      if(pressure>62)return 125;
       if(pressure>35)return 83;
       if(pressure>23)return 49;
       return 15;

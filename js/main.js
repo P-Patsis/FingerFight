@@ -1,7 +1,7 @@
 import {playCombatCue} from './animations/paired/combat-audio.mjs';
 import {createEffectScope} from './audio.js';
 import {createSparringBudget,createSparringSequence,mountSparring,sparringCatalogue,sparringStances,fingerGuessCatalogue,mountFingerGuess,selectFingerGuessAnimation} from './paired-combat.js';
-import {COMBAT_ANIMATION_VERSION, REVEAL_MS, combatSeed, createCombatAttackPicker, combatAttackFamily, chooseCombatFinisher, approvedCombatAnimation, createCombatAudio, playCombatAnimation} from './combat-animation.js';
+import {COMBAT_ANIMATION_VERSION, REVEAL_MS, combatSeed, createCombatAttackPicker, combatAttackFamily, createCombatFinisherPicker, approvedCombatAnimation, createCombatAudio, playCombatAnimation} from './combat-animation.js';
 import {fingerDebug} from './gestures.js';
 import { chooseCpuPresentation, cpuReaction } from './cpu-presentation.js';
 import { COMBO_MS as FINAL_COMBO_MS, FINISH_MS, FINISHERS, comboSequence, validCombo, comboObservationReason, stableComboFrame, chooseFinisher, animateFinisher } from './final-combo.js';
@@ -82,12 +82,12 @@ globalThis.addEventListener?.('error', ev => showFatal(ev.error || ev.message));
 globalThis.addEventListener?.('unhandledrejection', ev => showFatal(ev.reason));
 const SIM = DEVELOPMENT_TOOLS && new URLSearchParams(location.search).has('sim');   // ?sim=1: no camera, set the hand by tapping (for testing)
 const PROTOCOL = 2;
-let peerNormalCommit=false,peerPairedCombat=false,practicePresentationSeed=0;
+let peerNormalCommit=false,peerPairedCombat=false,practicePresentationSeed=0,presentationMatchTicket=null;
 let peerLightningWindow=3000;
 let finalCombo=null, previousFinisher=null, signatureCleanup=null, pendingComboStart=null;
 let peerExpandedLightning=false;
-let chooseCombatAttack=createCombatAttackPicker();
-let peerCombatAnimations=false, activeCombatAnimation=null, previousCombatFinisher=null;
+const chooseCombatAttack=createCombatAttackPicker(),chooseCombatFinisher=createCombatFinisherPicker();
+let peerCombatAnimations=false, activeCombatAnimation=null;
 const combatCapability = STAGING ? {combatAnimations: COMBAT_ANIMATION_VERSION, expandedLightning: 1, pairedCombat: 1} : {};
 const liveAttackFamily=()=>combatAttackFamily(settings.gameMode==='rps',matchKind==='computer'||(combatCapability.expandedLightning===1&&peerExpandedLightning));
 const useCombatAnimations = () => STAGING && (matchKind==='computer' || peerCombatAnimations);
@@ -1687,7 +1687,7 @@ function withoutRoundPhoto(picture){
 function resumableFight(){
   if(!inGame||!peerInputAck||!round||!game||(game.over&&(!round.resolved||!Object.values(game.health).includes(0)))||!['guess','waiting','result'].includes(round.phase))return null;
   const {n,pointer,phase,seconds,endsAt,ticket,resolved,nextAt,inputAcknowledged,inputWaitUntil,usedTransportGrace,rps}=round;
-  return {at:Date.now(),health:{...game.health},idle:{...idle},scoreRounds,idleFive:peerIdleFive,peerLightning,peerStandaloneRps,peerRpsPacing,peerCombatAnimations,peerExpandedLightning,peerNormalCommit,peerPairedCombat,lightningPlayed,lightningScored,
+  return {at:Date.now(),health:{...game.health},idle:{...idle},scoreRounds,presentationMatchTicket,idleFive:peerIdleFive,peerLightning,peerStandaloneRps,peerRpsPacing,peerCombatAnimations,peerExpandedLightning,peerNormalCommit,peerPairedCombat,lightningPlayed,lightningScored,
     ...(game.over?{terminal:true,statsDone:!!game.statsDone}:{}),
     history:fightLog.slice(-60).map(({reveal,guessMsg,...entry})=>entry.lightning?
       {...entry,players:Object.fromEntries(['host','guest'].map(side=>[side,{value:entry.players[side].value,picture:withoutRoundPhoto(entry.players[side].picture)}]))}:
@@ -4206,6 +4206,7 @@ function reactToCpuOutcome(result){
 
 function startGame(restored=null) {
   if(matchKind==='computer')practicePresentationSeed=newSeed();
+  presentationMatchTicket=restored?.presentationMatchTicket??null;
   delete $('game').dataset.terminalView;
   closePlayerReport();
   music.preloadLightning();
@@ -4422,12 +4423,12 @@ function nextRound() {
   const n=game.round+1;
   const lightning=lightningAllowed()&&(settings.gameMode==='rps'||!lightningPlayed&&n===lightningBefore(settings));
   const message={t:'round',n,...(lightning?{lightning:true,window:matchKind==='computer'?SHOOT_MS:peerLightningWindow}:{}),...(usesCameraClock()||lightning?{ticket:Date.now().toString(36)+'-'+token,sent:Date.now()}:{})};
-  if(lightning&&useCombatAnimations()){
+  if(lightning&&useCombatAnimations()&&matchKind!=='computer'){
     const family=liveAttackFamily();
     const recent=fightLog.slice(-60);
     message.attacks=Object.fromEntries(RPS.map(gesture=>{
       const previous=recent.findLast(entry=>entry.lightning&&entry.result.gesture===gesture)?.presentation?.id;
-      return [gesture,chooseCombatAttack(gesture,family,previous)?.id];
+      return [gesture,chooseCombatAttack.reserve(gesture,family,previous)?.id];
     }));
   }
   send(message);
@@ -4439,6 +4440,7 @@ const RANGE_NOTICE_MS=2200;
 let practiceRoundPending=false, nativeBackground=false;
 const appInBackground=()=>document.hidden||nativeBackground;
 function beginRound(n,clock={}){
+  presentationMatchTicket??=clock.ticket??null;
   token++;
   announcer.stop();
   clearLightningUi();
@@ -4553,6 +4555,7 @@ function lightningInstructions(){
 }
 
 function beginLightning(n,message){
+  presentationMatchTicket??=message.ticket??null;
   token++;
   announcer.stop();
   const windowMs=settings.gameMode==='rps'?(matchKind==='computer'||peerRpsPacing?standaloneRpsSeconds(settings,n):settings.seconds)*1000:matchKind==='computer'||message.window===5000?SHOOT_MS:3000;
@@ -4805,7 +4808,7 @@ function startRoundSparring(){
     active.phase==='guess'&&!active.settlingInput;
   if(activeCombatAnimation||!eligible()||typeof requestAnimationFrame!=='function'||fx.reducedMotion())return;
   const stage=$('matchStage');
-  let mounted,raf=0,dirty=false,previous,lastPaint=-Infinity,staticPose=false,stageWidth,stageHeight;
+  let mounted,raf=0,dirty=false,previous,lastPaint=-Infinity,staticPose=false,lastConstraint=false,stageWidth,stageHeight;
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(([entry])=>{
     const {width,height}=entry.contentRect;
     if(stageWidth!==undefined)dirty||=width!==stageWidth||height!==stageHeight;
@@ -4822,8 +4825,15 @@ function startRoundSparring(){
     if(activeCombatAnimation!==owner)return;
     if(!eligible()){cancelCombatAnimation();return;}
     const interval=budget.interval(stamp-(previous??stamp),(cam?.timing?.detect??0)+(cam?.timing?.draw??0));
+    const frameMs=stamp-(previous??stamp);
     previous=stamp;
     const now=Date.now(),constrained=interval===Infinity;
+    if(constrained!==lastConstraint){
+      lastConstraint=constrained;
+      matchTrace(constrained?'sparring-static-sustained-load':'sparring-motion-restored',null,{
+        frameMs,inferenceMs:cam?.timing?.detect,paintMs:active.lastSparringPaint,
+      });
+    }
     if(now>=epoch&&active.endsAt-now>350&&(constrained?!staticPose||dirty:stamp-lastPaint>=interval||staticPose)){
       const started=performance.now();
       try{
@@ -4831,10 +4841,10 @@ function startRoundSparring(){
           mounted?.cancel();dirty=false;
           mounted=mountSparring(stage,$('bottomFighter'),$('topFighter'),{reduced:false});
         }
-        const {entry,reverse,variant,stance,elapsed}=sequence(now-epoch);
-        mounted.frame(entry,constrained?0:elapsed,reverse!==(me==='guest'),{variant,stance});
+        const {entry,reverse,variant,stance,previousStance,elapsed}=sequence(now-epoch);
+        mounted.frame(entry,constrained?0:elapsed,reverse!==(me==='guest'),{variant,stance,previousStance});
         const cost=performance.now()-started;
-        budget.paint(cost);recordSparringPaint(cost,constrained?'static':interval);
+        active.lastSparringPaint=cost;budget.paint(cost);recordSparringPaint(cost,constrained?'static':interval);
         lastPaint=stamp;staticPose=constrained;
       }catch(error){cancelCombatAnimation();matchTrace('sparring-presentation',error);return;}
     }
@@ -4893,10 +4903,12 @@ function mountGuessPresentation(entry,initiator,{stance,variant,cues=true,onImpa
 function playGuessPresentation(result,before,origin){
   if(!STAGING||(matchKind!=='computer'&&!peerPairedCombat)||typeof requestAnimationFrame!=='function')return false;
   const active=round;
-  const identity=matchKind==='computer'?String(practicePresentationSeed):commitMatch()||active.ticket;
+  const identity=matchKind==='computer'?String(practicePresentationSeed):presentationMatchTicket||commitMatch()||active.ticket;
   const seed=combatSeed(identity,'guess:'+result.reason);
   const entry=selectFingerGuessAnimation(result.reason,seed,scoreRounds.slice(0,active.n-1));
-  if(!entry)return false;
+  if(!entry||!inGame)return false;
+  const history=fightLog.at(-1);
+  if(history)history.presentation={selectedId:entry.id,id:null,name:result.target?'Hit':'Blocked'};
   const initiator=other(active.pointer);
   const stance=sparringStances[combatSeed(active.ticket,'sparring-v9')%sparringStances.length];
   let rig,raf=0,installed=false,impactShown=false;
@@ -4921,7 +4933,7 @@ function playGuessPresentation(result,before,origin){
     rig.frame(0);
   }catch(error){owner.cancel();matchTrace('paired-result-mount',error);return false;}
   installed=true;activeCombatAnimation=owner;
-  fightLog.at(-1).presentation={id:entry.id,name:entry.name};
+  if(history)history.presentation={selectedId:entry.id,id:entry.id,name:entry.name};
   matchTrace('paired-result',null,{animation:entry.id});
   if(peerInputAck)saveSession();
   const start=performance.now();
@@ -4968,7 +4980,10 @@ function startMountedCombat(entry,winner,options={}){
     }
     sfx.unlock();
     const controller=playCombatAnimation(entry,{...options,stage,winner:victor,loser,
-      moodHead,scene:$('scenery'),reduced:fx.reducedMotion(),onError:error=>matchTrace('approved-animation-frame',error),onComplete:event=>{
+      moodHead,scene:$('scenery'),reduced:fx.reducedMotion(),onError:error=>{
+        matchTrace('approved-animation-frame',error,{animation:entry.id});
+        options.onError?.(error);
+      },onComplete:event=>{
         restore();
         activeCombatAnimation=null;
         options.onComplete?.(event);
@@ -4995,10 +5010,13 @@ function resolveLightning(active){
   if(settings.gameMode==='rps')game.round=active.n;
   lightningScored||=result.damage>0;
   const family=liveAttackFamily();
-  const attack=useCombatAnimations()&&result.winner?approvedCombatAnimation(event.attacks?.[result.gesture],family):null;
+  const attack=useCombatAnimations()&&result.winner?
+    matchKind==='computer'?chooseCombatAttack(result.gesture,family):
+      approvedCombatAnimation(event.attacks?.[result.gesture],family):null;
+  if(attack&&matchKind!=='computer'&&me==='host')chooseCombatAttack.consume(result.gesture,family,attack.id);
   const seed=attack?combatSeed(active.ticket,attack.id):0;
   const preparedAudio=attack?createCombatAudio(attack,animationEffects):null;
-  const entry={n:active.n,ticket:active.ticket,lightning:true,players,result};
+  const entry={n:active.n,ticket:active.ticket,lightning:true,players,result,presentation:{selectedId:attack?.id??null,id:null,name:result.move}};
   fightLog.push(entry);
   void privacy.reveal(active.ticket);
   const legacyDelay=result.gesture==='paper'?4550:result.gesture==='rock'?3850:3400;
@@ -5041,14 +5059,16 @@ function playLightning(result,before,attack=null,seed=0,preparedAudio,entry){
         if(!hpShown){hpShown=true;renderHp(result.target,before[result.target]);}
       };
       const impact=attack.audioCues.find(cue=>/impact|strike|slam|hit/i.test(cue.name))?.at??attack.duration*.6;
+      const active=round;
       startMountedCombat(attack,result.winner,{seed,preparedAudio,
-        onFrame:elapsed=>{if(elapsed>=impact)showHit();},onComplete:showHit});
-      if(entry){entry.presentation={id:attack.id,name:attack.name};saveSession();}
+        onFrame:elapsed=>{if(elapsed>=impact)showHit();},onComplete:showHit,
+        onError:()=>{if(round===active&&active?.phase==='result'&&inGame)playLightning(result,before,null,0,null,entry);}});
+      if(entry){entry.presentation={selectedId:attack.id,id:attack.id,name:attack.name};saveSession();}
       showBanner(attack.name,settings.gameMode==='rps'?'SIGNATURE ATTACK':'LIGHTNING COMBO',1950,'lightning-move');
       return;
     }catch(error){matchTrace('approved-attack-presentation',error);}
   }
-  if(entry&&result.winner){entry.presentation={id:null,name:result.move};saveSession();}
+  if(entry&&result.winner){entry.presentation={selectedId:entry.presentation?.selectedId??null,id:null,name:result.move};saveSession();}
   stage.dataset.rps=result.gesture||'clash';
   const spacing=Math.abs(centerOf('host').x-centerOf('guest').x);
   stage.style.setProperty?.('--rps-travel',Math.max(12,spacing*(a?0.73:0.25))+'px');
@@ -5686,7 +5706,7 @@ const diagnosticFields={
 };
 function matchTrace(event,error,details){
   const entry={at:Date.now(),kind:matchKind,side:me,round:round?.n,phase:round?.phase,event};
-  for(const key of ['status','width','height','readyState','elapsedMs','wallMs','remainingMs','damage','frames','hands','recognized','rejected','maxLatencyMs','confidence','no-hand','multiple-hands','invalid-landmarks','degenerate-hand','ambiguous-fingers','after-deadline']){
+  for(const key of ['frameMs','inferenceMs','paintMs','status','width','height','readyState','elapsedMs','wallMs','remainingMs','damage','frames','hands','recognized','rejected','maxLatencyMs','confidence','no-hand','multiple-hands','invalid-landmarks','degenerate-hand','ambiguous-fingers','after-deadline']){
     if(Number.isFinite(details?.[key]))entry[key]=key==='confidence'?Math.round(details[key]*100)/100:Math.round(details[key]);
   }
   if(fingerGuessCatalogue.some(entry=>entry.id===details?.animation))entry.animation=details.animation;
@@ -5701,7 +5721,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.2.95-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,recognition:recognitionFrames,rendering:renderingTrace,audio:audioDiagnostics()},null,2);
+    const report=JSON.stringify({application:'0.2.96-prototype',protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,recognition:recognitionFrames,rendering:renderingTrace,audio:audioDiagnostics()},null,2);
     try{
       await navigator.clipboard.writeText(report);
       $(id).textContent='Diagnostics copied';
@@ -6348,6 +6368,7 @@ function finishComboMove(move,animationId){
   const finisher=useCombatAnimations()?approvedCombatAnimation(animationId,'final-strike'):null;
   active.animationId=finisher?.id??null;
   const duration=finisher?.duration??FINISH_MS;
+  game.finalPresentation={selectedId:finisher?.id??null,id:finisher?.id??null};
   game.finalMove=finisher?.name??move;matchTrace('final-strike-finisher-started');
   showBanner('FINAL STRIKE SUCCESS',game.finalMove,duration,'lightning-move');
   active.limit=setTimeout(endFinalCombo,duration+500);
@@ -6362,6 +6383,7 @@ function finishComboMove(move,animationId){
       active.cleanup=()=>controller.cancel();
       return;
     }catch(error){
+      game.finalPresentation.id=null;
       game.finalMove=move;
       showBanner('FINAL STRIKE SUCCESS',move,FINISH_MS,'lightning-move');
       matchTrace('approved-finisher-presentation',error);
@@ -6447,12 +6469,7 @@ function openFinalCombo(values, spectator, rehearsal=null){
     drawCombo(active);
     try{sfx.tone(450+next.step*160,.12,'triangle',.17);}catch{}
     comboPacket('step',{step:next.step});
-    if(next.step===3){
-      const move=chooseFinisher(previousFinisher);previousFinisher=move;
-      const finisher=useCombatAnimations()?chooseCombatFinisher(previousCombatFinisher):null;
-      if(finisher)previousCombatFinisher=finisher.id;
-      comboPacket('finish',{move,...(finisher?{animationId:finisher.id}:{})});finishComboMove(move,finisher?.id);
-    }
+    if(next.step===3)playCompletedFinalCombo();
   };
   void (async()=>{
     try{
@@ -6472,6 +6489,13 @@ function openFinalCombo(values, spectator, rehearsal=null){
       if(finalCombo===active){matchTrace('final-combo-camera',error);comboPacket('end');endFinalCombo();}
     }
   })();
+}
+
+function playCompletedFinalCombo(){
+  const move=chooseFinisher(previousFinisher);previousFinisher=move;
+  const finisher=useCombatAnimations()?chooseCombatFinisher():null;
+  comboPacket('finish',{move,...(finisher?{animationId:finisher.id}:{})});
+  finishComboMove(move,finisher?.id);
 }
 
 function receiveFinalCombo(message){
@@ -6592,7 +6616,6 @@ $('againBtn').onclick = () => {
 // Reset
 // ---------------------------------------------------------------------------------------------
 function resetAll() {
-  chooseCombatAttack=createCombatAttackPicker();
   clearCpuReaction();
   clearFinalCombo();
   signatureCleanup?.();signatureCleanup=null;
