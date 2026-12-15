@@ -817,3 +817,13 @@ MediaPipe Tasks Vision 0.10.14 runs synchronously in VIDEO mode with two hands a
 4. On Android enable Gesture diagnostics in the match menu for the production-like webcam path. Export after a cold match and again after several rematches. Keep recording and development workloads off. Record device model, arena, cosmetics and camera, along with whether the delay starts in raw video, immediate landmarks or the puppet when testing the staging browser comparison.
 
 The camera timing and resource export contains no pictures or landmark coordinates. The browser's developer trace should be captured with Screenshots off. The preexisting separate landmark recorder in Gesture Practice is unnecessary for this investigation.
+
+### 0.3.00 component evidence
+
+The browser-frame fixture delivered consecutive media timestamps 1.0, 1.0 and 1.1 with presented-frame counts 1, 1 and 4. The scheduler invoked inference twice, reported two skipped presentations and cancelled callback ownership on pause. The laptop test also verified bounded inference retries and GPU-to-CPU recovery. The 120-frame mock camera comparison retained 120 callbacks per revision. 0.2.92, 0.2.93, 0.2.96 and 0.2.97 each copied 120 video frames. The layered 0.2.98, 0.2.99 and 0.3.00 paths copied none. The latter timing fixture ran in approximately 278, 273 and 282 ms respectively, including the same 240 ms simulated inference load. It does not establish a speedup from the new scheduler or a physical bottleneck.
+
+A Firefox PRoot lab attempted CPU and GPU MediaPipe startup on the main thread and in a classic worker using one transferable 480×360 bitmap at a time. Firefox could not access the handset webcam device, and the synthetic delegate probe lost its Marionette connection after PRoot epoll, futex and renderer errors. This left CPU/GPU comparisons and transfer measurements unverified. Use the physical browser matrix for inference benchmarking. Use Chrome or Edge Performance Monitor for document-wide event listener and DOM counts, since the client export counts only app-owned resources whose lifetimes it observes.
+
+### 0.3.00 delivery
+
+Staging serves `4995ddc` and passed HTTPS and backend smoke. The 573 application tests and 34 supplied animation tests passed. A native WebRTC exercise completed two standalone RPS matches including preparation reconnect and rematch. The signed version-code-111 APK is `/sdcard/Download/FingerFight-0.3.00-staging.apk`. All 284 exported files match the APK. The original staging APK v2 certificate verified. SHA-256 `5c0a0e70367c677baf5a17d2eb771c2801dd442be3846be93a558ff9ddc0ce1c`. Camera component output is in the companion Downloads directory. No physical desktop or Android performance target has been accepted yet.
