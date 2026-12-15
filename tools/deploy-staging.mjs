@@ -37,6 +37,9 @@ if(db.name!==databaseName||!db.uuid||db.uuid===production.database_id)throw Erro
 const sql=await readFile(new URL('backend/schema.sql',root),'utf8');
 const migration=await cfRequest(dbPath+'/'+db.uuid+'/query',{method:'POST',body:{sql:sql.replace(/^PRAGMA foreign_keys = ON;\s*/,'')}});
 if(migration.result.some(statement=>!statement.success))throw Error('Staging schema failed');
+const labSql=await readFile(new URL('backend/performance-lab.sql',root),'utf8');
+const labMigration=await cfRequest(dbPath+'/'+db.uuid+'/query',{method:'POST',body:{sql:labSql}});
+if(labMigration.result.some(statement=>!statement.success))throw Error('Performance Lab schema failed');
 console.log('Applied additive schema to '+databaseName);
 
 const session=(await cfRequest(script+'/assets-upload-session',{method:'POST',body:{manifest}})).result;

@@ -1,6 +1,7 @@
 import {configureStagingClient} from './staging-target.mjs';
 import { disableDevelopmentTools } from './release-web.mjs';
 // Assemble only the public game shell, never the backend or repository files.
+import { execFileSync } from 'node:child_process';
 import { mkdir, copyFile, readFile, writeFile, cp, rm, access } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { shellFiles } from './stamp.mjs';
@@ -27,7 +28,12 @@ await writeFile(hands, (await readFile(hands, 'utf8'))
   .replace("'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'", "new URL('../vendor/vision/hand_landmarker.task', import.meta.url).href"));
 // Developer controls are available in the prototype, disabled in Play bundles.
 const staging=process.env.FF_ANDROID_STAGING==='1';
-if(staging)await configureStagingClient(out);
+if(staging){
+  await configureStagingClient(out);
+  await cp(new URL('../assets/tracking-preview/',import.meta.url),new URL('tracking-preview/',out),{recursive:true});
+  const commit=execFileSync('git',['rev-parse','--short','HEAD'],{encoding:'utf8'}).trim();
+  await writeFile(new URL('tracking-preview/build.json',out),JSON.stringify({commit,platform:'android'}));
+}
 const release=staging||process.env.FF_ANDROID_RELEASE==='1';
 if (release) await disableDevelopmentTools(out);
 else await writeFile(new URL('js/dev-tools.js',out),

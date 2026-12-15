@@ -1,3 +1,4 @@
+import {validateLabReport} from '../js/performance-report.js';
 import {assertOnlineAccount,reportMatch,operatorModeration} from './moderation.mjs';
 import {liveAuthority,expireLiveMatches} from './live-authority.mjs';
 import {asyncMatchRoute} from './async-matches.mjs';
@@ -61,6 +62,22 @@ export function createApp({relay=budgetedRelayConfig,webauthn={generateRegistrat
    need(Number(req.headers.get('Content-Length')||0)<=20000,413,'Request too large');
    const ip=req.headers.get('CF-Connecting-IP')||'local';await rate(db,'ip:'+await digest(ip)+(path.startsWith('/queue/')||path==='/players/session'||path==='/rtc/config'?':play':':account'),path.startsWith('/queue/')||path==='/players/session'||path==='/rtc/config'?1800:180);
    const data=method==='GET'?{}:await body(req);
+   if(path==='/performance-lab'){
+    need(env.STAGING==='true'&&method==='POST',404,'Not found');
+    const key=req.headers.get('Authorization')||'';
+    need(/^Bearer [a-f0-9]{48}$/.test(key),401,'Benchmark grant required');
+    const hash=await digest(key.slice(7)),t=now();
+    need(await q(db,'SELECT 1 FROM performance_lab_grants WHERE hash=? AND expires>?',hash,t).first(),401,'Benchmark grant expired');
+    await rate(db,'benchmark:'+hash,10,3600);
+    need(validateLabReport(data),400,'Invalid benchmark report');
+    await q(db,'DELETE FROM performance_lab_reports WHERE received<?',t-30*86400).run();
+    await q(db,`INSERT OR IGNORE INTO performance_lab_reports(id,grant_hash,received,platform,report)
+      SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM performance_lab_reports)<100`,
+      data.id,hash,t,data.platform,JSON.stringify(data)).run();
+    const stored=await q(db,'SELECT report FROM performance_lab_reports WHERE id=? AND grant_hash=?',data.id,hash).first();
+    need(stored?.report===JSON.stringify(data),409,'Benchmark grant used or report store full');
+    return out({id:data.id});
+   }
    if(path==='/operator/moderation'){
     const key=req.headers.get('Authorization')||'';
     need(typeof env.MODERATION_TOKEN_HASH==='string'&&/^[a-f0-9]{64}$/.test(env.MODERATION_TOKEN_HASH)&&

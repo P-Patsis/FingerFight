@@ -1,3 +1,5 @@
+import {API_URL,STAGING} from '../js/service-config.js';
+import {LAB_SCHEMA,LAB_VERSION,labState,saveLab,uploadLab} from '../js/performance-report.js';
 import {HandCam} from '../js/hands.js';
 import {readRps} from '../js/lightning-round.js';
 
@@ -11,20 +13,36 @@ let runs=[];
 const percentiles=values=>{
   const sorted=values.filter(Number.isFinite).sort((a,b)=>a-b);
   if(!sorted.length)return null;
-  return {median:sorted[Math.floor((sorted.length-1)*.5)],p95:sorted[Math.floor((sorted.length-1)*.95)]};
+  return {median:sorted[Math.floor((sorted.length-1)*.5)],p95:sorted[Math.floor((sorted.length-1)*.95)],p99:sorted[Math.floor((sorted.length-1)*.99)]};
 };
 const rate=(count,duration)=>duration>0?Math.round(count/duration*10000)/10:null;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
-function presets(delegate,newWidth){
-  return [
-    ['A · Current baseline',false,2,0,'0.10.14'],
-    ['B · Worker baseline',true,2,0,'0.10.14'],
-    ['C · One hand',true,1,0,'0.10.14'],
-    ['D · One hand, 320 px',true,1,320,'0.10.14'],
-    ['E · One hand, 256 px',true,1,256,'0.10.14'],
-    ['F · Newer runtime',true,1,newWidth,'0.10.32'],
-  ].map(([name,worker,hands,width,runtime])=>({name,worker,hands,width,runtime,delegate}));
+const configs=[
+  ['B01',false,2,0,'0.10.14','GPU'],
+  ['B02',true,2,0,'0.10.14','GPU'],
+  ['B03',true,1,0,'0.10.14','GPU'],
+  ['B04',true,1,320,'0.10.14','GPU'],
+  ['B05',true,1,256,'0.10.14','GPU'],
+  ['B06',true,1,320,'0.10.32','GPU'],
+  ['B04',true,1,320,'0.10.14','CPU'],
+].map(([name,worker,hands,width,runtime,delegate])=>({name,worker,hands,width,runtime,delegate}));
+function aggregate(run){
+  const labelled=Object.values(run.agreement);
+  const metrics={
+    fps:run.processedFps,inferenceP50:run.inferenceMs?.median,inferenceP95:run.inferenceMs?.p95,
+    inferenceP99:run.inferenceMs?.p99,bitmapP95:run.bitmapMs?.p95,transferP95:run.transferAndDispatchMs?.p95,
+    ageP95:run.observationAgeAtCanvasMs?.p95,rafP50:run.uiFrameIntervalMs?.median,rafP95:run.uiFrameIntervalMs?.p95,
+    rafP99:run.uiFrameIntervalMs?.p99,modelMs:run.modelReadyMs,firstInferenceMs:run.firstInferenceAfterModelMs,
+    observations:run.frameCount,reacquisitions:run.handReacquisitions,
+    labelled:labelled.reduce((n,p)=>n+p.total,0),rpsCorrect:labelled.reduce((n,p)=>n+p.correct,0),
+    countCorrect:labelled.reduce((n,p)=>n+p.correctFingerCount,0),
+  };
+  const requested=run.requested.worker?'worker':'sync';
+  const status=run.issue==='offline'?'unsupported':run.issue||!run.frameCount?'failed':
+    run.workerFallback||run.execution!==requested||run.actualDelegate!==run.requested.delegate?'fallback':'ok';
+  return {code:run.requested.name,requested,actual:run.execution,delegate:run.requested.delegate,
+    actualDelegate:run.actualDelegate,status,metrics:Object.fromEntries(Object.entries(metrics).filter(([,v])=>Number.isFinite(v)&&v>=0))};
 }
 
 function summarize(config,samples,intervals,events,ready,initMs,issue){
@@ -124,28 +142,52 @@ async function measure(config,owner){
     firstFrame===undefined?null:firstFrame-modelReady,initMs??null,issue??null);
 }
 
+let state=labState();
+async function retryUpload(){
+  if(!STAGING||!state.finished||!state.report?.runs.length)return;
+  if(state.uploaded){$('status').textContent='Report uploaded · '+state.report.id;return;}
+  if(!state.token)return;
+  try{if(await uploadLab(API_URL,state)){
+    state=labState();$('status').textContent='Report uploaded · '+state.report.id;
+  }}catch(error){$('status').textContent=error.message;}
+}
 async function start(){
-  if(busy)return;
+  if(busy||!STAGING)return;
   busy=true;
   const owner=session={};
-  const configs=presets($('delegate').value,Number($('new-width').value));
+  const token=$('grant').value.trim();
+  if(token&&!/^[a-f0-9]{48}$/.test(token)){
+    $('status').textContent='Enter the 48-character upload code or leave it blank for local storage.';
+    busy=false;session=null;return;
+  }
+  const {commit,platform}=await fetch('./build.json').then(response=>response.json()).catch(()=>({commit:'0000000'}));
+  if(session!==owner){busy=false;$('camera').disabled=false;return;}
+  state={token:token||null,report:{schema:LAB_SCHEMA,id:crypto.randomUUID(),version:LAB_VERSION,source:commit,
+    platform:platform==='android'?'android':'desktop',cameraMs:null,runs:[]}};
   runs=[];streamReadyMs=null;
   $('report').textContent='Preparing camera…';
   $('camera').textContent='Stop benchmark';
-  $('delegate').disabled=$('new-width').disabled=true;
   try{
+    saveLab(state);
     const started=performance.now();
     const error=await camera.startCamera();
     streamReadyMs=performance.now()-started;
     if(session!==owner)return;
     if(error)throw Error(error);
+    state.report.cameraMs=streamReadyMs;
     for(const config of configs){
-      const report=await measure(config,owner);
+      const report=config.runtime==='0.10.32'&&!navigator.onLine
+        ?{requested:config,actualDelegate:null,execution:null,issue:'offline',agreement:{},frameCount:0}
+        :await measure(config,owner);
       if(session!==owner)break;
-      if(report)runs.push(report);
-      $('report').textContent=JSON.stringify({streamReadyMs,runs},null,2);
+      if(report){runs.push(report);state.report.runs.push(aggregate(report));saveLab(state);}
+      $('report').textContent=JSON.stringify(state.report,null,2);
     }
-    if(session===owner)$('status').textContent='Benchmark complete. Copy the report.';
+    if(session===owner){
+      state.gamePending=true;saveLab(state);
+      $('status').textContent='Starting local match. Follow the in-game gesture prompts.';
+      location.assign('../?dev=1&perf=1&lab=1&inference=accelerated');
+    }
   }catch(error){
     if(session===owner)$('status').textContent=String(error);
   }finally{
@@ -153,7 +195,7 @@ async function start(){
     camera.invalidateTracker();
     busy=false;
     $('camera').disabled=false;
-    $('delegate').disabled=$('new-width').disabled=false;
+    if(!state.gamePending&&state.report.runs.length){state.finished=true;saveLab(state);void retryUpload();}
   }
 }
 
@@ -173,7 +215,18 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&session){
 }});
 window.addEventListener('pagehide',()=>{if(session)stop();});
 $('record').onclick=async()=>{
-  const json=JSON.stringify({browser:navigator.userAgent,version:'0.3.02',streamReadyMs,runs},null,2);
+  const json=JSON.stringify(state.report??null,null,2);
   try{await navigator.clipboard.writeText(json);$('record').textContent='Copied';}
   catch{$('copy').hidden=false;$('copy').value=json;$('copy').select();}
 };
+
+if(state.report?.runs.length)$('report').textContent=JSON.stringify(state.report,null,2);
+$('upload').onclick=()=>{
+  const token=$('grant').value.trim();
+  if(state.report?.runs.length&&!state.uploaded&&(/^[a-f0-9]{48}$/.test(token)||state.token)){
+    if(token)state.token=token;state.finished=true;state.gamePending=false;saveLab(state);
+  }
+  void retryUpload();
+};
+window.addEventListener('online',()=>void retryUpload());
+void retryUpload();

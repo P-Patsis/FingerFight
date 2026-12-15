@@ -1,3 +1,4 @@
+import {labState,saveLab,uploadLab} from './performance-report.js';
 import {map as arcadeCalls, styles as arcadeStyles} from './announcements/registry.mjs';
 import {announcementTiming, roundAnnouncementPlan, rpsCalls, guessAnnouncement, signatureAnnouncement, LIGHTNING_TITLE_MS, FINAL_STRIKE_INTRO_MS, KNOCKOUT_TITLE_MS, OUTCOME_TITLE_MS} from './announcements/gameplay.mjs';
 import {playCombatCue} from './animations/paired/combat-audio.mjs';
@@ -86,6 +87,7 @@ globalThis.addEventListener?.('error', ev => showFatal(ev.error || ev.message));
 globalThis.addEventListener?.('unhandledrejection', ev => showFatal(ev.reason));
 const perfQuery=new URLSearchParams(location.search);
 const performanceDebug=(STAGING||DEVELOPMENT_TOOLS)&&perfQuery.get('dev')==='1';
+const labGameplay=STAGING&&perfQuery.get('lab')==='1'&&labState().gamePending===true;
 const minimalRuntime=performanceDebug&&perfQuery.get('minimal')==='1';
 const poseComparison=performanceDebug&&perfQuery.get('camera')==='compare';
 const SIM = DEVELOPMENT_TOOLS && new URLSearchParams(location.search).has('sim');   // ?sim=1: no camera, set the hand by tapping (for testing)
@@ -5967,7 +5969,7 @@ function recordRecognition(sample,reading,reason,accepted,acceptedAt,end,phase,s
   recognitionFrames.push(frame);
   if(recognitionFrames.length>600)recognitionFrames.shift();
   const now=performance.now();
-  if(now-lastRecognitionPaint>=125){
+  if(!labGameplay&&now-lastRecognitionPaint>=125){
     lastRecognitionPaint=now;
     const shown=value=>value??'–';
     const fps=Number.isFinite(frame.cameraFps)?frame.cameraFps.toFixed(1):'–';
@@ -6036,7 +6038,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.3.02-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
+    const report=JSON.stringify({application:'0.3.03-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
       firstPaintMs:performance.getEntriesByName?.('first-contentful-paint')[0]?.startTime},
       recognition:recognitionFrames,rendering:renderingTrace,audio:audioDiagnostics()},null,2);
     try{
@@ -6306,7 +6308,7 @@ function commitNormalInput(forceNoHand){
 function endOfMatch(won) {
   if (!game || game.statsDone) return;
   game.statsDone = true;
-  try{matchStats().recordMatch(won,game.termination||'knockout');}
+  try{if(!labGameplay)matchStats().recordMatch(won,game.termination||'knockout');}
   catch(error){matchTrace('result-stats-write',error);}
   if(round?.synced)saveSession();
   matchTrace('match-ended-'+(game.termination||'knockout'),null,{winner:game.winner});
@@ -6348,8 +6350,8 @@ function tryResolve() {
   if(reveal.count<curMin())reveal={...reveal,noHand:true};
   if(guessMsg.guess!==null&&guessMsg.guess<curMin())guessMsg={...guessMsg,guess:null};
   const result = resolveRound({ pointer, count: reveal.count, guess: guessMsg.guess, noHand: reveal.noHand });
-  try{if(pointer===me){if(!reveal.noHand)matchStats().recordShown(reveal.count);}
-  else if(guessMsg.guess!==null)matchStats().recordGuess(guessMsg.guess);}catch(error){matchTrace('stats-write-failure',error);}
+  try{if(!labGameplay&&pointer===me){if(!reveal.noHand)matchStats().recordShown(reveal.count);}
+  else if(!labGameplay&&guessMsg.guess!==null)matchStats().recordGuess(guessMsg.guess);}catch(error){matchTrace('stats-write-failure',error);}
   fightLog.push({ n: round.n, ticket:round.ticket, pointer, reveal, guessMsg, reason: result.reason });
   void privacy.reveal(round.ticket);
   scoreRounds[round.n-1]=[reveal.noHand?null:reveal.count,guessMsg.guess];
@@ -7272,3 +7274,69 @@ document.addEventListener?.('pointerdown',event=>{
 for(const name of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener?.(name,clearArcadePress,true);
 globalThis.addEventListener?.('blur',()=>{if(!arcadePreview)cancelArcade();clearArcadePress();activeCombatAnimation?.refreshAudio();});
 globalThis.addEventListener?.('focus',()=>activeCombatAnimation?.refreshAudio());
+
+$('performanceLab').hidden=!STAGING;
+if(STAGING){
+  const retryLab=()=>{const state=labState();if(state.finished&&state.token)void uploadLab(API_URL,state).catch(()=>{});};
+  globalThis.addEventListener?.('online',retryLab);
+  if(!labGameplay)retryLab();
+}
+if(labGameplay){
+  const state=labState();
+  const median=(values,percentile=.5)=>{
+    const items=values.filter(value=>Number.isFinite(value)&&value>=0).sort((a,b)=>a-b);
+    return items[Math.floor((items.length-1)*percentile)];
+  };
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const run=async mode=>{
+    const started=performance.now();
+    $('recognitionDiagnostics').checked=true;
+    $('recognitionDiagnostics').onchange({target:$('recognitionDiagnostics')});
+    matchDiagnostics.length=0;
+    await $('computerBtn').onclick();
+    settings=normalizeSettings({...settings,gameMode:mode});
+    void $('startBtn').onclick();
+    const deadline=performance.now()+45000;
+    while(performance.now()<deadline&&!game?.over&&currentScreen!=='over'&&!document.hidden)await wait(500);
+    const frames=renderingTrace.frames.map(frame=>frame.ms);
+    const samples=renderingTrace.camera,first=samples[0],last=samples.at(-1);
+    const span=last?.selectedMono-first?.selectedMono;
+    const delegate=last?.delegate??cam?.delegate??null,execution=last?.execution??null;
+    const timings=matchDiagnostics.filter(event=>event.event==='camera-pipeline');
+    const metrics={
+      fps:span>0?(samples.length-1)*1000/span:undefined,
+      inferenceP50:median(samples.map(frame=>frame.inferenceMs)),
+      inferenceP95:median(samples.map(frame=>frame.inferenceMs),.95),
+      inferenceP99:median(samples.map(frame=>frame.inferenceMs),.99),
+      ageP95:median(samples.map(frame=>frame.observationAgeAtDrawMs),.95),
+      rafP50:median(frames),rafP95:median(frames,.95),rafP99:median(frames,.99),
+      stalls50:frames.filter(ms=>ms>50).length,stalls100:frames.filter(ms=>ms>100).length,
+      stalls250:frames.filter(ms=>ms>250).length,stalls500:frames.filter(ms=>ms>500).length,
+      cameraMs:timings.find(entry=>entry.stage==='acquire')?.elapsedMs,
+      modelMs:timings.find(entry=>entry.stage==='tracker-ready')?.elapsedMs,
+      firstInferenceMs:timings.find(entry=>entry.stage==='first-inference')?.elapsedMs,
+      longTasks:renderingTrace.longTasks.length,
+      longTaskMs:renderingTrace.longTasks.reduce((sum,task)=>sum+task.ms,0),
+      puppetP95:median(samples.map(f=>f.canvasSubmittedMono==null?null:f.canvasSubmittedMono-f.puppetStartMono),.95),
+      sparringP95:median(renderingTrace.sparring.map(frame=>frame.ms),.95),
+      rounds:round?.n??0,accepted:recognitionFrames.filter(frame=>frame.acceptedAt!==null).length,
+      menuMs:firstMenuReadyMs,gameplayMs:performance.now()-started,frames:frames.length,
+    };
+    resetAll();
+    Object.assign(metrics,HandCam.resources());
+    delete metrics.inferenceLoops;delete metrics.canvasLoops;
+    state.report.runs.push({code:'GAME',requested:'worker',actual:execution,delegate:'GPU',actualDelegate:delegate,
+      status:!samples.length?'failed':execution!=='worker'||delegate!=='GPU'?'fallback':'ok',
+      metrics:Object.fromEntries(Object.entries(metrics).filter(([,value])=>Number.isFinite(value)&&value>=0))});
+    saveLab(state);
+  };
+  setTimeout(async()=>{
+    try{
+      await run('finger');
+      if(!document.hidden)await run('rps');
+    }finally{
+      state.gamePending=false;state.finished=true;saveLab(state);
+      location.replace('tracking-preview/');
+    }
+  },1000);
+}
