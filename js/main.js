@@ -5876,12 +5876,14 @@ function runtimeDiagnostics(){
       p95:sorted[Math.floor((sorted.length-1)*.95)],p99:sorted[Math.floor((sorted.length-1)*.99)]};
   }
   return {browser:navigator.userAgent,requestedDelegate:performanceDebug&&perfQuery.get('delegate')==='cpu'?'CPU':'GPU with CPU fallback',
-    actualDelegate:lastCameraTrace?.delegate??null,distributions,
+    actualDelegate:lastCameraTrace?.delegate??null,inferenceExecution:lastCameraTrace?.execution??null,
+    workerFallback:cam?.workerFallback??null,distributions,
     minimal:minimalRuntime,comparison:poseComparison,resources:runtimeResources()};
 }
 function configureCameraDiagnostics(camera,source){
   if(!camera)return;
   if(performanceDebug){
+    if(perfQuery.get('inference')==='worker')camera.trackerOptions={worker:true};
     camera.preferredDelegate=perfQuery.get('delegate')==='cpu'?'CPU':undefined;
     camera.useAnimationFrame=perfQuery.get('scheduler')==='raf';
     camera.unsmoothedPreview=perfQuery.get('smoothing')==='off';
@@ -5999,7 +6001,7 @@ const diagnosticFields={
   operation:['session','cancel-stale','join','ready','poll','relay','ack','signalling','connect'],
   matchmakingCode:['empty_queue','rate_limited','queue_disabled','relay_disabled','relay_budget','relay_usage_unverified','relay_credential_capacity','relay_unavailable','stale_search','backend_capacity','unavailable'],
   value:['rock','paper','scissors','none'],
-  stage:['vision-loaded','tracker-ready','first-frame','first-inference','acquire','playback','track-ended','gpu-fallback','tracker-load','frame-stall','inference-stall','inference','tracker-stopped'],
+  stage:['vision-loaded','tracker-ready','first-frame','first-inference','acquire','playback','track-ended','gpu-fallback','worker-fallback','tracker-load','frame-stall','inference-stall','inference','tracker-stopped'],
   code:['no-room','timeout','network','server-error','socket-error','socket-closed','webrtc','browser-incompatible','taken','wasm-abort','NotAllowedError','NotReadableError','NotFoundError','AbortError','other','none'],
   delegate:['GPU','CPU','none'],
   local:['host','srflx','prflx','relay'],remote:['host','srflx','prflx','relay'],
@@ -6026,7 +6028,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.3.00-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
+    const report=JSON.stringify({application:'0.3.01-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
       firstPaintMs:performance.getEntriesByName?.('first-contentful-paint')[0]?.startTime},
       recognition:recognitionFrames,rendering:renderingTrace,audio:audioDiagnostics()},null,2);
     try{

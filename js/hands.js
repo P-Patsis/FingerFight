@@ -13,6 +13,7 @@ import { skinIdOf } from './skins.js';
 import { resolveLoadout, stackToWire, genWire, gen, rerollPainting } from './cosmetics.js';
 import { cleanColor, cleanSkelStyle } from './layers.js';
 import { ParticleSystem } from './particles.js';
+import { HandInference,inferenceWorkerCount } from './hand-inference.js';
 
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -48,7 +49,7 @@ const cameraStreams=new Set(),cameraTrackers=new Set(),cameraLoops=new Set();
 export class HandCam {
   static resources(){
     return {streams:cameraStreams.size,trackers:cameraTrackers.size,inferenceLoops:cameraLoops.size,
-      canvasLoops:0,workers:0};
+      canvasLoops:0,workers:inferenceWorkerCount()};
   }
   constructor(video, canvas, {loadVision=()=>import(MP+'/vision_bundle.mjs')}={}) {
     this.loadVision=loadVision;
@@ -77,18 +78,40 @@ export class HandCam {
 
   async load() {
     if(this.pendingCpu)await this.pendingCpu;
-    if(this.landmarker)return;
+    if(this.landmarker||this.inference&&!this.inference.closed&&!this.loading)return;
     if(!this.loading)this.loading=this.#load().finally(()=>{this.loading=null;});
     return this.loading;
   }
   async #load() {
     const started=performance.now();
-    const mod = await this.loadVision();
-    const fileset = await mod.FilesetResolver.forVisionTasks(MP + '/wasm');
+    const base=this.trackerOptions?.runtime==='0.10.32'
+      ? 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32' : MP;
+    const model=MODEL;
+    const hands=this.trackerOptions?.hands??2;
+    const delegate=this.preferredDelegate??'GPU';
+    if(this.trackerOptions?.worker&&!this.workerFallback){
+      try{
+        if(typeof globalThis.createImageBitmap!=='function'||typeof globalThis.OffscreenCanvas!=='function')
+          throw Error('Transferable bitmaps or OffscreenCanvas unavailable');
+        this.inference=new HandInference();
+        const ready=await this.inference.load({module:base+'/vision_bundle.mjs',wasm:base+'/wasm',model,hands,delegate});
+        this.delegate=ready.delegate;
+        if(ready.gpuError)this.diagnose('gpu-fallback',Error(ready.gpuError));
+        cameraTrackers.add(this);
+        this.diagnose('tracker-ready',null,performance.now()-started);
+        return;
+      }catch(error){
+        this.inference?.close();this.inference=null;
+        this.workerFallback=error?.message??'Worker initialization failed';
+        this.diagnose('worker-fallback',error);
+      }
+    }
+    const mod=base===MP?await this.loadVision():await import(base+'/vision_bundle.mjs');
+    const fileset = await mod.FilesetResolver.forVisionTasks(base + '/wasm');
     const resolved=performance.now();
     this.diagnose('vision-loaded',null,resolved-started);
     const make = delegate => mod.HandLandmarker.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numHands: 2 });
+      baseOptions: { modelAssetPath: model, delegate }, runningMode: 'VIDEO', numHands: hands });
     if(this.preferredDelegate!=='CPU'){
       try { this.landmarker = await make('GPU'); this.delegate = 'GPU'; }
       catch(error){this.diagnose('gpu-fallback',error);}
@@ -112,6 +135,7 @@ export class HandCam {
   invalidateTracker() {
     try { this.landmarker?.close?.(); } catch { /* A broken WASM runtime may also fail on close. */ }
     this.landmarker=null;
+    this.inference?.close();this.inference=null;
     cameraTrackers.delete(this);
   }
 
@@ -210,7 +234,7 @@ export class HandCam {
   }
 
   run({startupMs=8000}={}) {
-    if (this.running || !this.landmarker) return;
+    if (this.running || !this.landmarker&&!this.inference) return;
     this.running = true;
     cameraLoops.add(this);
     const runId=this.runId=(this.runId||0)+1;
@@ -233,6 +257,7 @@ export class HandCam {
         if(!receivedFrame)this.diagnose('first-frame',null,lastFrame-lastInference);
         receivedFrame=true;
         if (this.canvas.width !== v.videoWidth || this.canvas.height !== v.videoHeight) { this.canvas.width = v.videoWidth; this.canvas.height = v.videoHeight; }
+        if(this.inference?.busy)return false;
         const capturedAt = Date.now();
         const capturedMono = performance.now();
         const t0 = performance.now();
@@ -246,88 +271,133 @@ export class HandCam {
           videoWidth:v.videoWidth,videoHeight:v.videoHeight,
         }:null;
         if(Number.isFinite(metadata?.presentedFrames))lastPresentedFrames=metadata.presentedFrames;
+        const accept=(res,inferenceMs,t1,workerTiming)=>{
+          if(!this.running||this.runId!==runId||streamGeneration!==this.gen)return;
+          if(!inferred)this.diagnose('first-inference',null,inferenceMs);
+          let hands = res.landmarks || [],worlds=res.worldLandmarks||[];
+          const modelHands=hands.length;
+          const handed = res.handednesses || res.handedness || [];
+          // the model's own confidence for each detected hand (the "raw landmark confidence"), and which hand it thinks it is
+          let scores = hands.map((_, i) => ({ score: handed[i]?.[0]?.score ?? null, side: handed[i]?.[0]?.categoryName ?? '?' }));
+          if (TUNING.minScore > 0) {                       // drop hands the model is not sure about
+            const keep = hands.map((_, i) => scores[i].score === null || scores[i].score >= TUNING.minScore);
+            hands = hands.filter((_, i) => keep[i]); scores = scores.filter((_, i) => keep[i]);
+            worlds=worlds.filter((_,i)=>keep[i]);
+          }
+          const aspect = v.videoWidth / v.videoHeight;
+          const now = performance.now();
+          this.frameTimes.push(now); if (this.frameTimes.length > 20) this.frameTimes.shift();
+          if (this.frameTimes.length > 1) this.fps = (this.frameTimes.length - 1) * 1000 / (now - this.frameTimes[0]);
+          const s = { capturedAt, capturedMono, inferenceMs, inferenceEndedMono:t1, modelHands, at: now, has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
+          if(trace){Object.assign(trace,workerTiming,{inferenceMs,inferenceEndMono:t1,landmarksReadyMono:now,classifiedMono:performance.now()});}
+          if (this.overlay.skin === 'painting') {
+            const dt = this.lastPaint ? (now - this.lastPaint) / 1000 : 0;
+            this.lastPaint = now;
+            if (this.paintFist.update(s.has, s.count, dt)) {
+              rerollPainting();
+              this.overlay.rec = resolveLoadout('painting', this.overlay.stack, this.overlay.baseColor);
+            }
+          }
+          if (this.debug) s.dbg = hands.map(lm => fingerDebug(lm, aspect));
+          this.samples.push(s);
+          if (this.samples.length > SAMPLES) this.samples.shift();
+          const asynchronous=workerTiming?.execution==='worker';
+          s.streamGeneration=this.gen;
+          s.asynchronous=asynchronous;
+          if(trace)s.pipeline=trace;
+          if(asynchronous){
+            if(trace)trace.deliveryMono=performance.now();
+            this.onFrame?.(s);
+            if(trace)trace.deliveryCompleteMono=performance.now();
+            if(!this.running||this.runId!==runId)return;
+          }
+          const layered=this.matchPreview&&this.layeredMatchPreview&&!this.overlay.cloak;
+          const cost=this.timing.detect+this.timing.draw;
+          const spacing=cost>40?65:cost>22?48:0;
+          const changed=this.lastOverlayHands!==hands.length;
+          const paint=!layered||changed||hands.length>0&&now-(this.lastOverlayPaint??-Infinity)>=spacing;
+          let previewRendered=layered;
+          if(paint){
+            this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
+            if(layered)this.canvas.classList?.remove?.('camera-composited');
+            else if(this.matchPreview){
+              try{
+                this.ctx.drawImage(v,0,0,this.canvas.width,this.canvas.height);
+                this.canvas.classList?.add('camera-composited');
+                previewRendered=true;
+              }catch{
+                this.canvas.classList?.remove?.('camera-composited');
+              }
+            }
+            this.lastOverlayPaint=now;this.lastOverlayHands=hands.length;
+          }
+          const drawStart=performance.now();
+          if(paint&&!this.skipOverlay){
+            if(this.basicPreview)drawSkeleton(this.ctx,hands,v.videoWidth,v.videoHeight,3);
+            else s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds,trace);
+          }
+          const t2 = performance.now();
+          this.timing = { detect: this.timing.detect * 0.8 + inferenceMs * 0.2, draw: this.timing.draw * 0.8 + (t2 - t1) * 0.2 };
+          lastInference=t2;inferred=true;
+          s.timing = this.timing;
+          s.puppetPaintMs=t2-drawStart;
+          s.previewWorkMs=drawStart-t1;
+          s.previewRendered=previewRendered&&!this.ctx.isContextLost?.();
+          s.streamGeneration=this.gen;
+          if(trace){
+            trace.puppetStartMono=drawStart;
+            trace.canvasSubmittedMono=paint&&!this.skipOverlay?t2:null;
+            trace.observationAgeAtDrawMs=trace.captureMono==null||trace.canvasSubmittedMono==null?null:t2-trace.captureMono;
+            if(!asynchronous)trace.deliveryMono=performance.now();
+          }
+          if(!asynchronous)this.onFrame?.(s);
+          if(trace){
+            if(!asynchronous)trace.deliveryCompleteMono=performance.now();
+            this.onTiming?.(trace, s);
+          }
+        };
+        if(this.inference){
+          const frameGeneration=this.gen,client=this.inference,deliver=this.onFrame;
+          void client.detect(v,t0,this.trackerOptions?.width).then(response=>{
+            if(!response||this.inference!==client||this.gen!==frameGeneration||runId!==this.runId||this.onFrame!==deliver)return;
+            const {result,inferenceMs,bitmapMs,roundTripMs}=response;
+            accept(result,inferenceMs,performance.now(),{execution:'worker',bitmapMs,roundTripMs});
+          }).catch(error=>{
+            if(this.inference!==client)return;
+            this.workerFallback=error?.message??'Worker inference failed';
+            this.diagnose('worker-fallback',error);
+            this.invalidateTracker();
+            if(this.running&&runId===this.runId){
+              this.pause();
+              const pausedRun=this.runId;
+              void this.load().then(()=>{
+                if(this.runId===pausedRun&&this.gen===frameGeneration&&this.cameraOn)this.run({startupMs});
+              }).catch(()=>this.onFailure?.('tracker-load'));
+            }
+          });
+          return true;
+        }
+        let input=v;
+        const width=this.trackerOptions?.width;
+        if(width&&v.videoWidth>width){
+          const resized=this.inferenceCanvas??=document.createElement('canvas');
+          const height=Math.round(v.videoHeight*width/v.videoWidth);
+          if(resized.width!==width||resized.height!==height){resized.width=width;resized.height=height;}
+          resized.getContext('2d').drawImage(v,0,0,width,height);
+          input=resized;
+        }
         let res;
-        try { res = this.landmarker.detectForVideo(v, t0); } catch (e) {
+        const inferenceStart=performance.now();
+        try { res = this.landmarker.detectForVideo(input, t0); } catch (e) {
           if (this.delegate==='GPU'&&!this.pendingCpu){
             this.diagnose('gpu-fallback',e);
             this.pendingCpu=this.#fallbackToCpu().catch(error=>this.diagnose('tracker-load',error)).finally(()=>{this.pendingCpu=null;});
           }   // retried on the next frame with the CPU delegate
           throw e;
         }
-        const t1 = performance.now();
-        if(!inferred)this.diagnose('first-inference',null,t1-t0);
-        let hands = res.landmarks || [],worlds=res.worldLandmarks||[];
-        const modelHands=hands.length;
-        const handed = res.handednesses || res.handedness || [];
-        // the model's own confidence for each detected hand (the "raw landmark confidence"), and which hand it thinks it is
-        let scores = hands.map((_, i) => ({ score: handed[i]?.[0]?.score ?? null, side: handed[i]?.[0]?.categoryName ?? '?' }));
-        if (TUNING.minScore > 0) {                       // drop hands the model is not sure about
-          const keep = hands.map((_, i) => scores[i].score === null || scores[i].score >= TUNING.minScore);
-          hands = hands.filter((_, i) => keep[i]); scores = scores.filter((_, i) => keep[i]);
-          worlds=worlds.filter((_,i)=>keep[i]);
-        }
-        const aspect = v.videoWidth / v.videoHeight;
-        const now = performance.now();
-        this.frameTimes.push(now); if (this.frameTimes.length > 20) this.frameTimes.shift();
-        if (this.frameTimes.length > 1) this.fps = (this.frameTimes.length - 1) * 1000 / (now - this.frameTimes[0]);
-        const s = { capturedAt, capturedMono, inferenceMs:t1-t0, inferenceEndedMono:t1, modelHands, at: now, has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
-        if(trace){trace.inferenceEndMono=t1;trace.landmarksReadyMono=now;trace.classifiedMono=performance.now();}
-        if (this.overlay.skin === 'painting') {
-          const dt = this.lastPaint ? (now - this.lastPaint) / 1000 : 0;
-          this.lastPaint = now;
-          if (this.paintFist.update(s.has, s.count, dt)) {
-            rerollPainting();
-            this.overlay.rec = resolveLoadout('painting', this.overlay.stack, this.overlay.baseColor);
-          }
-        }
-        if (this.debug) s.dbg = hands.map(lm => fingerDebug(lm, aspect));
-        this.samples.push(s);
-        if (this.samples.length > SAMPLES) this.samples.shift();
-        const layered=this.matchPreview&&this.layeredMatchPreview&&!this.overlay.cloak;
-        const cost=this.timing.detect+this.timing.draw;
-        const spacing=cost>40?65:cost>22?48:0;
-        const changed=this.lastOverlayHands!==hands.length;
-        const paint=!layered||changed||hands.length>0&&now-(this.lastOverlayPaint??-Infinity)>=spacing;
-        let previewRendered=layered;
-        if(paint){
-          this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
-          if(layered)this.canvas.classList?.remove?.('camera-composited');
-          else if(this.matchPreview){
-            try{
-              this.ctx.drawImage(v,0,0,this.canvas.width,this.canvas.height);
-              this.canvas.classList?.add('camera-composited');
-              previewRendered=true;
-            }catch{
-              this.canvas.classList?.remove?.('camera-composited');
-            }
-          }
-          this.lastOverlayPaint=now;this.lastOverlayHands=hands.length;
-        }
-        const drawStart=performance.now();
-        if(paint&&!this.skipOverlay){
-          if(this.basicPreview)drawSkeleton(this.ctx,hands,v.videoWidth,v.videoHeight,3);
-          else s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds,trace);
-        }
-        const t2 = performance.now();
-        this.timing = { detect: this.timing.detect * 0.8 + (t1 - t0) * 0.2, draw: this.timing.draw * 0.8 + (t2 - t1) * 0.2 };
-        lastInference=t2;inferred=true;
-        s.timing = this.timing;
-        s.puppetPaintMs=t2-drawStart;
-        s.previewWorkMs=drawStart-t1;
-        s.previewRendered=previewRendered&&!this.ctx.isContextLost?.();
-        s.streamGeneration=this.gen;
-        if(trace){
-          trace.puppetStartMono=drawStart;
-          trace.canvasSubmittedMono=paint&&!this.skipOverlay?t2:null;
-          trace.observationAgeAtDrawMs=trace.captureMono==null||trace.canvasSubmittedMono==null?null:t2-trace.captureMono;
-          trace.deliveryMono=performance.now();
-          s.pipeline=trace;
-        }
-        this.onFrame?.(s);
-        if(trace){
-          trace.deliveryCompleteMono=performance.now();
-          this.onTiming?.(trace, s);
-        }
+
+        const end=performance.now();
+        accept(res,end-inferenceStart,end,{execution:'sync',resizeMs:inferenceStart-t0});
         return true;
       }
       return false;
@@ -583,7 +653,7 @@ export class HandCam {
     const lm=points.length?points.map(hand=>hand.map(p=>[q(mirror?1-p.x/ar:p.x/ar),q(p.y)])):null;
     const photoMode = mode.startsWith('photo-');
     let photo='';
-    if(photoMode&&hands.length&&(!sample||this.samples.at(-1)===sample&&now-sample.at<=180)&&(freshnessMs===undefined||recent.at(-1)?.has&&now-best.at<=180)){
+    if(photoMode&&!best?.asynchronous&&hands.length&&(!sample||this.samples.at(-1)===sample&&now-sample.at<=180)&&(freshnessMs===undefined||recent.at(-1)?.has&&now-best.at<=180)){
       try{photo=this.#photo(hands,states,mode,ar,skinIdOf(style.skin),style.stack,style.baseColor,style.skel,backs,style.skelStyle,nails,points,screenNormals,withNumbers);}
       catch(error){console.warn('[FingerFight] round photo unavailable',error?.name||'Error');}
     }

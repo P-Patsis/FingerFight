@@ -19,6 +19,7 @@ for(const path of new Set([...shellFiles(),...ANNOUNCER_ASSETS,'sw.js','assets/a
 await disableDevelopmentTools(output);
 if(staging){
   await configureStagingClient(output);
+  await cp(new URL('assets/tracking-preview/',root),new URL('tracking-preview/',output),{recursive:true});
   await cp(new URL('assets/announcer-preview/',root),new URL('announcer-preview/',output),{recursive:true});
   const studio=new URL('animation-preview/',output);
   await mkdir(studio,{recursive:true});

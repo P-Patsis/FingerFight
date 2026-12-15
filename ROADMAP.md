@@ -46,3 +46,7 @@ Cross-platform camera startup, gesture acceptance and frame pacing remain open a
 ### 0.3.00 camera pipeline gate
 
 The 0.2.99 physical desktop test failed, including with decorative animations disabled. Compare live video, raw landmarks and the final puppet on the same devices using the diagnostic matrix in [HANDOFF.md](HANDOFF.md). Keep physical Android and desktop acceptance, dominant latency attribution and any worker adoption open.
+
+### 0.3.01 inference recovery gate
+
+Run the physical tracking benchmark on desktop and Android for synchronous versus worker inference, actual delegate, hand count, resolution and runtime version. Compare recognition separately before choosing a production candidate. Signed APK delivery of the selected solution follows physical comparison. Android and desktop P0 acceptance remain open.

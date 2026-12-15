@@ -94,3 +94,39 @@ test('video callbacks skip obsolete frames, ignore duplicates and cancel on paus
    assert.equal(HandCam.resources().inferenceLoops,0);
  }finally{camera.release();}
 });
+
+test('worker results keep selection time and discard stale camera and round callbacks',async()=>{
+ const browser=installBrowser('?');
+ const video=browser.byId.get('video'),canvas=browser.byId.get('overlayCanvas');
+ let frameCallback,resolveFrame,requests=0,deliveries=0;
+ video.requestVideoFrameCallback=callback=>{frameCallback=callback;return 1;};
+ video.cancelVideoFrameCallback=()=>{};
+ Object.assign(video,{readyState:4,videoWidth:640,videoHeight:480,currentTime:0});
+ const camera=new HandCam(video,canvas);
+ camera.inference={busy:false,detect(){
+   requests++;this.busy=true;
+   return new Promise(resolve=>{resolveFrame=()=>{
+     this.busy=false;resolve({result:{landmarks:[makeHand(ALL)]},inferenceMs:100});
+   };});
+ }};
+ camera.onFrame=sample=>{
+   deliveries++;
+   assert.equal(sample.asynchronous,true);
+   assert.ok(sample.inferenceEndedMono>=sample.capturedMono);
+   assert.equal(sample.puppetPaintMs,undefined,'input precedes puppet rendering');
+   assert.equal(sample.count,5);
+ };
+ const emit=mediaTime=>frameCallback(performance.now(),{mediaTime});
+ try{
+   camera.run();emit(1);emit(2);
+   assert.equal(requests,1,'busy frames are skipped before transfer');
+   resolveFrame();await Promise.resolve();
+   assert.equal(deliveries,1);
+   emit(3);
+   camera.onFrame=()=>assert.fail('result from an obsolete round');
+   resolveFrame();await Promise.resolve();
+   emit(4);camera.pause();camera.run();
+   resolveFrame();await Promise.resolve();
+   assert.equal(deliveries,1);
+ }finally{camera.release();}
+});
