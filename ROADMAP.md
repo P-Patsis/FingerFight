@@ -50,3 +50,7 @@ The 0.2.99 physical desktop test failed, including with decorative animations di
 ### 0.3.01 inference recovery gate
 
 Run the physical tracking benchmark on desktop and Android for synchronous versus worker inference, actual delegate, hand count, resolution and runtime version. Compare recognition separately before choosing a production candidate. Signed APK delivery of the selected solution follows physical comparison. Android and desktop P0 acceptance remain open.
+
+### 0.3.02 guided comparison
+
+Run the guided benchmark with both requested delegates on Android and desktop. Verify the one-hand candidate against hand switching, accidental second hands, RPS, finger counts, late input and rematches. Select a default and build a signed APK after comparison. The P0 performance gate remains open.

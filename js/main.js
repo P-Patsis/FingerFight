@@ -5856,7 +5856,7 @@ for(const mode of ['scenery','titles']){
     matchTrace(control.checked?'isolation-enabled':'isolation-disabled',null,{component:mode});
   };
 }
-const renderingTrace={frames:[],sparring:[],longTasks:[],heap:[],camera:[],resources:[]};
+const renderingTrace={frames:[],sparring:[],longTasks:[],heap:[],camera:[],resources:[],puppetVisual:[]};
 let lastCameraTrace,lastCanvasSubmission;
 function runtimeResources(){
   return {...HandCam.resources(),roundTimers:deadlines.jobs.size,diagnosticRaf:Number(!!renderDiagnosticFrame),
@@ -5884,12 +5884,17 @@ function runtimeDiagnostics(){
 function configureCameraDiagnostics(camera,source){
   if(!camera)return;
   if(performanceDebug){
-    if(perfQuery.get('inference')==='worker')camera.trackerOptions={worker:true};
+    const mode=perfQuery.get('inference');
+    if(mode==='worker'||mode==='accelerated')camera.trackerOptions=mode==='accelerated'
+      ?{worker:true,hands:1,width:320}:{worker:true};
+    camera.interpolatePreview=mode==='accelerated';
     camera.preferredDelegate=perfQuery.get('delegate')==='cpu'?'CPU':undefined;
     camera.useAnimationFrame=perfQuery.get('scheduler')==='raf';
     camera.unsmoothedPreview=perfQuery.get('smoothing')==='off';
     camera.basicPreview=minimalRuntime||perfQuery.get('puppet')==='landmarks';
   }
+  camera.onVisualTiming=$('recognitionDiagnostics').checked
+    ?entry=>boundedSample(renderingTrace.puppetVisual,entry):null;
   if(poseComparison||$('recognitionDiagnostics').checked){
     camera.onTiming=(entry,sample)=>{
       if(poseComparison){
@@ -5970,6 +5975,8 @@ function recordRecognition(sample,reading,reason,accepted,acceptedAt,end,phase,s
     const timing=Number.isFinite(last)?last.toFixed(1)+' ms RAF':'–';
     const inference=Number.isFinite(frame.inferenceMs)?frame.inferenceMs.toFixed(1)+' ms inference':'–';
     $('recognitionReadout').textContent=[
+      (sample.asynchronous?'Worker':'Main thread')+' · '+shown(cam?.delegate)+
+        (cam?.workerFallback?' · Fallback: '+cam.workerFallback:''),
       phase+' · '+shown(round?.phase)+' · '+timing,
       fps+' camera FPS · '+inference,
       'Raw '+shown(frame.rawRps??frame.rawCount)+' · Stable '+shown(stabilised)+' · Accepted '+shown(accepted),
@@ -6029,7 +6036,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.3.01-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
+    const report=JSON.stringify({application:'0.3.02-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
       firstPaintMs:performance.getEntriesByName?.('first-contentful-paint')[0]?.startTime},
       recognition:recognitionFrames,rendering:renderingTrace,audio:audioDiagnostics()},null,2);
     try{

@@ -15,12 +15,12 @@ textarea{display:block;width:98%;height:12rem}
 [hidden]{display:none!important}
 </style>
 <h1>Tracking benchmark</h1>
-<p>Keep the same camera, lighting and distance. Select a configuration, then hold each reference pose steadily for several seconds. Video stays in this browser.</p>
-<label>Configuration <select id="config"></select></label>
-<button id="camera" type="button">Start camera</button>
+<p>Six passes use the same camera. Keep one hand visible at the same distance and in the same lighting. Each pass warms up, then prompts you to hold Rock, Paper and Scissors. Move only when the prompt changes.</p>
+<label>Requested delegate <select id="delegate"><option>GPU</option><option>CPU</option></select></label>
+<label>Newer-runtime comparison width <select id="new-width"><option value="320">320 px</option><option value="256">256 px</option><option value="0">Full input</option></select></label>
+<button id="camera" type="button">Start guided benchmark</button>
 <p id="status" role="status">Camera off</p>
 <div class="preview"><video id="video" playsinline muted></video><canvas id="overlay"></canvas></div>
-<label>Reference pose <select id="reference"><option value="">None</option><option value="rock">Rock</option><option value="paper">Paper</option><option value="scissors">Scissors</option></select></label>
 <pre id="report">Start camera to measure.</pre>
 <button id="record" type="button">Copy report</button>
 <textarea id="copy" readonly hidden aria-label="Diagnostic report"></textarea>

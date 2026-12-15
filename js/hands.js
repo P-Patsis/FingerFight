@@ -315,7 +315,8 @@ export class HandCam {
           const cost=this.timing.detect+this.timing.draw;
           const spacing=cost>40?65:cost>22?48:0;
           const changed=this.lastOverlayHands!==hands.length;
-          const paint=!layered||changed||hands.length>0&&now-(this.lastOverlayPaint??-Infinity)>=spacing;
+          const paint=!layered||changed||hands.length>0&&
+            (asynchronous&&this.interpolatePreview||now-(this.lastOverlayPaint??-Infinity)>=spacing);
           let previewRendered=layered;
           if(paint){
             this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
@@ -334,7 +335,9 @@ export class HandCam {
           const drawStart=performance.now();
           if(paint&&!this.skipOverlay){
             if(this.basicPreview)drawSkeleton(this.ctx,hands,v.videoWidth,v.videoHeight,3);
-            else s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds,trace);
+            else if(asynchronous&&this.interpolatePreview&&layered&&this.overlay.puppet){
+              s.renderPose=this.#followPreview(s,trace);
+            }else s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds,trace);
           }
           const t2 = performance.now();
           this.timing = { detect: this.timing.detect * 0.8 + inferenceMs * 0.2, draw: this.timing.draw * 0.8 + (t2 - t1) * 0.2 };
@@ -474,7 +477,54 @@ export class HandCam {
     this.video.classList?.toggle('feed-hidden', !v.startsWith('photo-'));   // Only explicitly selected photo views show camera pixels.
   }
 
-  #drawOverlay(hands, scores = [], count = 0, worlds = [], trace) {
+  #cancelPreviewMotion(){
+    if(this.previewMotionFrame!==undefined)globalThis.cancelAnimationFrame?.(this.previewMotionFrame);
+    this.previewMotionFrame=undefined;
+  }
+
+  #followPreview(sample,trace){
+    this.#cancelPreviewMotion();
+    const from=this.previewPose, target=sample.hands[0];
+    const side=sample.scores[0]?.side;
+    this.previewPose=target?{points:target,count:sample.count,gesture:sample.gesture,side}:null;
+    const draw=(points,entry)=>this.#drawOverlay(points?[points]:sample.hands,
+      sample.scores,sample.count,sample.worlds,entry,true);
+    const wrist=target?.[0], previousWrist=from?.points[0];
+    const canBlend=sample.hands.length===1&&from?.points.length===target.length&&
+      from.side===side&&from.count===sample.count&&from.gesture===sample.gesture&&
+      Math.hypot(previousWrist.x-wrist.x,previousWrist.y-wrist.y)<.12&&
+      this.timing.draw<12&&typeof globalThis.requestAnimationFrame==='function';
+    if(!canBlend)return draw(null,trace);
+    const runId=this.runId, generation=this.gen, started=performance.now();
+    const blend=amount=>target.map((point,index)=>{
+      const previous=from.points[index];
+      return {
+        x:previous.x+(point.x-previous.x)*amount,
+        y:previous.y+(point.y-previous.y)*amount,
+        z:Number.isFinite(previous.z)&&Number.isFinite(point.z)
+          ?previous.z+(point.z-previous.z)*amount:point.z,
+      };
+    });
+    const paint=stamp=>{
+      this.previewMotionFrame=undefined;
+      if(!this.running||this.runId!==runId||this.gen!==generation||globalThis.document?.hidden)return;
+      const amount=Math.min(1,.45+Math.max(0,stamp-started)/55);
+      this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
+      const points=amount===1?target:blend(amount);
+      this.previewPose={points,count:sample.count,gesture:sample.gesture,side};
+      draw(points);
+      if(amount<1)this.previewMotionFrame=requestAnimationFrame(paint);
+      else this.onVisualTiming?.({
+        kind:'puppet-transition',selectedMono:sample.capturedMono,
+        completedMono:performance.now(),
+      });
+    };
+    this.previewMotionFrame=requestAnimationFrame(paint);
+    this.previewPose={points:blend(.45),count:sample.count,gesture:sample.gesture,side};
+    return draw(this.previewPose.points,trace);
+  }
+
+  #drawOverlay(hands, scores = [], count = 0, worlds = [], trace, direct=false) {
     const w = this.canvas.width, h = this.canvas.height;
     if(!hands.length){this.particles.update(0,[]);this.hd=[];}
     if(!hands.length&&this.overlay.rec?.skin.id==='comic')this.comic.clear();
@@ -506,7 +556,7 @@ export class HandCam {
             if(!d.poseSide||d.sideFrames>=3)d.poseSide=side;
           }
           const target=renderLandmarks(hand,worlds[i]);
-          d.pose=this.unsmoothedPreview?target:smoothRenderHand(d.pose,target,dt,width);
+          d.pose=direct||this.unsmoothedPreview?target:smoothRenderHand(d.pose,target,dt,width);
           if(trace){
             trace.poseUpdatedMono=performance.now();
             trace.smoothingDistance=Math.max(trace.smoothingDistance??0,
@@ -565,6 +615,7 @@ export class HandCam {
   }
 
   setMatchPreview(enabled,layered=false){
+    this.#cancelPreviewMotion();this.previewPose=null;
     this.matchPreview=enabled;
     this.layeredMatchPreview=layered;
     this.lastOverlayPaint=undefined;this.lastOverlayHands=undefined;
@@ -572,6 +623,7 @@ export class HandCam {
   }
 
   pause() {
+    this.#cancelPreviewMotion();this.previewPose=null;
     this.canvas.classList?.remove?.('camera-composited');
     this.running = false;this.runId=(this.runId||0)+1;
     this.cancelScheduledFrame?.();this.cancelScheduledFrame=null;

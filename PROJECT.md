@@ -212,3 +212,7 @@ Staging serves `07afb73`. The signed comparison candidate is Android version cod
 The staging candidate records video-frame timing through MediaPipe, gesture acceptance and canvas submission, and provides an opt-in minimal match and local three-pane comparison. Physical latency attribution and acceptance remain open. See [HANDOFF.md](HANDOFF.md).
 
 The 0.3.00 browser candidate is deployed from `4995ddc`. Android version code 111 is verified and available in Downloads. The cross-platform performance gate is still open.
+
+## 0.3.02 guided tracking benchmark
+
+Staging exposes a guided six-pass comparison and opt-in one-hand inference at up to 320 px. See [HANDOFF.md](HANDOFF.md) for the physical benchmark and the candidate selection gate.
