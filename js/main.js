@@ -7000,7 +7000,7 @@ show('menu');
 if(isNative()&&!document.hidden)sfx.unlock();
 updateRejoin();
 // A reload (or the browser killing the tab) must not end a private match: pick the session up again by itself.
-const resumeSavedRoom=()=>{if(loadSession()&&!SIM&&!link&&!searching&&!joinPromptState&&!sharedRoom&&!sharedFriend&&!sharedTurn&&!notificationLink&&currentScreen==='menu')void $('rejoinBtn').onclick();};
+const resumeSavedRoom=()=>{if(!labGameplay&&loadSession()&&!SIM&&!link&&!searching&&!joinPromptState&&!sharedRoom&&!sharedFriend&&!sharedTurn&&!notificationLink&&currentScreen==='menu')void $('rejoinBtn').onclick();};
 if(isNative())globalThis.addEventListener?.('ff-native-resume-room',resumeSavedRoom,{once:true});
 else setTimeout(resumeSavedRoom,0);
 // keep the saved session fresh for as long as a private match lasts, so it only expires after the page has really been gone
@@ -7293,11 +7293,12 @@ if(labGameplay){
     $('recognitionDiagnostics').checked=true;
     $('recognitionDiagnostics').onchange({target:$('recognitionDiagnostics')});
     matchDiagnostics.length=0;
+    const audioStarted=Date.now();
     await $('computerBtn').onclick();
     settings=normalizeSettings({...settings,gameMode:mode});
     void $('startBtn').onclick();
     const deadline=performance.now()+45000;
-    while(performance.now()<deadline&&!game?.over&&currentScreen!=='over'&&!document.hidden)await wait(500);
+    while(performance.now()<deadline&&currentScreen!=='over'&&!document.hidden)await wait(500);
     const frames=renderingTrace.frames.map(frame=>frame.ms);
     const samples=renderingTrace.camera,first=samples[0],last=samples.at(-1);
     const span=last?.selectedMono-first?.selectedMono;
@@ -7320,12 +7321,16 @@ if(labGameplay){
       puppetP95:median(samples.map(f=>f.canvasSubmittedMono==null?null:f.canvasSubmittedMono-f.puppetStartMono),.95),
       sparringP95:median(renderingTrace.sparring.map(frame=>frame.ms),.95),
       rounds:round?.n??0,accepted:recognitionFrames.filter(frame=>frame.acceptedAt!==null).length,
-      menuMs:firstMenuReadyMs,gameplayMs:performance.now()-started,frames:frames.length,
+      menuMs:firstMenuReadyMs,firstPaintMs:performance.getEntriesByName?.('first-contentful-paint')[0]?.startTime,
+      announcements:matchDiagnostics.filter(event=>event.event==='announcement').length,
+      announcementP95:median(matchDiagnostics.filter(event=>event.event==='announcement').map(event=>event.offset),.95),
+      audioEvents:audioDiagnostics().filter(event=>event.at>=audioStarted).length,
+      results:Number(currentScreen==='over'),gameplayMs:performance.now()-started,frames:frames.length,
     };
     resetAll();
     Object.assign(metrics,HandCam.resources());
     delete metrics.inferenceLoops;delete metrics.canvasLoops;
-    state.report.runs.push({code:'GAME',requested:'worker',actual:execution,delegate:'GPU',actualDelegate:delegate,
+    state.report.runs.push({code:mode==='rps'?'GAME-R':'GAME-F',requested:'worker',actual:execution,delegate:'GPU',actualDelegate:delegate,
       status:!samples.length?'failed':execution!=='worker'||delegate!=='GPU'?'fallback':'ok',
       metrics:Object.fromEntries(Object.entries(metrics).filter(([,value])=>Number.isFinite(value)&&value>=0))});
     saveLab(state);
