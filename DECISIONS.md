@@ -735,3 +735,5 @@ Camera readiness uses a recent successful inference from the active decoded stre
 - 0.3.01 keeps the current match inference runtime as the default pending physical comparison. The staging worker receives only one transferable frame at a time and does not alter commitment timing. The benchmark scopes model, hand-count, delegate and resolution experiments away from normal matches.
 
 - 0.3.02 confines the one-hand 320 px match candidate to the accelerated staging URL. Pose interpolation is visual only. The guided run records actual delegate, fallback and recognition agreement alongside throughput.
+
+- 0.3.03 uses one staged benchmark session per device. The upload grant authorizes one aggregate report for up to 48 hours. Staging D1 stores at most 100 reports for up to 30 days, with expiry applied on ingestion or CLI access. Match diagnostics continue to distinguish inference, callback cadence, visual submission and actual input.

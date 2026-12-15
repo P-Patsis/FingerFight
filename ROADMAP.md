@@ -54,3 +54,7 @@ Run the physical tracking benchmark on desktop and Android for synchronous versu
 ### 0.3.02 guided comparison
 
 Run the guided benchmark with both requested delegates on Android and desktop. Verify the one-hand candidate against hand switching, accidental second hands, RPS, finger counts, late input and rematches. Select a default and build a signed APK after comparison. The P0 performance gate remains open.
+
+### 0.3.03 physical recovery gate
+
+Collect one consolidated report per device using the staging Performance Lab, retrieve via CLI and compare equivalent requests and actual delegates. Select a candidate after reviewing speed, tail latency, agreement, startup and real match behavior. Evaluate staggered and hybrid tracking only if the measured results justify additional complexity. Resume the release roadmap after physical performance acceptance.

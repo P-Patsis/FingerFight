@@ -216,3 +216,7 @@ The 0.3.00 browser candidate is deployed from `4995ddc`. Android version code 11
 ## 0.3.02 guided tracking benchmark
 
 Staging exposes a guided six-pass comparison and opt-in one-hand inference at up to 320 px. See [HANDOFF.md](HANDOFF.md) for the physical benchmark and the candidate selection gate.
+
+## 0.3.03 Performance Lab
+
+One browser and Android workflow compares tracking and runs local gameplay, then uploads an authorized aggregate report to staging. See [HANDOFF.md](HANDOFF.md) for owner and CLI steps.

@@ -126,3 +126,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.2.99 cross-platform performance acceptance remains open. Verify cold and warm camera start, RPS acceptance, frame pacing, round cue ordering and rematches on physical Android and a laptop browser.
 
 - 0.3.00 camera performance acceptance requires responsive desktop and Android gameplay, camera startup and rematch measurements, and same-session comparison of video, landmarks and puppet timing.
+
+- 0.3.03 desktop and Android performance acceptance requires physical Performance Lab reports, a measured candidate choice, and smooth real gameplay before closing the P0 gate.
