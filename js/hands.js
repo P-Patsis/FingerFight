@@ -328,7 +328,9 @@ export class HandCam {
           trace.deliveryCompleteMono=performance.now();
           this.onTiming?.(trace, s);
         }
+        return true;
       }
+      return false;
     };
     let bad=0;
     const fail=(stage,error,elapsed)=>{
@@ -365,7 +367,7 @@ export class HandCam {
       if(this.flipping||globalThis.document?.hidden){lastFrame=lastInference=now;}
       else{
         // Sample the video before treating delayed scheduling as a dead camera.
-        if(!this.pendingCpu)try{step(callbackMono,metadata);bad=0;}catch(error){
+        if(!this.pendingCpu)try{if(step(callbackMono,metadata))bad=0;}catch(error){
           if(!bad)this.diagnose('inference',error,now-lastInference);
           if(++bad>=MAX_BAD_FRAMES){fail('tracker-stopped',error,now-lastInference);return;}
         }
