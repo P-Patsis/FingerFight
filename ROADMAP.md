@@ -58,3 +58,7 @@ Run the guided benchmark with both requested delegates on Android and desktop. V
 ### 0.3.03 physical recovery gate
 
 Collect one consolidated report per device using the staging Performance Lab, retrieve via CLI and compare equivalent requests and actual delegates. Select a candidate after reviewing speed, tail latency, agreement, startup and real match behavior. Evaluate staggered and hybrid tracking only if the measured results justify additional complexity. Resume the release roadmap after physical performance acceptance.
+
+### 0.3.04 physical compatibility gate
+
+Desktop on hardware ANGLE has provisional acceptance. Keep Android WebView, Android and tablet browser, two-hand input, camera background recovery and private crossplay open. Use the lab's mobile GPU/CPU and staggered passes if gameplay exposes a remaining tracking bottleneck. Continue the release roadmap after those physical gates pass.

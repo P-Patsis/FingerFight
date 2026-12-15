@@ -1,3 +1,4 @@
+import {clearTrackingProfile,storeTrackingProfile} from './tracking-compat.js';
 import { CloakRenderer, CLOAK_SKINS } from './cloak.js';
 import { ComicMotion } from './handfx.js';
 import { PaintingFist } from './generated.js';
@@ -13,7 +14,7 @@ import { skinIdOf } from './skins.js';
 import { resolveLoadout, stackToWire, genWire, gen, rerollPainting } from './cosmetics.js';
 import { cleanColor, cleanSkelStyle } from './layers.js';
 import { ParticleSystem } from './particles.js';
-import { HandInference,inferenceWorkerCount } from './hand-inference.js';
+import { HandInference,StaggeredHandInference,inferenceWorkerCount } from './hand-inference.js';
 
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -89,11 +90,11 @@ export class HandCam {
     const model=MODEL;
     const hands=this.trackerOptions?.hands??2;
     const delegate=this.preferredDelegate??'GPU';
-    if(this.trackerOptions?.worker&&!this.workerFallback){
+    if(this.trackerOptions?.worker&&!this.workerDisabled){
       try{
         if(typeof globalThis.createImageBitmap!=='function'||typeof globalThis.OffscreenCanvas!=='function')
           throw Error('Transferable bitmaps or OffscreenCanvas unavailable');
-        this.inference=new HandInference();
+        this.inference=this.trackerOptions.secondary?new StaggeredHandInference(this.trackerOptions.secondary):new HandInference();
         const ready=await this.inference.load({module:base+'/vision_bundle.mjs',wasm:base+'/wasm',model,hands,delegate});
         this.delegate=ready.delegate;
         if(ready.gpuError)this.diagnose('gpu-fallback',Error(ready.gpuError));
@@ -102,6 +103,7 @@ export class HandCam {
         return;
       }catch(error){
         this.inference?.close();this.inference=null;
+        this.workerDisabled=true;
         this.workerFallback=error?.message??'Worker initialization failed';
         this.diagnose('worker-fallback',error);
       }
@@ -241,6 +243,7 @@ export class HandCam {
     this.lastTime=-1;
     this.samples = [];
     let lastFrame=performance.now(),lastInference=lastFrame;
+    let lastDelivered=-Infinity;
     let receivedFrame=false, inferred=false,streamGeneration=this.gen,lastPresentedFrames;
     const v=this.video;
     const videoCallbacks=!this.useAnimationFrame&&typeof v.requestVideoFrameCallback==='function'&&typeof v.cancelVideoFrameCallback==='function';
@@ -271,7 +274,7 @@ export class HandCam {
           videoWidth:v.videoWidth,videoHeight:v.videoHeight,
         }:null;
         if(Number.isFinite(metadata?.presentedFrames))lastPresentedFrames=metadata.presentedFrames;
-        const accept=(res,inferenceMs,t1,workerTiming)=>{
+        const accept=(res,inferenceMs,t1,workerTiming,pairedFrame)=>{
           if(!this.running||this.runId!==runId||streamGeneration!==this.gen)return;
           if(!inferred)this.diagnose('first-inference',null,inferenceMs);
           let hands = res.landmarks || [],worlds=res.worldLandmarks||[];
@@ -299,11 +302,18 @@ export class HandCam {
             }
           }
           if (this.debug) s.dbg = hands.map(lm => fingerDebug(lm, aspect));
+          const stalePhoto=this.samples.at(-5);
+          if(stalePhoto)stalePhoto.pairedFrame=null;
           this.samples.push(s);
           if (this.samples.length > SAMPLES) this.samples.shift();
           const asynchronous=workerTiming?.execution==='worker';
           s.streamGeneration=this.gen;
           s.asynchronous=asynchronous;
+          s.pairedFrame=pairedFrame;
+          if(this.compatibilityProfile&&!this.compatibilityConfirmed){
+            this.compatibilityConfirmed=true;
+            storeTrackingProfile(this.compatibilityProfile,asynchronous,this.delegate);
+          }
           if(trace)s.pipeline=trace;
           if(asynchronous){
             if(trace)trace.deliveryMono=performance.now();
@@ -321,7 +331,7 @@ export class HandCam {
           if(paint){
             this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
             if(layered)this.canvas.classList?.remove?.('camera-composited');
-            else if(this.matchPreview){
+            else if(this.matchPreview&&!this.hideLocalVideo){
               try{
                 this.ctx.drawImage(v,0,0,this.canvas.width,this.canvas.height);
                 this.canvas.classList?.add('camera-composited');
@@ -362,14 +372,23 @@ export class HandCam {
         if(this.inference){
           const frameGeneration=this.gen,client=this.inference,deliver=this.onFrame;
           const scope=this.observationScope?.();
-          void client.detect(v,t0,this.trackerOptions?.width).then(response=>{
+          void client.detect(v,t0,this.trackerOptions?.width,this.capturePairedFrame?.()?bitmap=>this.#pairFrame(bitmap):undefined).then(response=>{
             if(!response||this.inference!==client||this.gen!==frameGeneration||runId!==this.runId||
                this.onFrame!==deliver||this.observationScope?.()!==scope)return;
+            if(capturedMono<=lastDelivered)return;
+            lastDelivered=capturedMono;
             const {result,inferenceMs,bitmapMs,roundTripMs}=response;
-            accept(result,inferenceMs,performance.now(),{execution:'worker',bitmapMs,roundTripMs});
+            accept(result,inferenceMs,performance.now(),{execution:'worker',bitmapMs,roundTripMs},response.pairedFrame);
           }).catch(error=>{
             if(this.inference!==client)return;
-            this.workerFallback=error?.message??'Worker inference failed';
+            if(this.delegate==='GPU'&&!this.trackerOptions.secondary){
+              this.preferredDelegate='CPU';
+              this.workerFallback='GPU worker failed; retrying CPU worker';
+            }else{
+              this.workerDisabled=true;
+              this.workerFallback=error?.message??'CPU worker inference failed';
+            }
+            if(this.compatibilityProfile){clearTrackingProfile();this.compatibilityConfirmed=false;}
             this.diagnose('worker-fallback',error);
             this.invalidateTracker();
             if(this.running){
@@ -707,8 +726,11 @@ export class HandCam {
     const lm=points.length?points.map(hand=>hand.map(p=>[q(mirror?1-p.x/ar:p.x/ar),q(p.y)])):null;
     const photoMode = mode.startsWith('photo-');
     let photo='';
-    if(photoMode&&!best?.asynchronous&&hands.length&&(!sample||this.samples.at(-1)===sample&&now-sample.at<=180)&&(freshnessMs===undefined||recent.at(-1)?.has&&now-best.at<=180)){
-      try{photo=this.#photo(hands,states,mode,ar,skinIdOf(style.skin),style.stack,style.baseColor,style.skel,backs,style.skelStyle,nails,points,screenNormals,withNumbers);}
+    const paired=best?.pairedFrame;
+    if(photoMode&&hands.length&&(paired||!best?.asynchronous&&
+        (!sample||this.samples.at(-1)===sample&&now-sample.at<=180)&&
+        (freshnessMs===undefined||recent.at(-1)?.has&&now-best.at<=180))){
+      try{photo=this.#photo(hands,states,mode,ar,skinIdOf(style.skin),style.stack,style.baseColor,style.skel,backs,style.skelStyle,nails,points,screenNormals,withNumbers,paired);}
       catch(error){console.warn('[FingerFight] round photo unavailable',error?.name||'Error');}
     }
     // photo-based views without a photo (no hand) are shown as a cartoon by the receiver
@@ -716,7 +738,17 @@ export class HandCam {
     return { count, gesture, noHand, photo, view: mode, skin: skinIdOf(style.skin), ...genWire(skinIdOf(style.skin)), ...(style.skin === 'comic' && this.comic.snapshot().length ? { cb: this.comic.snapshot(mirror) } : {}), lay: stackToWire(style.stack), bc: cleanColor(style.baseColor), sk: cleanColor(style.skel) || undefined, ss: cleanSkelStyle(style.skelStyle) || undefined, bk: backs.some(x => x !== undefined) ? backs.map(x => (x === undefined ? null : x)) : undefined, hands: states, lm, ar, dz: depths.some(Boolean)?depths:undefined, nv:nails.some(Boolean)?nails:undefined, pd:renderDepth.some(Boolean)?renderDepth:undefined, nf:screenNormals.some(Boolean)?screenNormals.map(frame=>frame?.map(n=>n&&[n.x,n.y,n.z].map(v=>Math.round(v*100)))??null):undefined };
   }
 
-  #photo(hands, states, mode, ar, skinId, stack, baseColor, skel = null, backs = [], skelStyle = null, nails = null, points = null, normals = null, withNumbers=true) {
+  #pairFrame(bitmap){
+    try{
+      const canvas=document.createElement('canvas');
+      canvas.width=PHOTO_WIDTH;
+      canvas.height=Math.round(PHOTO_WIDTH*bitmap.height/bitmap.width);
+      canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+      return canvas;
+    }catch{return null;}
+  }
+
+  #photo(hands, states, mode, ar, skinId, stack, baseColor, skel = null, backs = [], skelStyle = null, nails = null, points = null, normals = null, withNumbers=true, paired=null) {
     const v = this.video;
     if (!v.videoWidth) return '';
     const w = PHOTO_WIDTH, h = Math.round((w * v.videoHeight) / v.videoWidth);
@@ -726,7 +758,7 @@ export class HandCam {
     const mirror = this.facing === 'user';
     ctx.save();
     if (mirror) { ctx.translate(w, 0); ctx.scale(-1, 1); }
-    ctx.drawImage(v, 0, 0, w, h);
+    ctx.drawImage(paired??v, 0, 0, w, h);
     if (mode === 'photo-skeleton') drawSkeleton(ctx, hands, w, h, 2, skel, skelStyle);
     ctx.restore();
     if (mode === 'photo-puppet') {                // the puppet sets its own transform, so the mirroring is done on the points

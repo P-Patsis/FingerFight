@@ -128,3 +128,5 @@ verification. Multiplayer, crossplay and privacy gates remain open.
 - 0.3.00 camera performance acceptance requires responsive desktop and Android gameplay, camera startup and rematch measurements, and same-session comparison of video, landmarks and puppet timing.
 
 - 0.3.03 desktop and Android performance acceptance requires physical Performance Lab reports, a measured candidate choice, and smooth real gameplay before closing the P0 gate.
+
+- 0.3.04 desktop hardware gameplay provisionally accepted on GTX 1050 Ti. Android WebView and mobile browser camera, consent, two-hand recognition and private crossplay still require owner verification.

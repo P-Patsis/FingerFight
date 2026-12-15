@@ -220,3 +220,7 @@ Staging exposes a guided six-pass comparison and opt-in one-hand inference at up
 ## 0.3.03 Performance Lab
 
 One browser and Android workflow compares tracking and runs local gameplay, then uploads an authorized aggregate report to staging. See [HANDOFF.md](HANDOFF.md) for owner and CLI steps.
+
+## 0.3.04 device compatibility
+
+Staging has local compatibility selection, two-hand tracking and explicit private reveal consent. The owner provisionally accepted desktop gameplay on hardware-backed ANGLE. Mobile and private crossplay acceptance remain open.

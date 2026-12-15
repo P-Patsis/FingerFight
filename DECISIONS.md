@@ -737,3 +737,6 @@ Camera readiness uses a recent successful inference from the active decoded stre
 - 0.3.02 confines the one-hand 320 px match candidate to the accelerated staging URL. Pose interpolation is visual only. The guided run records actual delegate, fallback and recognition agreement alongside throughput.
 
 - 0.3.03 uses one staged benchmark session per device. The upload grant authorizes one aggregate report for up to 48 hours. Staging D1 stores at most 100 reports for up to 30 days, with expiry applied on ingestion or CLI access. Match diagnostics continue to distinguish inference, callback cadence, visual submission and actual input.
+
+- 0.3.04 staging permits encrypted private reveal photos only through the existing authenticated, accepted-friend match path with explicit player consent. A private room code alone grants no photo access. CPU reveal photos are local and temporary. Random and turn-based remain photo-free.
+- Desktop GTX 1050 Ti with default hardware ANGLE is provisionally accepted by the owner. Mobile uses a provisional two-hand single tracker while awaiting physical comparisons.

@@ -2998,3 +2998,5 @@ body.perf-off-scenery:has(#game:not([hidden])) #scenery > :not(.painted-frame) {
 #game #camBox.camera-compare canvas.immediate-landmarks,
 .gesture-practice-preview.camera-compare canvas.immediate-landmarks {left:33.333%;}
 .perf-minimal #game :is(.fighter.idle,.fighter.idle *) {animation:none;}
+
+#game #camBox.local-puppet-only video {opacity:0;}

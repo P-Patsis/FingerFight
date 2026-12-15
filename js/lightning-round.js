@@ -22,6 +22,28 @@ export function lightningBefore(settings) {
   return 3;
 }
 
+// Keep the previously established hand when a second appears. Ambiguous matches
+// retain the existing classifier rejection instead of switching the committed hand.
+export function selectTrackedRpsHand(sample,state){
+  const hands=sample.hands??[],wrist=hand=>hand?.[0];
+  if(hands.length===1&&wrist(hands[0])){
+    const point=wrist(hands[0]);
+    state.activeHand={x:point.x,y:point.y,side:sample.scores?.[0]?.side};
+    return sample;
+  }
+  if(hands.length!==2||!state.activeHand)return sample;
+  const last=state.activeHand;
+  const candidates=hands.map((hand,index)=>{
+    const point=wrist(hand),side=sample.scores?.[index]?.side;
+    const distance=point&&(!last.side||!side||last.side===side)?Math.hypot(last.x-point.x,last.y-point.y):Infinity;
+    return {hand,point,side,distance};
+  }).sort((a,b)=>a.distance-b.distance);
+  const [first,second]=candidates;
+  if(first.distance>.18||second.distance-first.distance<.06)return sample;
+  state.activeHand={x:first.point.x,y:first.point.y,side:first.side};
+  return {...sample,hands:[first.hand]};
+}
+
 export function readRps(sample,aspect=1) {
   const reject=reason=>({value:null,confidence:0,reason});
   if(!sample?.has||!sample.hands?.length)return reject('no-hand');

@@ -1,3 +1,5 @@
+import {selectTrackedRpsHand} from './lightning-round.js';
+import {trackingProfile} from './tracking-compat.js';
 import {labState,saveLab,uploadLab} from './performance-report.js';
 import {map as arcadeCalls, styles as arcadeStyles} from './announcements/registry.mjs';
 import {announcementTiming, roundAnnouncementPlan, rpsCalls, guessAnnouncement, signatureAnnouncement, LIGHTNING_TITLE_MS, FINAL_STRIKE_INTRO_MS, KNOCKOUT_TITLE_MS, OUTCOME_TITLE_MS} from './announcements/gameplay.mjs';
@@ -757,7 +759,12 @@ $('overCustomise').onclick=openHandEditor;
 $('overFighter').onclick=()=>openLobbyPanel('fighter','overFighter');
 renderWho();
 const service=new Service(API_URL);
+let photoConsentRoom=null,photoConsent=false;
 const readPhotoPreferences = () => {
+  if(STAGING){
+    const enabled=matchKind==='private'&&!!link&&photoConsentRoom===link&&photoConsent;
+    return {share:enabled,receive:enabled,explained:enabled};
+  }
   const account=service.user?.registered&&service.user.id;
   const key=account&&'ff-photo-preferences:'+account;
   try{return {...{share:false,receive:false,explained:false},...(key?JSON.parse(store.get(key)||'{}'):{})};}
@@ -778,6 +785,8 @@ const privacy=new MatchPrivacy({
     }
     $('snapshotStatus').textContent=privacy.allowed('allowShare')?'Sharing snapshots · click to stop':privacy.allowed('allowReceive')?'Receiving snapshots · click to stop':'';
     $('snapshotStatus').hidden=!$('snapshotStatus').textContent;
+    $('resultsStopReceiving').hidden=STAGING;
+    $('resultsStopSharing').textContent=STAGING?'Stop private reveal photos':'Stop sharing';
     $('resultSnapshotSettings').hidden=!privacy.allowed('allowShare')&&!privacy.allowed('allowReceive');
     applyOverlay();
   }
@@ -790,6 +799,14 @@ function preparePhotoSession(){
 function updatePhotoPreferences(key,value){
   const account=service.user?.registered&&service.user.id;
   if(!account)return false;
+  if(STAGING){
+    if(matchKind!=='private'||!link)return false;
+    if(value&&!globalThis.confirm?.('Allow encrypted round reveal photos with your invited opponent if they also agree? Photos may show your face or surroundings.'))return false;
+    photoConsentRoom=link;photoConsent=value;
+    if(privacy.session?.account===account)privacy.update({share:value,receive:value});
+    renderStyle();
+    return true;
+  }
   const prefs=readPhotoPreferences();
   if(key==='share'&&value&&!prefs.explained){
     if(!globalThis.confirm?.('Your friend may see snapshots from your camera, including your face and surroundings, during round reveals.'))return false;
@@ -2336,6 +2353,9 @@ const applyOverlay=()=>{
     cam?.setOverlay?.(effectiveStyle().mode.startsWith('photo-')?'photo-puppet':'puppet','cartoon',[]);
     return;
   }
+  const conceal=matchKind==='computer'&&!tryOn.on&&!style.mode.startsWith('photo-');
+  $('camBox').classList.toggle('local-puppet-only',conceal);
+  if(cam)cam.hideLocalVideo=conceal;
   const load=storePreviewVisible()?storePreviewLoadout():handPreviewLoadout();cam?.setOverlay?.(tryOn.on?(previewScreen()?style.mode:tryOnView()):effectiveStyle().mode,load.base,load.stack,load.baseColor,style.skel,style.skelStyle,!me||matchKind==='computer'||privacy.allowed('allowShare'));};   // a try-on shows the puppet alone on a dark background, or over my own live picture when Photo is on (preview only, never sent)
 
 $('randomPuppet').onclick=()=>{
@@ -2442,7 +2462,9 @@ function renderStyle() {
     b.classList.toggle('sel', b.dataset.mode === selected);
   }
   const photoSettings=!random&&matchKind!=='computer'&&!!service.user?.registered;
-  $('photoRow').hidden=$('photoShareRow').hidden=!photoSettings;
+  $('photoRow').hidden=STAGING||!photoSettings;
+  $('photoShareRow').hidden=!photoSettings||STAGING&&matchKind!=='private';
+  $('photoShareLabel').textContent=STAGING?'Allow private round reveal photos':'Share my camera snapshots with friends';
   $('photoBtn').textContent=prefs.receive?'On':'Off';
   $('photoBtn').classList.toggle('on',prefs.receive);
   $('photoShareBtn').textContent=prefs.share?'On':'Off';
@@ -2822,6 +2844,8 @@ $('gameMenuBtn').onclick=()=>{
   quickEmotes.close();
   $('gameReport').hidden=!reportAvailable();
   $('gamePhotoSettings').hidden=matchKind!=='private'||!service.user?.registered;
+  $('gameStopReceiving').hidden=STAGING;
+  $('gameStopSharing').textContent=STAGING?'Stop private reveal photos':'Stop sharing snapshots';
   $('gameReconnect').hidden=!link||link.closed;
   $('practicePause').hidden=matchKind!=='computer';
   setGameMenu($('gameMenu').hidden);
@@ -4816,7 +4840,7 @@ function trackLightning(sample){
   rps.lastObservedAt=at;
   const stats=rps.metrics??={frames:0,hands:0,recognized:0,rejected:0,maxLatencyMs:0,totalLatencyMs:0,reasons:{}};
   const readStart=sample.pipeline?performance.now():0;
-  const read=sample.synthetic?{value:sample.synthetic,confidence:1}:readRps(sample,cam.video?.videoWidth/cam.video?.videoHeight||1);
+  const read=sample.synthetic?{value:sample.synthetic,confidence:1}:readRps(selectTrackedRpsHand(sample,rps),cam.video?.videoWidth/cam.video?.videoHeight||1);
   if(sample.pipeline)sample.pipeline.rpsClassifiedMono=performance.now();
   const latency=Math.max(0,Date.now()-at);
   stats.frames++;
@@ -5721,7 +5745,14 @@ function hookCamera() {
 }
 
 function observeCamera(camera,source='match'){
+  if(STAGING&&!camera.compatibilityProfile){
+    camera.compatibilityProfile=trackingProfile({mobile:isNative()||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)});
+    camera.trackerOptions=camera.compatibilityProfile;
+    camera.preferredDelegate=camera.compatibilityProfile.delegate;
+  }
   configureCameraDiagnostics(camera,source);
+  camera.capturePairedFrame=()=>inGame&&!labGameplay&&round?.phase==='guess'&&cam===camera&&
+    (matchKind==='computer'&&style.mode.startsWith('photo-')||matchKind==='private'&&privacy.allowed('allowShare'));
   camera.observationScope=source==='match'?()=>round?.ticket??round:null;
   camera.onDiagnostic=details=>matchTrace('camera-pipeline',null,details);
 }
@@ -5888,9 +5919,9 @@ function configureCameraDiagnostics(camera,source){
   if(performanceDebug){
     const mode=perfQuery.get('inference');
     if(mode==='worker'||mode==='accelerated')camera.trackerOptions=mode==='accelerated'
-      ?{worker:true,hands:1,width:320}:{worker:true};
+      ?{worker:true,hands:2,width:320}:{worker:true,hands:2};
     camera.interpolatePreview=mode==='accelerated';
-    camera.preferredDelegate=perfQuery.get('delegate')==='cpu'?'CPU':undefined;
+    camera.preferredDelegate=perfQuery.get('delegate')==='cpu'?'CPU':camera.preferredDelegate;
     camera.useAnimationFrame=perfQuery.get('scheduler')==='raf';
     camera.unsmoothedPreview=perfQuery.get('smoothing')==='off';
     camera.basicPreview=minimalRuntime||perfQuery.get('puppet')==='landmarks';
@@ -6038,7 +6069,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.3.03-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
+    const report=JSON.stringify({application:'0.3.04-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
       firstPaintMs:performance.getEntriesByName?.('first-contentful-paint')[0]?.startTime},
       recognition:recognitionFrames,rendering:renderingTrace,audio:audioDiagnostics()},null,2);
     try{
@@ -7341,7 +7372,7 @@ if(labGameplay){
       if(!document.hidden)await run('rps');
     }finally{
       state.gamePending=false;state.finished=true;saveLab(state);
-      location.replace('tracking-preview/');
+      location.replace('tracking-preview/index.html');
     }
   },1000);
 }

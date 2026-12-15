@@ -20,7 +20,7 @@ export class HandInference {
 
   get busy(){return !!(this.creating||this.pending);}
 
-  async detect(video,stamp,width){
+  async detect(video,stamp,width,captureFrame){
     if(this.closed)throw Error('Inference worker closed');
     if(this.busy)return null;
     this.creating=true;
@@ -32,11 +32,12 @@ export class HandInference {
         : undefined;
       frame=await createImageBitmap(video,options);
       if(this.closed)return null;
+      const pairedFrame=captureFrame?.(frame);
       const bitmapMs=performance.now()-start,posted=performance.now();
       const pending=this.request({frame,stamp},[frame],5000);
       frame=null;
       const response=await pending;
-      return {...response,bitmapMs,roundTripMs:performance.now()-posted};
+      return {...response,pairedFrame,bitmapMs,roundTripMs:performance.now()-posted};
     }finally{
       frame?.close();
       this.creating=false;
@@ -68,4 +69,37 @@ export class HandInference {
     this.worker.terminate();
     this.pending?.finish(null,error);
   }
+}
+
+// Performance Lab only. Each worker has one slot and consumes its own video stream of observations.
+export class StaggeredHandInference {
+  constructor(secondary){
+    this.secondary=secondary;
+    this.clients=[new HandInference()];
+    try{this.clients.push(new HandInference());}
+    catch(error){this.close();throw error;}
+    this.next=0;
+  }
+  get busy(){return this.clients.every(client=>client.busy);}
+  get closed(){return this.clients.some(client=>client.closed);}
+  async load(config){
+    const ready=await Promise.all(this.clients.map((client,index)=>client.load({
+      ...config,delegate:index===0?config.delegate:this.secondary,
+    })));
+    return {
+      delegate:ready[0].delegate===ready[1].delegate?ready[0].delegate:'CPU+GPU',
+      gpuError:ready.find(item=>item.gpuError)?.gpuError,
+    };
+  }
+  detect(video,stamp,width,captureFrame){
+    for(let offset=0;offset<this.clients.length;offset++){
+      const index=(this.next+offset)%this.clients.length;
+      if(!this.clients[index].busy){
+        this.next=(index+1)%this.clients.length;
+        return this.clients[index].detect(video,stamp,width,captureFrame);
+      }
+    }
+    return Promise.resolve(null);
+  }
+  close(){for(const client of this.clients)client.close();}
 }

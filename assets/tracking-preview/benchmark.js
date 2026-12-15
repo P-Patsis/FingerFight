@@ -26,6 +26,8 @@ const configs=[
   ['B05',true,1,256,'0.10.14','GPU'],
   ['B06',true,1,320,'0.10.32','GPU'],
   ['B04',true,1,320,'0.10.14','CPU'],
+  ['B12',true,2,320,'0.10.14','GPU'],
+  ['B12',true,2,320,'0.10.14','CPU'],
 ].map(([name,worker,hands,width,runtime,delegate])=>({name,worker,hands,width,runtime,delegate}));
 function aggregate(run){
   const labelled=Object.values(run.agreement);
@@ -40,7 +42,7 @@ function aggregate(run){
   };
   const requested=run.requested.worker?'worker':'sync';
   const status=run.issue==='offline'?'unsupported':run.issue||!run.frameCount?'failed':
-    run.workerFallback||run.execution!==requested||run.actualDelegate!==run.requested.delegate?'fallback':'ok';
+    run.workerFallback||run.execution!==requested||run.actualDelegate!==(run.requested.secondary&&run.requested.secondary!==run.requested.delegate?'CPU+GPU':run.requested.delegate)?'fallback':'ok';
   return {code:run.requested.name,requested,actual:run.execution,delegate:run.requested.delegate,
     actualDelegate:run.actualDelegate,status,metrics:Object.fromEntries(Object.entries(metrics).filter(([,v])=>Number.isFinite(v)&&v>=0))};
 }
@@ -84,7 +86,7 @@ async function measure(config,owner){
   $('status').textContent=config.name+' · Loading model';
   camera.pause();
   camera.invalidateTracker();
-  camera.workerFallback=null;
+  camera.workerFallback=null;camera.workerDisabled=false;
   camera.delegate=null;
   camera.trackerOptions=config;
   camera.preferredDelegate=config.delegate;
@@ -175,7 +177,12 @@ async function start(){
     if(session!==owner)return;
     if(error)throw Error(error);
     state.report.cameraMs=streamReadyMs;
-    for(const config of configs){
+    const mobile=platform==='android'||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+    const passes=mobile?[...configs,
+      {name:'B07',worker:true,hands:2,width:320,runtime:'0.10.14',delegate:'GPU',secondary:'GPU'},
+      {name:'B08',worker:true,hands:2,width:320,runtime:'0.10.14',delegate:'GPU',secondary:'CPU'},
+    ]:configs;
+    for(const config of passes){
       const report=config.runtime==='0.10.32'&&!navigator.onLine
         ?{requested:config,actualDelegate:null,execution:null,issue:'offline',agreement:{},frameCount:0}
         :await measure(config,owner);
