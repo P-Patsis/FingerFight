@@ -2,7 +2,7 @@
 //  - this site's files: network first (so an update arrives at once), the cached copy when offline
 //  - the hand-tracking library and model (big, versioned URLs): cache first, so they download only once
 // Match traffic is WebRTC, which a service worker never sees.
-const VERSION = 'ff-8d238c00';
+const VERSION = 'ff-f005a56a';
 const HEAVY_CACHE = 'ff-heavy';           // the 17 MB hand model lives in its own cache, so a site update never makes it download again
 const SHELL = [
   'assets/audio/announcements/slash-block.ogg',

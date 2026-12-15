@@ -352,13 +352,15 @@ export class HandCam {
       if(!this.running||this.runId!==runId)return;
       const ticket=++scheduled;
       const next=(stamp,metadata)=>{if(ticket===scheduled)loop(stamp,metadata);};
-      if(this.pendingCpu||bad){
-        this.frameTimer=setTimeout(()=>next(performance.now()),this.backoffMs);
-      }else if(videoCallbacks){
-        this.frameCallback=v.requestVideoFrameCallback(next);
-        // A paused or stalled video may never deliver its callback.
-        this.frameTimer=setTimeout(()=>next(performance.now()),350);
-      }else this.animationCallback=requestAnimationFrame(next);
+      const arm=()=>{
+        if(videoCallbacks){
+          this.frameCallback=v.requestVideoFrameCallback(next);
+          // A paused or stalled video may never deliver its callback.
+          this.frameTimer=setTimeout(()=>next(performance.now()),350);
+        }else this.animationCallback=requestAnimationFrame(next);
+      };
+      if(this.pendingCpu||bad)this.frameTimer=setTimeout(arm,this.backoffMs);
+      else arm();
     };
     const loop=(callbackMono=performance.now(),metadata)=>{
       if(!this.running||this.runId!==runId)return;
