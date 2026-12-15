@@ -314,6 +314,10 @@ export class HandCam {
             this.compatibilityConfirmed=true;
             storeTrackingProfile(this.compatibilityProfile,asynchronous,this.delegate);
           }
+          if(this.compatibilityProfile){
+            this.slowInference=inferenceMs>100?(this.slowInference??0)+1:0;
+            if(this.slowInference===30)clearTrackingProfile();
+          }
           if(trace)s.pipeline=trace;
           if(asynchronous){
             if(trace)trace.deliveryMono=performance.now();
@@ -429,6 +433,10 @@ export class HandCam {
     let bad=0;
     const fail=(stage,error,elapsed)=>{
       this.diagnose(stage,error,elapsed);
+      if(this.compatibilityProfile&&stage!=='frame-stall'){
+        clearTrackingProfile();
+        this.compatibilityConfirmed=false;
+      }
       this.pause();
       if(stage==='frame-stall')this.stopCamera();
       else if(!this.pendingCpu)this.invalidateTracker();
@@ -763,8 +771,9 @@ export class HandCam {
     ctx.restore();
     if (mode === 'photo-puppet') {                // the puppet sets its own transform, so the mirroring is done on the points
       const rec = resolveLoadout(skinId, stack, baseColor);
-      if (CLOAK_SKINS.includes(skinId)) this.cloak.draw(ctx, w, h, mirror);
-      this.#drawStyled(ctx,points.map(hand=>hand.map(p=>({x:(mirror?w-p.x*h:p.x*h),y:p.y*h,z:Number.isFinite(p.z)?p.z*h:undefined}))),rec,backs,null,true,nails,normals);
+      const useCloak=!paired&&CLOAK_SKINS.includes(skinId);
+      if(useCloak)this.cloak.draw(ctx,w,h,mirror);
+      this.#drawStyled(ctx,points.map(hand=>hand.map(p=>({x:(mirror?w-p.x*h:p.x*h),y:p.y*h,z:Number.isFinite(p.z)?p.z*h:undefined}))),rec,backs,null,!paired,nails,normals);
       if (skinId === 'comic') this.comic.draw(ctx, w, h, { mirrorPositions: mirror });
     }
     const tips = [];

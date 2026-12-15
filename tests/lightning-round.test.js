@@ -148,3 +148,16 @@ test('standalone RPS beats follow every configured timer and Shoot is exactly th
     assert.equal(standaloneRpsBeat(-50,duration),3);
   }
 });
+
+test('RPS keeps an established hand when an incidental hand appears',async()=>{
+ const {selectTrackedRpsHand}=await import('../js/lightning-round.js');
+ const state={};
+ const left=[{x:.24,y:.5}],right=[{x:.78,y:.5}];
+ const single={hands:[left],scores:[{side:'Left'}]};
+ const both={hands:[right,left],scores:[{side:'Right'},{side:'Left'}]};
+ assert.equal(selectTrackedRpsHand(both,state),both);
+ assert.equal(selectTrackedRpsHand(single,state),single);
+ assert.deepEqual(selectTrackedRpsHand(both,state).hands,[left]);
+ const ambiguous={hands:[[{x:.25,y:.5}],[{x:.26,y:.5}]]};
+ assert.equal(selectTrackedRpsHand(ambiguous,state),ambiguous);
+});

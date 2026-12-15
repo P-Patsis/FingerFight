@@ -2356,7 +2356,7 @@ const applyOverlay=()=>{
   const conceal=matchKind==='computer'&&!tryOn.on&&!style.mode.startsWith('photo-');
   $('camBox').classList.toggle('local-puppet-only',conceal);
   if(cam)cam.hideLocalVideo=conceal;
-  const load=storePreviewVisible()?storePreviewLoadout():handPreviewLoadout();cam?.setOverlay?.(tryOn.on?(previewScreen()?style.mode:tryOnView()):effectiveStyle().mode,load.base,load.stack,load.baseColor,style.skel,style.skelStyle,!me||matchKind==='computer'||privacy.allowed('allowShare'));};   // a try-on shows the puppet alone on a dark background, or over my own live picture when Photo is on (preview only, never sent)
+  const load=storePreviewVisible()?storePreviewLoadout():handPreviewLoadout();cam?.setOverlay?.(tryOn.on?(previewScreen()?style.mode:tryOnView()):effectiveStyle().mode,load.base,load.stack,load.baseColor,style.skel,style.skelStyle,!conceal&&(!me||matchKind==='computer'||privacy.allowed('allowShare')));};   // a try-on shows the puppet alone on a dark background, or over my own live picture when Photo is on (preview only, never sent)
 
 $('randomPuppet').onclick=()=>{
   if(favouriteHandsOnly){
@@ -7155,7 +7155,7 @@ $('gesturePractice').onclick=async()=>{
     }
     const aspect=video.videoWidth/video.videoHeight||1;
     const reading=readRps(sample,aspect);
-    const candidate=modes.value==='rps'?reading:{value:normalCandidate(sample,0,5)};
+    const candidate=modes.value==='rps'?reading:{value:normalCandidate(sample,0,10)};
     const now=performance.now();
     if(now<=deadline+RPS_SETTLE_MS&&sample.capturedMono<deadline){
       const confirmed=modes.value==='rps'?confirmRpsChange(accepted?.value,pendingRead,reading,sample.capturedMono):candidate;
