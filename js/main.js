@@ -5720,6 +5720,7 @@ function hookCamera() {
 
 function observeCamera(camera,source='match'){
   configureCameraDiagnostics(camera,source);
+  camera.observationScope=source==='match'?()=>round?.ticket??round:null;
   camera.onDiagnostic=details=>matchTrace('camera-pipeline',null,details);
 }
 function setCameraInterrupted(message='Hand tracking interrupted.'){

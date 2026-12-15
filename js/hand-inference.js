@@ -21,7 +21,8 @@ export class HandInference {
   get busy(){return !!(this.creating||this.pending);}
 
   async detect(video,stamp,width){
-    if(this.busy||this.closed)return null;
+    if(this.closed)throw Error('Inference worker closed');
+    if(this.busy)return null;
     this.creating=true;
     let frame;
     const start=performance.now();

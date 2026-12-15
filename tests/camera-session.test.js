@@ -98,11 +98,12 @@ test('video callbacks skip obsolete frames, ignore duplicates and cancel on paus
 test('worker results keep selection time and discard stale camera and round callbacks',async()=>{
  const browser=installBrowser('?');
  const video=browser.byId.get('video'),canvas=browser.byId.get('overlayCanvas');
- let frameCallback,resolveFrame,requests=0,deliveries=0;
+ let frameCallback,resolveFrame,requests=0,deliveries=0,ticket='round-1';
  video.requestVideoFrameCallback=callback=>{frameCallback=callback;return 1;};
  video.cancelVideoFrameCallback=()=>{};
  Object.assign(video,{readyState:4,videoWidth:640,videoHeight:480,currentTime:0});
  const camera=new HandCam(video,canvas);
+ camera.observationScope=()=>ticket;
  camera.inference={busy:false,detect(){
    requests++;this.busy=true;
    return new Promise(resolve=>{resolveFrame=()=>{
@@ -123,8 +124,9 @@ test('worker results keep selection time and discard stale camera and round call
    resolveFrame();await Promise.resolve();
    assert.equal(deliveries,1);
    emit(3);
-   camera.onFrame=()=>assert.fail('result from an obsolete round');
+   ticket='round-2';
    resolveFrame();await Promise.resolve();
+   assert.equal(deliveries,1,'result from an obsolete round ticket is dropped');
    emit(4);camera.pause();camera.run();
    resolveFrame();await Promise.resolve();
    assert.equal(deliveries,1);

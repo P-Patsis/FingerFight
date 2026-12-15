@@ -358,8 +358,10 @@ export class HandCam {
         };
         if(this.inference){
           const frameGeneration=this.gen,client=this.inference,deliver=this.onFrame;
+          const scope=this.observationScope?.();
           void client.detect(v,t0,this.trackerOptions?.width).then(response=>{
-            if(!response||this.inference!==client||this.gen!==frameGeneration||runId!==this.runId||this.onFrame!==deliver)return;
+            if(!response||this.inference!==client||this.gen!==frameGeneration||runId!==this.runId||
+               this.onFrame!==deliver||this.observationScope?.()!==scope)return;
             const {result,inferenceMs,bitmapMs,roundTripMs}=response;
             accept(result,inferenceMs,performance.now(),{execution:'worker',bitmapMs,roundTripMs});
           }).catch(error=>{
@@ -367,12 +369,12 @@ export class HandCam {
             this.workerFallback=error?.message??'Worker inference failed';
             this.diagnose('worker-fallback',error);
             this.invalidateTracker();
-            if(this.running&&runId===this.runId){
+            if(this.running){
               this.pause();
-              const pausedRun=this.runId;
+              const pausedRun=this.runId,recoveryGeneration=this.gen;
               void this.load().then(()=>{
-                if(this.runId===pausedRun&&this.gen===frameGeneration&&this.cameraOn)this.run({startupMs});
-              }).catch(()=>this.onFailure?.('tracker-load'));
+                if(this.runId===pausedRun&&this.gen===recoveryGeneration&&this.cameraOn)this.run({startupMs});
+              }).catch(()=>{if(this.runId===pausedRun)this.onFailure?.('tracker-load');});
             }
           });
           return true;
