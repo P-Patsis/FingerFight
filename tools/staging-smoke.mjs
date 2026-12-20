@@ -27,7 +27,7 @@ async function player(name){
   tokens.add(user.token);
   return user;
 }
-const releaseVersion=/\d+\.\d+\.\d+-prototype/;
+const releaseVersion=/\d+\.\d+\.\d+(?:[a-z]|-prototype)/;
 const source=await readFile(new URL('../index.html',import.meta.url),'utf8');
 const expectedVersion=source.match(releaseVersion)?.[0];
 assert.ok(expectedVersion,'The application source must declare its release version');
