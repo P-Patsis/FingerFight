@@ -14,7 +14,7 @@ export function validateLabReport(report){
     shape(report,[...keys,'assetRevision','variant'])&&/^[0-9a-f]{64}$/.test(report.assetRevision)&&
     (report.platform==='desktop'?report.variant==='web':['android-standard','android-native'].includes(report.variant)))&&
     /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(report.id)&&
-    /^\d\.\d\.\d{2}$/.test(report.version)&&/^[0-9a-f]{7,40}$/.test(report.source)&&
+    /^\d\.\d\.\d{2}$/.test(report.version)&&(legacy?/^[0-9a-f]{7,40}$/:/^[0-9a-f]{40}$/).test(report.source)&&
     ['android','desktop'].includes(report.platform)&&(report.cameraMs===null||
     Number.isFinite(report.cameraMs)&&report.cameraMs>=0&&report.cameraMs<=600000)&&
     Array.isArray(report.runs)&&report.runs.length>0&&report.runs.length<=(legacy?14:20)&&report.runs.every(run=>

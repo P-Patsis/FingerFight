@@ -14,3 +14,13 @@ test('performance report accepts compact aggregates and rejects private data or 
   sample.runs[0].metrics.fps=Infinity;
   assert.equal(validateLabReport(sample),false);
 });
+
+test('versioned isolation reports require an asset digest and a matching APK variant',()=>{
+  const current={...report(),schema:2,version:'0.3.07',source:'a'.repeat(40),assetRevision:'b'.repeat(64),variant:'android-native'};
+  current.runs[0].code='ISO-F';
+  current.runs[0].metrics.durationMs=15002;
+  assert.equal(validateLabReport(current),true);
+  assert.equal(validateLabReport({...current,assetRevision:'0000000'}),false);
+  assert.equal(validateLabReport({...current,variant:'web'}),false);
+  assert.equal(validateLabReport({...current,source:'0000000'}),false);
+});

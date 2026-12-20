@@ -71,7 +71,7 @@ test('arcade effects and existing voices share the game mixer and cancel togethe
   }
   globalThis.window={AudioContext:FixtureAudio};
   const {readFile}=await import('node:fs/promises');
-  globalThis.fetch=async path=>new Response(await readFile(new URL('../'+path,import.meta.url)));
+  globalThis.fetch=async path=>new Response(await readFile(new URL(path,new URL('../',import.meta.url))));
   const {announcer,sfx,createGameAnnouncementAudio,preloadAnnouncementEffects}
     =await import('../js/audio.js?ff089-fixture');
   const bridge=createGameAnnouncementAudio();

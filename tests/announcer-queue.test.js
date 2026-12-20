@@ -27,7 +27,7 @@ test('approved audio queues behind a speaking clip, expires stale cues and cance
   globalThis.window={AudioContext};
   globalThis.fetch=async(path,{signal}={})=>{
     assert.ok(signal);
-    return new Response(await readFile(new URL('../'+path,import.meta.url)));
+    return new Response(await readFile(new URL(path,new URL('../',import.meta.url))));
   };
   const {announcer,sfx,audioDiagnostics}=await import('../js/audio.js');
   try{

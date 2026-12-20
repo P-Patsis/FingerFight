@@ -84,8 +84,8 @@ export async function runIsolation({camera,status,active,update,environment,unlo
       const at=performance.now()-record.started,index=Math.floor(at/5000);
       const bucket=record.buckets[index]??={offsetMs:index*5000,count:0,inferenceMs:0,maxInferenceMs:0};
       bucket.count++;bucket.inferenceMs+=sample.inferenceMs;bucket.maxInferenceMs=Math.max(bucket.maxInferenceMs,sample.inferenceMs);
-      if(record.kind==='measure'&&at%5000>600&&index<3){
-        record.labelled++;record.agreement+=Number(read.value===['rock','paper','scissors'][index]);
+      if(record.kind==='measure'&&at%5000>600){
+        record.labelled++;record.agreement+=Number(read.value===['rock','paper','scissors'][index%3]);
       }
       sample.pipeline.selectedToConsumeMs=performance.now()-sample.capturedMono;
       if(sample.pipeline.captureMono!=null)sample.pipeline.captureToConsumeMs=performance.now()-sample.pipeline.captureMono;
@@ -191,12 +191,17 @@ export async function runIsolation({camera,status,active,update,environment,unlo
       if(!active()||result.failure)break;
       const deviceBefore=await deviceState();
       const started=Date.now();
-      await period(code,'measure',15000);
+      await period(code,'measure',code==='A2'||code==='F'&&!completed.includes('F')?45000:15000);
       completed.push(code);
       result.stages.at(-1).deviceBefore=deviceBefore;
       result.stages.at(-1).audioEvents=audioDiagnostics().filter(event=>event.at>=started).length;
     }
     result.completed=completed;
+    const measured=result.stages.filter(item=>item.kind==='measure');
+    const measuredMs=measured.reduce((sum,stage)=>sum+stage.durationMs,0);
+    result.activeFps=measuredMs?measured.reduce((sum,stage)=>sum+stage.observations,0)*1000/measuredMs:null;
+    result.sessionMs=performance.now()-init;
+    result.sessionFps=result.stages.reduce((sum,stage)=>sum+stage.observations,0)*1000/result.sessionMs;
     result.deviceEnd=await deviceState();
   }catch(error){result.failure=error?.message??String(error);}
   finally{

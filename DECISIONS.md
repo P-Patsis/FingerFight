@@ -745,3 +745,6 @@ Camera readiness uses a recent successful inference from the active decoded stre
 
 - 0.3.06 keeps single-hand MediaPipe and explicit backend selection. Isolated delegate throughput does not select a device default. Use acquisition cadence, observation age and frame pacing in actual gameplay.
 - The opt-in native Android probe returns timestamped landmarks over Capacitor. Its WebView JPEG encode, local transfer and native decode are part of the measured path. The probe never runs in ordinary matches and never sends frames to a server.
+
+- 0.3.07 uses a single one-hand MediaPipe GPU worker for controlled isolation. Suspend Lite and staggered runs in the guided benchmark. Keep synchronous GPU recovery and opt-in native feasibility. Select a permanent backend only after equivalent physical comparisons.
+- Report v2 separates the build commit, packaged web asset digest, platform and APK variant. The staged collector accepts older report v1 aggregates. Detailed controlled timings, native errors and device state stay in the locally copyable report.

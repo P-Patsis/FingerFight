@@ -232,3 +232,7 @@ Staging has local compatibility selection, two-hand tracking and explicit privat
 ## 0.3.06 gameplay performance
 
 Physical 0.3.05 results confirmed GPU execution on both devices. The A71 worker dropped from 11.8 FPS in isolation to 3.95 FPS in the gameplay run. The staging comparison now separates acquisition cadence, puppets, decorative scenery and 30 FPS sparring, with a cold reference and a repeated reference. See [HANDOFF.md](HANDOFF.md) for the measurements and physical acceptance steps.
+
+## 0.3.07 controlled performance isolation
+
+The A71 failed 0.3.06 acceptance. The reference repeat improved enough that the old alternating-match report cannot identify the dominant rendering bottleneck. The continuous lab keeps one one-hand MediaPipe GPU worker and camera alive across forward and reverse rendering passes. The P0 physical gate remains open. See [HANDOFF.md](HANDOFF.md) for protocol and metric definitions.
