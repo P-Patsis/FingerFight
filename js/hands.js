@@ -363,7 +363,7 @@ export class HandCam {
             }
             this.lastOverlayPaint=now;this.lastOverlayHands=hands.length;
           }
-          if(trace)trace.clearResizeMs=performance.now()-drawStart;
+          if(trace){trace.puppetStartMono=drawStart;trace.clearResizeMs=performance.now()-drawStart;}
           if(paint&&!this.skipOverlay){
             if(this.basicPreview)drawSkeleton(this.ctx,hands,this.canvas.width,this.canvas.height,3);
             else if(asynchronous&&this.interpolatePreview&&layered&&this.overlay.puppet){
@@ -379,7 +379,6 @@ export class HandCam {
           s.previewRendered=previewRendered&&!this.ctx.isContextLost?.();
           s.streamGeneration=this.gen;
           if(trace){
-            trace.puppetStartMono=drawStart;
             trace.canvasSubmittedMono=paint&&!this.skipOverlay?t2:null;
             trace.observationAgeAtDrawMs=trace.captureMono==null||trace.canvasSubmittedMono==null?null:t2-trace.captureMono;
             if(!asynchronous)trace.deliveryMono=performance.now();
