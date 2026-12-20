@@ -87,7 +87,7 @@ async function measure(config,owner){
   camera.invalidateTracker();
   camera.workerFallback=null;camera.workerDisabled=false;
   camera.delegate=null;
-  camera.trackerOptions=config;
+  camera.trackerOptions={...config,strictDelegate:true};
   camera.preferredDelegate=config.delegate;
   camera.onDiagnostic=event=>{if(events.length<40)events.push(event);};
   camera.onFailure=reason=>{issue=reason;};

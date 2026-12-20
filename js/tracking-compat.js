@@ -12,7 +12,7 @@ export const TRACKING_MODES={
 };
 export function trackingProfile({mode='auto',width}={}){
   const config=Object.hasOwn(TRACKING_MODES,mode)?TRACKING_MODES[mode]:TRACKING_MODES.auto;
-  return {...config,hands:1,width:[0,192,256,320].includes(width)?width:config.width};
+  return {...config,hands:1,strictDelegate:true,width:[0,192,256,320].includes(width)?width:config.width};
 }
 export function clearTrackingProfile(){
   try{localStorage.removeItem('ff-tracking-compat-v1');}catch{/* Storage unavailable. */}

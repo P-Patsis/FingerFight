@@ -115,7 +115,10 @@ export class HandCam {
       baseOptions: { modelAssetPath: model, delegate }, runningMode: 'VIDEO', numHands: hands });
     if(this.preferredDelegate!=='CPU'){
       try { this.landmarker = await make('GPU'); this.delegate = 'GPU'; }
-      catch(error){this.diagnose('gpu-fallback',error);}
+      catch(error){
+        this.diagnose('gpu-fallback',error);
+        if(this.trackerOptions?.strictDelegate)throw error;
+      }
     }
     if(!this.landmarker){this.landmarker=await make('CPU');this.delegate='CPU';}
     cameraTrackers.add(this);
@@ -243,7 +246,7 @@ export class HandCam {
     this.lastTime=-1;
     this.samples = [];
     let lastFrame=performance.now(),lastInference=lastFrame;
-    let lastDelivered=-Infinity;
+    let lastDelivered=-Infinity,activeHand,pendingHand;
     let receivedFrame=false, inferred=false,streamGeneration=this.gen,lastPresentedFrames;
     const v=this.video;
     const videoCallbacks=!this.useAnimationFrame&&typeof v.requestVideoFrameCallback==='function'&&typeof v.cancelVideoFrameCallback==='function';
@@ -251,7 +254,7 @@ export class HandCam {
       if(streamGeneration!==this.gen){
         streamGeneration=this.gen;
         this.lastTime=-1;
-        lastPresentedFrames=undefined;
+        lastPresentedFrames=undefined;activeHand=pendingHand=null;
       }
       const mediaTime=metadata?.mediaTime??v.currentTime;
       if (v.readyState >= 2 && v.videoWidth>0 && v.videoHeight>0 && mediaTime !== this.lastTime) {
@@ -286,6 +289,16 @@ export class HandCam {
             const keep = hands.map((_, i) => scores[i].score === null || scores[i].score >= TUNING.minScore);
             hands = hands.filter((_, i) => keep[i]); scores = scores.filter((_, i) => keep[i]);
             worlds=worlds.filter((_,i)=>keep[i]);
+          }
+          const wrist=hands[0]?.[0],side=scores[0]?.side;
+          if(wrist&&(side==='Left'||side==='Right')){
+            const observation={x:wrist.x,y:wrist.y,side,at:capturedMono};
+            const different=activeHand&&capturedMono-activeHand.at<350&&activeHand.side!==side&&
+              Math.hypot(wrist.x-activeHand.x,wrist.y-activeHand.y)>.18;
+            if(different&&(!pendingHand||pendingHand.side!==side||
+                Math.hypot(wrist.x-pendingHand.x,wrist.y-pendingHand.y)>.18)){
+              pendingHand=observation;hands=[];scores=[];worlds=[];
+            }else{activeHand=observation;pendingHand=null;}
           }
           const aspect = v.videoWidth / v.videoHeight;
           const now = performance.now();
@@ -410,7 +423,7 @@ export class HandCam {
         let res;
         const inferenceStart=performance.now();
         try { res = this.landmarker.detectForVideo(input, t0); } catch (e) {
-          if (this.delegate==='GPU'&&!this.pendingCpu){
+          if (this.delegate==='GPU'&&!this.pendingCpu&&!this.trackerOptions?.strictDelegate){
             this.diagnose('gpu-fallback',e);
             this.pendingCpu=this.#fallbackToCpu().catch(error=>this.diagnose('tracker-load',error)).finally(()=>{this.pendingCpu=null;});
           }   // retried on the next frame with the CPU delegate

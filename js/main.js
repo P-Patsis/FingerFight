@@ -1824,7 +1824,7 @@ function loadSession() {
   try {
     const x = JSON.parse(store.get(SESSION_KEY) || 'null');
     if (!x || (Object.hasOwn(x,'owner')&&x.owner!==(service.user?.id??null)) || (x.role !== 'host' && x.role !== 'guest') || x.code?.length !== CODE_LEN || (x.token ? !validToken(x.token) : x.role !== 'host') || Date.now() - x.t > SESSION_MAX_AGE) return null;
-    if(x.live&&normalizeRules(x.settings).maxFingers>5)return null;
+    if(x.live&&x.settings?.gameMode!=='rps'&&normalizeRules(x.settings).maxFingers>5)return null;
     return { role: x.role, code: cleanCode(x.code), token: x.token || null, names: { host: sanitizeName(x.names?.host, 20), guest: sanitizeName(x.names?.guest, 20) },serverMatchId:MATCH_ID.test(x.serverMatchId||'')?x.serverMatchId:null,friendOpponentId:MATCH_ID.test(x.friendOpponentId||'')?x.friendOpponentId:null,serverMatchUsed:!!x.serverMatchUsed,skipPrivateIdle:x.skipPrivateIdle===true,settings:x.settings?normalizeSettings(x.settings):null,flags:x.flags,opponentFighter:x.opponentFighter,fighterLook:x.fighterLook,live:x.live };
   } catch { return null; }
 }
