@@ -1,5 +1,5 @@
 import {selectTrackedRpsHand} from './lightning-round.js';
-import {trackingProfile} from './tracking-compat.js';
+import {clearTrackingProfile,trackingProfile} from './tracking-compat.js';
 import {labState,saveLab,uploadLab} from './performance-report.js';
 import {map as arcadeCalls, styles as arcadeStyles} from './announcements/registry.mjs';
 import {announcementTiming, roundAnnouncementPlan, rpsCalls, guessAnnouncement, signatureAnnouncement, LIGHTNING_TITLE_MS, FINAL_STRIKE_INTRO_MS, KNOCKOUT_TITLE_MS, OUTCOME_TITLE_MS} from './announcements/gameplay.mjs';
@@ -58,7 +58,7 @@ import { hsvToHex, hexToHsv, drawSV, svAt } from './colorpick.js';
 import { unlockItem, unlockLabel, unlockProviderName } from './unlock.js';
 import { ParticleSystem } from './particles.js';
 import {
-  NAME_MAX, DEFAULTS, normalizeSettings, newGame, pointerFor, other, resolveRound, applyResult,
+  NAME_MAX, DEFAULTS, normalizeSettings as normalizeRules, newGame, pointerFor, other, resolveRound, applyResult,
   sanitizeName, validGuessMsg, validReveal, validPhoto, normalizeView, viewOf, safeViewOf, isSafeView, RANDOM_SLOTS, RUDE_GESTURES, effectiveMax, effectiveMin, liveRoundSeconds, standaloneRpsSeconds, withoutLivePacing, autoCameraWanted, HIT_MS, newIdle, trackIdle, IDLE_ROUNDS, LEGACY_IDLE_ROUNDS,
 } from './logic.js';
 import { cleanName, uniqueName, flagEmoji, countryCode, countryFromText, isObscene } from './names.js';
@@ -90,6 +90,12 @@ globalThis.addEventListener?.('unhandledrejection', ev => showFatal(ev.reason));
 const perfQuery=new URLSearchParams(location.search);
 const performanceDebug=(STAGING||DEVELOPMENT_TOOLS)&&perfQuery.get('dev')==='1';
 const labGameplay=STAGING&&perfQuery.get('lab')==='1'&&labState().gamePending===true;
+const trackingMode=STAGING?({worker:'accelerated'}[perfQuery.get('inference')]??perfQuery.get('inference')??'auto'):'auto';
+const inferenceWidth=perfQuery.has('width')?Number(perfQuery.get('width')):undefined;
+const normalizeSettings=value=>{
+  const rules=normalizeRules(value);
+  return {...rules,maxFingers:Math.min(5,rules.maxFingers)};
+};
 const minimalRuntime=performanceDebug&&perfQuery.get('minimal')==='1';
 const poseComparison=performanceDebug&&perfQuery.get('camera')==='compare';
 const SIM = DEVELOPMENT_TOOLS && new URLSearchParams(location.search).has('sim');   // ?sim=1: no camera, set the hand by tapping (for testing)
@@ -1818,6 +1824,7 @@ function loadSession() {
   try {
     const x = JSON.parse(store.get(SESSION_KEY) || 'null');
     if (!x || (Object.hasOwn(x,'owner')&&x.owner!==(service.user?.id??null)) || (x.role !== 'host' && x.role !== 'guest') || x.code?.length !== CODE_LEN || (x.token ? !validToken(x.token) : x.role !== 'host') || Date.now() - x.t > SESSION_MAX_AGE) return null;
+    if(x.live&&normalizeRules(x.settings).maxFingers>5)return null;
     return { role: x.role, code: cleanCode(x.code), token: x.token || null, names: { host: sanitizeName(x.names?.host, 20), guest: sanitizeName(x.names?.guest, 20) },serverMatchId:MATCH_ID.test(x.serverMatchId||'')?x.serverMatchId:null,friendOpponentId:MATCH_ID.test(x.friendOpponentId||'')?x.friendOpponentId:null,serverMatchUsed:!!x.serverMatchUsed,skipPrivateIdle:x.skipPrivateIdle===true,settings:x.settings?normalizeSettings(x.settings):null,flags:x.flags,opponentFighter:x.opponentFighter,fighterLook:x.fighterLook,live:x.live };
   } catch { return null; }
 }
@@ -2147,6 +2154,11 @@ function onMessage(m) {
       if (me !== 'guest' || !names.host || editingMatch || !ready.guest || !camReady) break;
       if(m.settings?.gameMode==='rps'&&!peerStandaloneRps)break;
       if(!peerCameraClock&&!SIM){$('camStatus').textContent='Both players need the latest playtest build to start a live match.';break;}
+      if(m.settings?.gameMode!=='rps'&&normalizeRules(m.settings).maxFingers>5){
+        ready.guest=false;send({t:'ready',ready:false});
+        $('camStatus').textContent='Ask the host to set Max fingers to five or fewer.';
+        break;
+      }
       settings = normalizeSettings(m.settings);
       if(m.fighter)opponentFighter=cleanFighterLook(m.fighter);
       startGame();
@@ -4877,7 +4889,7 @@ function lockLightning(active){
   let picture=chosen?{...lightningPuppet(chosen.value,selected.skin),
     lay:stackToWire(selected.stack),bc:cleanColor(selected.baseColor),...genWire(selected.skin)}:null;
   if(chosen&&chosen.sample&&!chosen.sample.synthetic){
-    try{picture=pictureOf(chosen.localPicture||snapshotWithPolicy({sample:chosen.sample,withNumbers:false}))||picture;}
+    try{picture=pictureOf(chosen.localPicture||snapshotWithPolicy({sample:chosen.sample,withNumbers:false,pairedFrame:chosen.pairedFrame}))||picture;}
     catch(error){matchTrace('lightning-capture-failure',error);}
   }
   active.acceptedInput=null;
@@ -5006,7 +5018,8 @@ function startRoundSparring(){
   const tick=stamp=>{
     if(activeCombatAnimation!==owner)return;
     if(!eligible()){cancelCombatAnimation();return;}
-    const interval=budget.interval(stamp-(previous??stamp),(cam?.timing?.detect??0)+(cam?.timing?.draw??0));
+    const interval=Math.max(performanceDebug&&perfQuery.get('presentation')==='30'?1000/30:0,
+      budget.interval(stamp-(previous??stamp),0));
     const frameMs=stamp-(previous??stamp);
     previous=stamp;
     const now=Date.now(),constrained=interval===Infinity;
@@ -5745,8 +5758,8 @@ function hookCamera() {
 }
 
 function observeCamera(camera,source='match'){
-  if(STAGING&&!camera.compatibilityProfile){
-    camera.compatibilityProfile=trackingProfile({mobile:isNative()||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)});
+  if(!camera.compatibilityProfile){
+    camera.compatibilityProfile=trackingProfile({mode:trackingMode,width:inferenceWidth});
     camera.trackerOptions=camera.compatibilityProfile;
     camera.preferredDelegate=camera.compatibilityProfile.delegate;
   }
@@ -5754,7 +5767,10 @@ function observeCamera(camera,source='match'){
   camera.capturePairedFrame=()=>inGame&&!labGameplay&&round?.phase==='guess'&&cam===camera&&
     (matchKind==='computer'&&style.mode.startsWith('photo-')||matchKind==='private'&&privacy.allowed('allowShare'));
   camera.observationScope=source==='match'?()=>round?.ticket??round:null;
-  camera.onDiagnostic=details=>matchTrace('camera-pipeline',null,details);
+  camera.onDiagnostic=details=>{
+    matchTrace('camera-pipeline',null,details);
+    if(details.exception)console.warn('[FingerFight tracker]',details);
+  };
 }
 function setCameraInterrupted(message='Hand tracking interrupted.'){
   camIndicator(false);
@@ -5909,18 +5925,16 @@ function runtimeDiagnostics(){
     if(sorted.length)distributions[key]={count:sorted.length,p50:sorted[Math.floor((sorted.length-1)*.5)],
       p95:sorted[Math.floor((sorted.length-1)*.95)],p99:sorted[Math.floor((sorted.length-1)*.99)]};
   }
-  return {browser:navigator.userAgent,requestedDelegate:performanceDebug&&perfQuery.get('delegate')==='cpu'?'CPU':'GPU with CPU fallback',
-    actualDelegate:lastCameraTrace?.delegate??null,inferenceExecution:lastCameraTrace?.execution??null,
+  return {browser:navigator.userAgent,requestedDelegate:cam?.preferredDelegate??'GPU',
+    actualDelegate:lastCameraTrace?.delegate??cam?.delegate??null,inferenceExecution:lastCameraTrace?.execution??null,
+    trackingMode,model:cam?.trackerOptions?.model==='lite'?'MediaPipeHands Lite':'MediaPipe Tasks 0.10.14',
     workerFallback:cam?.workerFallback??null,distributions,
     minimal:minimalRuntime,comparison:poseComparison,resources:runtimeResources()};
 }
 function configureCameraDiagnostics(camera,source){
   if(!camera)return;
   if(performanceDebug){
-    const mode=perfQuery.get('inference');
-    if(mode==='worker'||mode==='accelerated')camera.trackerOptions=mode==='accelerated'
-      ?{worker:true,hands:2,width:320}:{worker:true,hands:2};
-    camera.interpolatePreview=mode==='accelerated';
+    camera.interpolatePreview=trackingMode==='accelerated';
     camera.preferredDelegate=perfQuery.get('delegate')==='cpu'?'CPU':camera.preferredDelegate;
     camera.useAnimationFrame=perfQuery.get('scheduler')==='raf';
     camera.unsmoothedPreview=perfQuery.get('smoothing')==='off';
@@ -6008,7 +6022,8 @@ function recordRecognition(sample,reading,reason,accepted,acceptedAt,end,phase,s
     const timing=Number.isFinite(last)?last.toFixed(1)+' ms RAF':'–';
     const inference=Number.isFinite(frame.inferenceMs)?frame.inferenceMs.toFixed(1)+' ms inference':'–';
     $('recognitionReadout').textContent=[
-      (sample.asynchronous?'Worker':'Main thread')+' · '+shown(cam?.delegate)+
+      (sample.asynchronous?'Worker':'Main thread')+' · '+shown(cam?.delegate)+' · '+
+        (cam?.trackerOptions?.model==='lite'?'Lite':'Tasks 0.10.14')+
         (cam?.workerFallback?' · Fallback: '+cam.workerFallback:''),
       phase+' · '+shown(round?.phase)+' · '+timing,
       fps+' camera FPS · '+inference,
@@ -6055,6 +6070,9 @@ function matchTrace(event,error,details){
   for(const key of ['frameMs','inferenceMs','paintMs','status','width','height','readyState','elapsedMs','wallMs','remainingMs','introAt','startsAt','endsAt','offset','ms','damage','frames','hands','recognized','rejected','maxLatencyMs','confidence','no-hand','multiple-hands','invalid-landmarks','degenerate-hand','ambiguous-fingers','after-deadline']){
     if(Number.isFinite(details?.[key]))entry[key]=key==='confidence'?Math.round(details[key]*100)/100:Math.round(details[key]);
   }
+  if(event==='camera-pipeline'&&details?.exception){
+    entry.exception=details.exception;entry.operation=details.operation;entry.message=details.message;
+  }
   if(typeof details?.cameraReady==='boolean')entry.cameraReady=details.cameraReady;
   if(arcadeCalls[details?.id])entry.announcement=details.id;
   if(fingerGuessCatalogue.some(entry=>entry.id===details?.animation))entry.animation=details.animation;
@@ -6069,7 +6087,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.3.04-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
+    const report=JSON.stringify({application:'0.3.05-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
       firstPaintMs:performance.getEntriesByName?.('first-contentful-paint')[0]?.startTime},
       recognition:recognitionFrames,rendering:renderingTrace,audio:audioDiagnostics()},null,2);
     try{
@@ -6210,7 +6228,9 @@ function acceptRoundInput(active,value,sample,start=active.startsAt??active.ends
   if(!Number.isFinite(active.endsAt))return active.acceptedInput;
   const accept=(at,from,to)=>{
     const prior=active.acceptedInput,next=acceptInput(prior,value,sample,at,from,to);
-    if(next!==prior&&matchKind==='computer'&&style.mode.startsWith('photo-')&&!SIM){
+    if(!prior&&next)matchTrace('first-accepted-input',null,{elapsedMs:performance.now()-(active.openedAt??sample.capturedMono)});
+    if(next!==prior&&sample.pairedFrame)next.pairedFrame=sample.pairedFrame;
+    if(next!==prior&&!sample.asynchronous&&matchKind==='computer'&&style.mode.startsWith('photo-')&&!SIM){
       if(prior?.value===value&&Number.isFinite(prior.pictureAt)&&at-prior.pictureAt<250){
         next.localPicture=prior.localPicture;next.pictureAt=prior.pictureAt;
       }else{
@@ -6236,7 +6256,7 @@ function snapshotRoundInput(forceNoHand){
   if(SIM&&forceNoHand)return missed;
   const fallback=accepted?{...missed,count:accepted.value,noHand:false,gesture:accepted.sample.gesture||null}:missed;
   try{
-    const snap=accepted?.localPicture||snapshotWithPolicy(accepted?{sample:accepted.sample}:undefined);
+    const snap=accepted?.localPicture||snapshotWithPolicy(accepted?{sample:accepted.sample,pairedFrame:accepted.pairedFrame}:undefined);
     return accepted?{...(snap||fallback),count:accepted.value,noHand:false}:snap||missed;
   }catch(error){matchTrace('snapshot-failure',error);return fallback;}
 }
@@ -7155,7 +7175,7 @@ $('gesturePractice').onclick=async()=>{
     }
     const aspect=video.videoWidth/video.videoHeight||1;
     const reading=readRps(sample,aspect);
-    const candidate=modes.value==='rps'?reading:{value:normalCandidate(sample,0,10)};
+    const candidate=modes.value==='rps'?reading:{value:normalCandidate(sample,0,5)};
     const now=performance.now();
     if(now<=deadline+RPS_SETTLE_MS&&sample.capturedMono<deadline){
       const confirmed=modes.value==='rps'?confirmRpsChange(accepted?.value,pendingRead,reading,sample.capturedMono):candidate;
@@ -7307,7 +7327,20 @@ globalThis.addEventListener?.('blur',()=>{if(!arcadePreview)cancelArcade();clear
 globalThis.addEventListener?.('focus',()=>activeCombatAnimation?.refreshAudio());
 
 $('performanceLab').hidden=!STAGING;
+$('trackingOptions').hidden=!STAGING;
+$('trackingMode').value=trackingMode;
+$('trackingMode').onchange=()=>{
+  const url=new URL(location.href);
+  url.searchParams.set('dev','1');url.searchParams.set('perf','1');
+  url.searchParams.set('inference',$('trackingMode').value);
+  location.assign(url.href);
+};
+$('trackingReset').onclick=()=>{
+  clearTrackingProfile();
+  location.assign(location.pathname);
+};
 if(STAGING){
+  clearTrackingProfile();
   const retryLab=()=>{const state=labState();if(state.finished&&state.token)void uploadLab(API_URL,state).catch(()=>{});};
   globalThis.addEventListener?.('online',retryLab);
   if(!labGameplay)retryLab();
@@ -7328,7 +7361,7 @@ if(labGameplay){
     await $('computerBtn').onclick();
     settings=normalizeSettings({...settings,gameMode:mode});
     void $('startBtn').onclick();
-    const deadline=performance.now()+45000;
+    const deadline=performance.now()+35000;
     while(performance.now()<deadline&&currentScreen!=='over'&&!document.hidden)await wait(500);
     const frames=renderingTrace.frames.map(frame=>frame.ms);
     const samples=renderingTrace.camera,first=samples[0],last=samples.at(-1);
@@ -7369,7 +7402,6 @@ if(labGameplay){
   setTimeout(async()=>{
     try{
       await run('finger');
-      if(!document.hidden)await run('rps');
     }finally{
       state.gamePending=false;state.finished=true;saveLab(state);
       location.replace('tracking-preview/index.html');

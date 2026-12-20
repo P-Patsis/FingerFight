@@ -1,4 +1,3 @@
-import {clearTrackingProfile,storeTrackingProfile} from './tracking-compat.js';
 import { CloakRenderer, CLOAK_SKINS } from './cloak.js';
 import { ComicMotion } from './handfx.js';
 import { PaintingFist } from './generated.js';
@@ -88,24 +87,24 @@ export class HandCam {
     const base=this.trackerOptions?.runtime==='0.10.32'
       ? 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32' : MP;
     const model=MODEL;
-    const hands=this.trackerOptions?.hands??2;
+    const hands=1;
     const delegate=this.preferredDelegate??'GPU';
-    if(this.trackerOptions?.worker&&!this.workerDisabled){
+    if(this.trackerOptions?.worker){
       try{
         if(typeof globalThis.createImageBitmap!=='function'||typeof globalThis.OffscreenCanvas!=='function')
           throw Error('Transferable bitmaps or OffscreenCanvas unavailable');
         this.inference=this.trackerOptions.secondary?new StaggeredHandInference(this.trackerOptions.secondary):new HandInference();
-        const ready=await this.inference.load({module:base+'/vision_bundle.mjs',wasm:base+'/wasm',model,hands,delegate});
+        const ready=await this.inference.load({module:base+'/vision_bundle.mjs',wasm:base+'/wasm',model,hands,delegate,
+          backend:this.trackerOptions.model});
         this.delegate=ready.delegate;
-        if(ready.gpuError)this.diagnose('gpu-fallback',Error(ready.gpuError));
         cameraTrackers.add(this);
         this.diagnose('tracker-ready',null,performance.now()-started);
         return;
       }catch(error){
         this.inference?.close();this.inference=null;
-        this.workerDisabled=true;
         this.workerFallback=error?.message??'Worker initialization failed';
-        this.diagnose('worker-fallback',error);
+        this.diagnose('worker-fallback',error,performance.now()-started);
+        throw error;
       }
     }
     const mod=base===MP?await this.loadVision():await import(base+'/vision_bundle.mjs');
@@ -145,7 +144,8 @@ export class HandCam {
     const code=String(error?.message||'').includes('Aborted')?'wasm-abort':
       ['NotAllowedError','NotReadableError','NotFoundError','AbortError'].includes(error?.name)?error.name:
       error?'other':'none';
-    this.onDiagnostic?.({stage,code,delegate:this.delegate||'none',elapsedMs,
+    this.onDiagnostic?.({stage,code,delegate:error?.delegate||this.delegate||'none',elapsedMs,
+      ...(error?{operation:error.operation??stage,exception:error.name??'Error',message:String(error.message??error).slice(0,300)}:{}),
       width:this.video.videoWidth||0,height:this.video.videoHeight||0,readyState:this.video.readyState||0});
   }
 
@@ -310,14 +310,6 @@ export class HandCam {
           s.streamGeneration=this.gen;
           s.asynchronous=asynchronous;
           s.pairedFrame=pairedFrame;
-          if(this.compatibilityProfile&&!this.compatibilityConfirmed){
-            this.compatibilityConfirmed=true;
-            storeTrackingProfile(this.compatibilityProfile,asynchronous,this.delegate);
-          }
-          if(this.compatibilityProfile){
-            this.slowInference=inferenceMs>100?(this.slowInference??0)+1:0;
-            if(this.slowInference===30)clearTrackingProfile();
-          }
           if(trace)s.pipeline=trace;
           if(asynchronous){
             if(trace)trace.deliveryMono=performance.now();
@@ -325,6 +317,7 @@ export class HandCam {
             if(trace)trace.deliveryCompleteMono=performance.now();
             if(!this.running||this.runId!==runId)return;
           }
+          const paintObservation=()=>{
           const layered=this.matchPreview&&this.layeredMatchPreview&&!this.overlay.cloak;
           const cost=this.timing.detect+this.timing.draw;
           const spacing=cost>40?65:cost>22?48:0;
@@ -372,6 +365,21 @@ export class HandCam {
             if(!asynchronous)trace.deliveryCompleteMono=performance.now();
             this.onTiming?.(trace, s);
           }
+          };
+          if(asynchronous){
+            lastInference=t1;inferred=true;
+            this.pendingObservationPaint=paintObservation;
+            if(this.observationPaintFrame===undefined){
+              this.observationPaintFrame=requestAnimationFrame(()=>{
+                this.observationPaintFrame=undefined;
+                const paint=this.pendingObservationPaint;
+                this.pendingObservationPaint=null;
+                if(this.running&&this.runId===runId&&this.gen===s.streamGeneration){
+                  try{paint?.();}catch(error){this.diagnose('preview-failure',error);}
+                }
+              });
+            }
+          }else paintObservation();
         };
         if(this.inference){
           const frameGeneration=this.gen,client=this.inference,deliver=this.onFrame;
@@ -383,26 +391,11 @@ export class HandCam {
             lastDelivered=capturedMono;
             const {result,inferenceMs,bitmapMs,roundTripMs}=response;
             accept(result,inferenceMs,performance.now(),{execution:'worker',bitmapMs,roundTripMs},response.pairedFrame);
-          }).catch(error=>{
-            if(this.inference!==client)return;
-            if(this.delegate==='GPU'&&!this.trackerOptions.secondary){
-              this.preferredDelegate='CPU';
-              this.workerFallback='GPU worker failed; retrying CPU worker';
-            }else{
-              this.workerDisabled=true;
-              this.workerFallback=error?.message??'CPU worker inference failed';
-            }
-            if(this.compatibilityProfile){clearTrackingProfile();this.compatibilityConfirmed=false;}
-            this.diagnose('worker-fallback',error);
-            this.invalidateTracker();
-            if(this.running){
-              this.pause();
-              const pausedRun=this.runId,recoveryGeneration=this.gen;
-              void this.load().then(()=>{
-                if(this.runId===pausedRun&&this.gen===recoveryGeneration&&this.cameraOn)this.run({startupMs});
-              }).catch(()=>{if(this.runId===pausedRun)this.onFailure?.('tracker-load');});
-            }
-          });
+          },error=>{
+            if(this.inference!==client||!this.running||this.runId!==runId)return;
+            this.workerFallback=error?.message??'Worker inference failed';
+            fail('worker-fallback',error,error?.elapsedMs??performance.now()-t0);
+          }).catch(error=>this.diagnose('preview-failure',error));
           return true;
         }
         let input=v;
@@ -433,10 +426,6 @@ export class HandCam {
     let bad=0;
     const fail=(stage,error,elapsed)=>{
       this.diagnose(stage,error,elapsed);
-      if(this.compatibilityProfile&&stage!=='frame-stall'){
-        clearTrackingProfile();
-        this.compatibilityConfirmed=false;
-      }
       this.pause();
       if(stage==='frame-stall')this.stopCamera();
       else if(!this.pendingCpu)this.invalidateTracker();
@@ -650,6 +639,8 @@ export class HandCam {
   }
 
   pause() {
+    if(this.observationPaintFrame!==undefined)globalThis.cancelAnimationFrame?.(this.observationPaintFrame);
+    this.observationPaintFrame=undefined;this.pendingObservationPaint=null;
     this.#cancelPreviewMotion();this.previewPose=null;
     this.canvas.classList?.remove?.('camera-composited');
     this.running = false;this.runId=(this.runId||0)+1;
@@ -695,7 +686,7 @@ export class HandCam {
    * one of VIEWS. Always returns the structured finger data (`hands`, and `lm` landmarks) so the receiver can draw a
    * cartoon or skeleton itself; `photo` is a JPEG only for the photo-based modes, otherwise ''.
    */
-  snap(style = {}, {freshnessMs, min=0, now=performance.now(), sample=null, withNumbers=true}={}) {
+  snap(style = {}, {freshnessMs, min=0, now=performance.now(), sample=null, withNumbers=true, pairedFrame=null}={}) {
     const mode = viewOf(style.mode);
     const recent = this.samples.slice(-Math.round(TUNING.frames));
     const candidates=sample?[sample]:freshnessMs===undefined?recent:this.samples;
@@ -734,7 +725,7 @@ export class HandCam {
     const lm=points.length?points.map(hand=>hand.map(p=>[q(mirror?1-p.x/ar:p.x/ar),q(p.y)])):null;
     const photoMode = mode.startsWith('photo-');
     let photo='';
-    const paired=best?.pairedFrame;
+    const paired=pairedFrame??best?.pairedFrame;
     if(photoMode&&hands.length&&(paired||!best?.asynchronous&&
         (!sample||this.samples.at(-1)===sample&&now-sample.at<=180)&&
         (freshnessMs===undefined||recent.at(-1)?.has&&now-best.at<=180))){

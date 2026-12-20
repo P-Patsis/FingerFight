@@ -1,26 +1,19 @@
-// Keep renderer information local and retain only a working execution profile.
-export const TRACKING_CACHE='ff-tracking-compat-v1';
-export function trackingProfile({mobile=false}={}){
-  const worker=typeof globalThis.Worker==='function'&&typeof globalThis.OffscreenCanvas==='function'&&
-    typeof globalThis.createImageBitmap==='function';
-  let software=false;
-  try{
-    const gl=document.createElement('canvas').getContext('webgl');
-    const info=gl?.getExtension('WEBGL_debug_renderer_info');
-    const renderer=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'';
-    software=/warp|microsoft basic render|swiftshader|llvmpipe|softpipe|software raster/i.test(renderer);
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  }catch{/* Renderer details are optional. */}
-  let saved;
-  try{saved=JSON.parse(localStorage.getItem(TRACKING_CACHE));}catch{/* Storage unavailable. */}
-  const usable=saved?.ua===navigator.userAgent&&saved?.mobile===mobile&&Date.now()-saved.at<7*86400000;
-  return {worker:worker&&(!usable||saved.worker!==false),hands:2,width:mobile?320:0,
-    delegate:software||usable&&saved.delegate==='CPU'?'CPU':'GPU',mobile,software};
-}
-export function storeTrackingProfile(profile,worker,delegate){
-  try{localStorage.setItem(TRACKING_CACHE,JSON.stringify({ua:navigator.userAgent,mobile:profile.mobile,
-    at:Date.now(),worker,delegate}));}catch{/* Storage unavailable. */}
+// Auto holds the previously successful synchronous GPU path until device
+// measurements justify a new choice. Experiments are explicit and transient.
+export const TRACKING_MODES={
+  auto:{worker:false,delegate:'GPU',width:0},
+  original:{worker:false,delegate:'GPU',width:0},
+  accelerated:{worker:true,delegate:'GPU',width:320},
+  'cpu-worker':{worker:true,delegate:'CPU',width:320},
+  'lite-gpu':{worker:true,delegate:'GPU',width:256,model:'lite'},
+  'lite-cpu':{worker:true,delegate:'CPU',width:256,model:'lite'},
+  staggered:{worker:true,delegate:'GPU',width:320,secondary:'GPU'},
+  'staggered-mixed':{worker:true,delegate:'GPU',width:320,secondary:'CPU'},
+};
+export function trackingProfile({mode='auto',width}={}){
+  const config=Object.hasOwn(TRACKING_MODES,mode)?TRACKING_MODES[mode]:TRACKING_MODES.auto;
+  return {...config,hands:1,width:[0,192,256,320].includes(width)?width:config.width};
 }
 export function clearTrackingProfile(){
-  try{localStorage.removeItem(TRACKING_CACHE);}catch{/* Storage unavailable. */}
+  try{localStorage.removeItem('ff-tracking-compat-v1');}catch{/* Storage unavailable. */}
 }

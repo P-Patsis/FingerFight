@@ -1,9 +1,9 @@
 // The upload schema contains only finite aggregates and fixed enums.
 export const LAB_SCHEMA=1;
 export const LAB_STORAGE='ff-performance-lab-v1';
-export const LAB_VERSION='0.3.04';
+export const LAB_VERSION='0.3.05';
 const metricNames=new Set(('fps inferenceP50 inferenceP95 inferenceP99 bitmapP95 transferP95 ageP95 rafP50 rafP95 rafP99 modelMs cameraMs firstInferenceMs stalls50 stalls100 stalls250 stalls500 observations rpsCorrect countCorrect labelled reacquisitions longTasks longTaskMs puppetP95 sparringP95 rounds accepted menuMs gameplayMs frames streams workers trackers firstPaintMs announcements announcementP95 audioEvents results').split(' '));
-const codes=new Set(['B01','B02','B03','B04','B05','B06','B07','B08','B12','GAME-F','GAME-R']);
+const codes=new Set(['B01','B02','B03','B04','B05','B06','B07','B08','B12','B13','B14','B15','GAME-F','GAME-R']);
 const status=new Set(['ok','fallback','failed','unsupported']);
 export function validateLabReport(report){
   const shape=(object,keys)=>object&&typeof object==='object'&&!Array.isArray(object)&&

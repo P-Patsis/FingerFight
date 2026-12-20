@@ -224,3 +224,7 @@ One browser and Android workflow compares tracking and runs local gameplay, then
 ## 0.3.04 device compatibility
 
 Staging has local compatibility selection, two-hand tracking and explicit private reveal consent. The owner provisionally accepted desktop gameplay on hardware-backed ANGLE. Mobile and private crossplay acceptance remain open.
+
+## 0.3.05 performance recovery
+
+0.3.04 failed physical acceptance. Staging returns to the original synchronous GPU path with one hand and exposes explicit worker and Lite experiments. See [HANDOFF.md](HANDOFF.md) for the failure evidence and device comparison.

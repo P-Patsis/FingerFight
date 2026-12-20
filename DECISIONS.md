@@ -740,3 +740,5 @@ Camera readiness uses a recent successful inference from the active decoded stre
 
 - 0.3.04 staging permits encrypted private reveal photos only through the existing authenticated, accepted-friend match path with explicit player consent. A private room code alone grants no photo access. CPU reveal photos are local and temporary. Random and turn-based remain photo-free.
 - Desktop GTX 1050 Ti with default hardware ANGLE is provisionally accepted by the owner. Mobile uses a provisional two-hand single tracker while awaiting physical comparisons.
+
+- 0.3.05 uses one hand and a five-finger ceiling in new live play. It clears the 0.3.04 tracking cache and uses explicit staging experiments until physical measurements support a new default. A fallback or renderer failure is recorded separately from successful GPU inference.

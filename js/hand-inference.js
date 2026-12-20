@@ -10,13 +10,16 @@ export class HandInference {
     worker.onmessage=({data})=>{
       const pending=this.pending;
       if(!pending||data.id!==pending.id)return;
-      if(data.error)pending.finish(null,Error(data.error));else pending.finish(data);
+      if(data.error)pending.finish(null,Object.assign(Error(data.message??data.error),{
+        name:data.error,operation:data.operation,delegate:data.delegate,elapsedMs:data.elapsedMs,
+      }));
+      else pending.finish(data);
     };
-    worker.onerror=()=>this.close(Error('Inference worker execution failed'));
+    worker.onerror=event=>this.close(Error(event.message||'Inference worker execution failed'));
     worker.onmessageerror=()=>this.close(Error('Inference worker response could not be read'));
   }
 
-  async load(config){return this.request({config},[],15000);}
+  async load(config){return this.request({config},[],config.backend==='lite'?10000:6000);}
 
   get busy(){return !!(this.creating||this.pending);}
 

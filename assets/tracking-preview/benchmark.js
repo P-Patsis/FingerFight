@@ -7,7 +7,7 @@ const $=id=>document.getElementById(id);
 const camera=new HandCam($('video'),$('overlay'));
 camera.basicPreview=true;
 const poses=['rock','paper','scissors'];
-const warmMs=2000,measureMs=15000;
+const warmMs=1500,poseMs=3000,measureMs=poseMs*poses.length;
 let session=null,busy=false;
 let runs=[];
 const percentiles=values=>{
@@ -19,16 +19,15 @@ const rate=(count,duration)=>duration>0?Math.round(count/duration*10000)/10:null
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 const configs=[
-  ['B01',false,2,0,'0.10.14','GPU'],
-  ['B02',true,2,0,'0.10.14','GPU'],
-  ['B03',true,1,0,'0.10.14','GPU'],
-  ['B04',true,1,320,'0.10.14','GPU'],
-  ['B05',true,1,256,'0.10.14','GPU'],
-  ['B06',true,1,320,'0.10.32','GPU'],
-  ['B04',true,1,320,'0.10.14','CPU'],
-  ['B12',true,2,320,'0.10.14','GPU'],
-  ['B12',true,2,320,'0.10.14','CPU'],
-].map(([name,worker,hands,width,runtime,delegate])=>({name,worker,hands,width,runtime,delegate}));
+  ['B01',false,0,'GPU'],
+  ['B04',true,320,'GPU'],
+  ['B04',true,320,'CPU'],
+  ['B05',true,256,'GPU'],
+  ['B13',true,192,'GPU'],
+  ['B03',true,0,'GPU'],
+  ['B14',true,256,'GPU','lite'],
+  ['B15',true,256,'CPU','lite'],
+].map(([name,worker,width,delegate,model])=>({name,worker,hands:1,width,runtime:'0.10.14',delegate,model}));
 function aggregate(run){
   const labelled=Object.values(run.agreement);
   const metrics={
@@ -97,7 +96,7 @@ async function measure(config,owner){
     firstFrame??=performance.now();
     const reading=readRps(sample,camera.video.videoWidth/camera.video.videoHeight||1);
     const offset=sample.capturedMono-startMeasure;
-    const expected=offset>=0&&offset<measureMs&&offset%5000>=800?poses[Math.floor(offset/5000)]:null;
+    const expected=offset>=0&&offset<measureMs&&offset%poseMs>=650?poses[Math.floor(offset/poseMs)]:null;
     Object.assign(sample.pipeline,{expected,gesture:reading.value??null,count:sample.has?sample.count:null,reacquired:sample.has&&priorHand===false});
     priorHand=sample.has;
   };
@@ -129,7 +128,7 @@ async function measure(config,owner){
     raf=requestAnimationFrame(tick);
     while(active()&&!issue&&performance.now()-startMeasure<measureMs){
       const elapsed=performance.now()-startMeasure;
-      const pose=poses[Math.min(2,Math.floor(elapsed/5000))];
+      const pose=poses[Math.min(2,Math.floor(elapsed/poseMs))];
       const prompt=config.name+' · Hold '+pose.toUpperCase()+' · '+Math.max(1,Math.ceil((measureMs-elapsed)/1000))+' s left';
       if($('status').textContent!==prompt)$('status').textContent=prompt;
       await wait(120);
@@ -179,15 +178,15 @@ async function start(){
     state.report.cameraMs=streamReadyMs;
     const mobile=platform==='android'||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
     const passes=mobile?[...configs,
-      {name:'B07',worker:true,hands:2,width:320,runtime:'0.10.14',delegate:'GPU',secondary:'GPU'},
-      {name:'B08',worker:true,hands:2,width:320,runtime:'0.10.14',delegate:'GPU',secondary:'CPU'},
+      {name:'B07',worker:true,hands:1,width:320,runtime:'0.10.14',delegate:'GPU',secondary:'GPU'},
+      {name:'B08',worker:true,hands:1,width:320,runtime:'0.10.14',delegate:'GPU',secondary:'CPU'},
     ]:configs;
     for(const config of passes){
-      const report=config.runtime==='0.10.32'&&!navigator.onLine
+      const report=config.model==='lite'&&!navigator.onLine
         ?{requested:config,actualDelegate:null,execution:null,issue:'offline',agreement:{},frameCount:0}
         :await measure(config,owner);
       if(session!==owner)break;
-      if(report){runs.push(report);state.report.runs.push(aggregate(report));saveLab(state);}
+      if(report){runs.push(report);state.trackingDiagnostics=runs;state.report.runs.push(aggregate(report));saveLab(state);}
       $('report').textContent=JSON.stringify(state.report,null,2);
     }
     if(session===owner){
@@ -222,7 +221,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&session){
 }});
 window.addEventListener('pagehide',()=>{if(session)stop();});
 $('record').onclick=async()=>{
-  const json=JSON.stringify(state.report??null,null,2);
+  const json=JSON.stringify({report:state.report??null,trackingDiagnostics:state.trackingDiagnostics??[]},null,2);
   try{await navigator.clipboard.writeText(json);$('record').textContent='Copied';}
   catch{$('copy').hidden=false;$('copy').value=json;$('copy').select();}
 };

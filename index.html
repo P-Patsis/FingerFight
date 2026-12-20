@@ -43,6 +43,15 @@
         <button id="joinBtn" class="btn">Join</button>
       </div>
       <button id="computerBtn" class="btn">Play against computer</button>
+      <details id="trackingOptions" hidden><summary>Tracking options</summary>
+        <label>Backend <select id="trackingMode">
+          <option value="auto">Auto</option><option value="original">Original GPU</option>
+          <option value="accelerated">GPU Worker</option><option value="cpu-worker">CPU Worker</option>
+          <option value="lite-gpu">Lite GPU</option><option value="lite-cpu">Lite CPU / WASM</option>
+          <option value="staggered">Experimental staggered GPU</option><option value="staggered-mixed">Experimental staggered GPU + CPU</option>
+        </select></label>
+        <button id="trackingReset" class="btn small" type="button">Reset tracking</button>
+      </details>
       <a id="performanceLab" class="btn" href="tracking-preview/index.html" hidden>Performance Lab</a>
       <button id="activeGamesBtn" class="btn" hidden>Active Games</button>
       <div class="random-search-action"><button id="randomBtn" class="btn" aria-expanded="false" aria-controls="randomModePicker">Find a random opponent</button>
@@ -119,7 +128,7 @@
         <div id="setupAbout" class="card">
         <button id="copyProfileDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button>
         <p>Developer: Phoenix Padzler Labs</p>
-        <p>Version: 0.3.04-prototype</p>
+        <p>Version: 0.3.05-prototype</p>
         <p>Support: <a href="mailto:phoenixpadzlerlabs@gmail.com">phoenixpadzlerlabs@gmail.com</a></p>
         <details id="openSourceLicences"><summary>Open-source licences</summary>
           <pre id="licenceNoticeText" tabindex="0" aria-label="Third-party licence notices"></pre>
