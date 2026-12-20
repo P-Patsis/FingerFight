@@ -14,10 +14,10 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 
 @CapacitorPlugin(name = "LabReport")
 public class LabReport extends Plugin {
@@ -51,7 +51,9 @@ public class LabReport extends Plugin {
             File cache = new File(getContext().getCacheDir(), "lab-reports");
             if (!cache.isDirectory() && !cache.mkdirs()) throw new IOException("Report cache is unavailable");
             File file = new File(cache, filename(call));
-            Files.write(file.toPath(), json.getBytes(StandardCharsets.UTF_8));
+            try (OutputStream output = new FileOutputStream(file)) {
+                output.write(json.getBytes(StandardCharsets.UTF_8));
+            }
             Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
             Intent intent = new Intent(Intent.ACTION_SEND).setType(MIME)
                 .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
