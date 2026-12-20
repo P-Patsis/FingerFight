@@ -23,15 +23,17 @@ export class HandInference {
 
   get busy(){return !!(this.creating||this.pending);}
 
-  async detect(video,stamp,width,captureFrame){
+  async detect(video,stamp,width,captureFrame,longestEdge=false){
     if(this.closed)throw Error('Inference worker closed');
     if(this.busy)return null;
     this.creating=true;
     let frame;
     const start=performance.now();
     try{
-      const options=width&&video.videoWidth>width
-        ? {resizeWidth:width,resizeHeight:Math.round(video.videoHeight*width/video.videoWidth),resizeQuality:'low'}
+      const edge=longestEdge?Math.max(video.videoWidth,video.videoHeight):video.videoWidth;
+      const options=width&&edge>width
+        ? {resizeWidth:Math.max(1,Math.round(video.videoWidth*width/edge)),
+          resizeHeight:Math.max(1,Math.round(video.videoHeight*width/edge)),resizeQuality:'low'}
         : undefined;
       frame=await createImageBitmap(video,options);
       if(this.closed)return null;
@@ -94,15 +96,46 @@ export class StaggeredHandInference {
       gpuError:ready.find(item=>item.gpuError)?.gpuError,
     };
   }
-  detect(video,stamp,width,captureFrame){
+  detect(video,stamp,width,captureFrame,longestEdge=false){
     for(let offset=0;offset<this.clients.length;offset++){
       const index=(this.next+offset)%this.clients.length;
       if(!this.clients[index].busy){
         this.next=(index+1)%this.clients.length;
-        return this.clients[index].detect(video,stamp,width,captureFrame);
+        return this.clients[index].detect(video,stamp,width,captureFrame,longestEdge=false);
       }
     }
     return Promise.resolve(null);
   }
   close(){for(const client of this.clients)client.close();}
+}
+
+// Staging feasibility only. Measure the WebView frame copy and local bridge separately
+// from native inference before considering a native-owned camera.
+export class NativeHandInference {
+  constructor(){
+    this.plugin=globalThis.Capacitor.registerPlugin('NativeTracking');
+    this.canvas=document.createElement('canvas');
+  }
+  load({delegate}){return this.plugin.start({delegate});}
+  async detect(video,stamp,width=320){
+    if(this.busy||this.closed)return null;
+    this.busy=true;
+    const started=performance.now();
+    try{
+      const scale=Math.min(1,width/Math.max(video.videoWidth,video.videoHeight));
+      const w=Math.max(1,Math.round(video.videoWidth*scale)),h=Math.max(1,Math.round(video.videoHeight*scale));
+      if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
+      this.canvas.getContext('2d').drawImage(video,0,0,w,h);
+      const jpeg=this.canvas.toDataURL('image/jpeg',.86).split(',')[1];
+      const sent=performance.now(), frameStamp=Math.floor(stamp);
+      const response=await this.plugin.detect({jpeg,stamp:frameStamp});
+      if(this.closed||response.stamp!==frameStamp)return null;
+      return {...response,bitmapMs:sent-started,roundTripMs:performance.now()-sent};
+    }finally{this.busy=false;}
+  }
+  close(){
+    this.closed=true;
+    this.canvas.width=this.canvas.height=1;
+    void this.plugin.stop().catch(()=>{});
+  }
 }

@@ -46,3 +46,17 @@ test('worker inference errors retain operation, delegate and timing',async()=>{
      error.delegate==='GPU'&&error.elapsedMs===22);
  }finally{client.close();}
 });
+
+test('long-edge mode bounds portrait frames without altering the legacy width profile', async()=>{
+ const original=globalThis.createImageBitmap;
+ const sizes=[];
+ globalThis.createImageBitmap=async(_video,options)=>{sizes.push(options);return {close(){}};};
+ const worker={terminate(){},postMessage({id}){this.onmessage({data:{id,result:{landmarks:[]}}});}};
+ const client=new HandInference(worker);
+ const video={videoWidth:360,videoHeight:480};
+ try{
+   await client.detect(video,1,320);
+   await client.detect(video,2,320,undefined,true);
+   assert.deepEqual(sizes.map(({resizeWidth,resizeHeight})=>[resizeWidth,resizeHeight]),[[320,427],[240,320]]);
+ }finally{client.close();globalThis.createImageBitmap=original;}
+});

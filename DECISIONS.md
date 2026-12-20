@@ -742,3 +742,6 @@ Camera readiness uses a recent successful inference from the active decoded stre
 - Desktop GTX 1050 Ti with default hardware ANGLE is provisionally accepted by the owner. Mobile uses a provisional two-hand single tracker while awaiting physical comparisons.
 
 - 0.3.05 uses one hand and a five-finger ceiling in new live play. It clears the 0.3.04 tracking cache and uses explicit staging experiments until physical measurements support a new default. A fallback or renderer failure is recorded separately from successful GPU inference.
+
+- 0.3.06 keeps single-hand MediaPipe and explicit backend selection. Isolated delegate throughput does not select a device default. Use acquisition cadence, observation age and frame pacing in actual gameplay.
+- The opt-in native Android probe returns timestamped landmarks over Capacitor. Its WebView JPEG encode, local transfer and native decode are part of the measured path. The probe never runs in ordinary matches and never sends frames to a server.

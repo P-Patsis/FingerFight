@@ -13,7 +13,7 @@ import { skinIdOf } from './skins.js';
 import { resolveLoadout, stackToWire, genWire, gen, rerollPainting } from './cosmetics.js';
 import { cleanColor, cleanSkelStyle } from './layers.js';
 import { ParticleSystem } from './particles.js';
-import { HandInference,StaggeredHandInference,inferenceWorkerCount } from './hand-inference.js';
+import { HandInference,NativeHandInference,StaggeredHandInference,inferenceWorkerCount } from './hand-inference.js';
 
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -91,9 +91,9 @@ export class HandCam {
     const delegate=this.preferredDelegate??'GPU';
     if(this.trackerOptions?.worker){
       try{
-        if(typeof globalThis.createImageBitmap!=='function'||typeof globalThis.OffscreenCanvas!=='function')
+        if(!this.trackerOptions.native&&(typeof globalThis.createImageBitmap!=='function'||typeof globalThis.OffscreenCanvas!=='function'))
           throw Error('Transferable bitmaps or OffscreenCanvas unavailable');
-        this.inference=this.trackerOptions.secondary?new StaggeredHandInference(this.trackerOptions.secondary):new HandInference();
+        this.inference=this.trackerOptions.native?new NativeHandInference():this.trackerOptions.secondary?new StaggeredHandInference(this.trackerOptions.secondary):new HandInference();
         const ready=await this.inference.load({module:base+'/vision_bundle.mjs',wasm:base+'/wasm',model,hands,delegate,
           backend:this.trackerOptions.model});
         this.delegate=ready.delegate;
@@ -262,7 +262,6 @@ export class HandCam {
         lastFrame=performance.now();
         if(!receivedFrame)this.diagnose('first-frame',null,lastFrame-lastInference);
         receivedFrame=true;
-        if (this.canvas.width !== v.videoWidth || this.canvas.height !== v.videoHeight) { this.canvas.width = v.videoWidth; this.canvas.height = v.videoHeight; }
         if(this.inference?.busy)return false;
         const capturedAt = Date.now();
         const capturedMono = performance.now();
@@ -319,7 +318,7 @@ export class HandCam {
           if(stalePhoto)stalePhoto.pairedFrame=null;
           this.samples.push(s);
           if (this.samples.length > SAMPLES) this.samples.shift();
-          const asynchronous=workerTiming?.execution==='worker';
+          const asynchronous=!!workerTiming&&workerTiming.execution!=='sync';
           s.streamGeneration=this.gen;
           s.asynchronous=asynchronous;
           s.pairedFrame=pairedFrame;
@@ -338,8 +337,15 @@ export class HandCam {
           const paint=!layered||changed||hands.length>0&&
             (asynchronous&&this.interpolatePreview||now-(this.lastOverlayPaint??-Infinity)>=spacing);
           let previewRendered=layered;
-          if(paint){
-            this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
+          const drawStart=performance.now();
+          if(paint&&(!this.skipOverlay||!layered)){
+            const scale=layered&&this.previewSize?Math.min(1,this.previewSize/Math.max(v.videoWidth,v.videoHeight)):1;
+            const width=Math.max(1,Math.round(v.videoWidth*scale)),height=Math.max(1,Math.round(v.videoHeight*scale));
+            if(this.canvas.width!==width||this.canvas.height!==height){
+              this.canvas.width=width;this.canvas.height=height;
+              this.hd=[];
+            }
+            this.ctx.clearRect(0,0,width,height);
             if(layered)this.canvas.classList?.remove?.('camera-composited');
             else if(this.matchPreview&&!this.hideLocalVideo){
               try{
@@ -352,15 +358,14 @@ export class HandCam {
             }
             this.lastOverlayPaint=now;this.lastOverlayHands=hands.length;
           }
-          const drawStart=performance.now();
           if(paint&&!this.skipOverlay){
-            if(this.basicPreview)drawSkeleton(this.ctx,hands,v.videoWidth,v.videoHeight,3);
+            if(this.basicPreview)drawSkeleton(this.ctx,hands,this.canvas.width,this.canvas.height,3);
             else if(asynchronous&&this.interpolatePreview&&layered&&this.overlay.puppet){
               s.renderPose=this.#followPreview(s,trace);
             }else s.renderPose=this.#drawOverlay(hands,scores,s.count,worlds,trace);
           }
           const t2 = performance.now();
-          this.timing = { detect: this.timing.detect * 0.8 + inferenceMs * 0.2, draw: this.timing.draw * 0.8 + (t2 - t1) * 0.2 };
+          this.timing = { detect: this.timing.detect * 0.8 + inferenceMs * 0.2, draw: this.timing.draw * 0.8 + (t2 - drawStart) * 0.2 };
           lastInference=t2;inferred=true;
           s.timing = this.timing;
           s.puppetPaintMs=t2-drawStart;
@@ -397,13 +402,13 @@ export class HandCam {
         if(this.inference){
           const frameGeneration=this.gen,client=this.inference,deliver=this.onFrame;
           const scope=this.observationScope?.();
-          void client.detect(v,t0,this.trackerOptions?.width,this.capturePairedFrame?.()?bitmap=>this.#pairFrame(bitmap):undefined).then(response=>{
+          void client.detect(v,t0,this.trackerOptions?.width,this.capturePairedFrame?.()?bitmap=>this.#pairFrame(bitmap):undefined,this.longestInferenceEdge).then(response=>{
             if(!response||this.inference!==client||this.gen!==frameGeneration||runId!==this.runId||
                this.onFrame!==deliver||this.observationScope?.()!==scope)return;
             if(capturedMono<=lastDelivered)return;
             lastDelivered=capturedMono;
             const {result,inferenceMs,bitmapMs,roundTripMs}=response;
-            accept(result,inferenceMs,performance.now(),{execution:'worker',bitmapMs,roundTripMs},response.pairedFrame);
+            accept(result,inferenceMs,performance.now(),{execution:this.trackerOptions?.native?'native':'worker',bitmapMs,roundTripMs},response.pairedFrame);
           },error=>{
             if(this.inference!==client||!this.running||this.runId!==runId)return;
             this.workerFallback=error?.message??'Worker inference failed';

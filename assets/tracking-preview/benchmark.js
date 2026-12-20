@@ -144,6 +144,34 @@ async function measure(config,owner){
 }
 
 let state=labState();
+const mobileGameplay=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+const gameplayCases=[
+  ['GAME-REF','&interpolate=1'],
+  ...(mobileGameplay?[
+    ['GAME-NOPUP','&isolate=puppet'],
+    ['GAME-STATIC','&interpolate=1&isolate=sparring,scenery,titles'],
+    ['GAME-30','&presentation=30&preview=320&edge=longest'],
+    ['GAME-REPEAT','&interpolate=1'],
+  ]:[
+    ['GAME-256','&width=256'],
+    ['GAME-192','&width=192'],
+  ]),
+];
+if(globalThis.Capacitor?.isPluginAvailable?.('NativeTracking'))gameplayCases.push(
+  ['GAME-NATIVE-GPU','&presentation=30&preview=320&native=GPU'],
+  ['GAME-NATIVE-CPU','&presentation=30&preview=320&native=CPU'],
+);
+function launchGameplay(state){
+  const next=gameplayCases.find(([code])=>!state.report.runs.some(run=>run.code===code));
+  if(!next)return false;
+  const [code,options]=next;
+  state.gamePending=true;
+  saveLab(state);
+  $('status').textContent='Starting '+code+'. Keep using Rock, Paper and Scissors.';
+  location.assign('../?dev=1&perf=1&lab=1&inference=accelerated&gameplay=1&case='+code+options);
+  return true;
+}
+
 async function retryUpload(){
   if(!STAGING||!state.finished||!state.report?.runs.length)return;
   if(state.uploaded){$('status').textContent='Report uploaded · '+state.report.id;return;}
@@ -169,6 +197,8 @@ async function start(){
   $('report').textContent='Preparing camera…';
   $('camera').textContent='Stop benchmark';
   try{
+    state.focused=$('programme').value==='game';
+    if(state.focused&&launchGameplay(state))return;
     saveLab(state);
     const started=performance.now();
     const error=await camera.startCamera();
@@ -192,7 +222,7 @@ async function start(){
     if(session===owner){
       state.gamePending=true;saveLab(state);
       $('status').textContent='Starting local match. Follow the in-game gesture prompts.';
-      location.assign('../?dev=1&perf=1&lab=1&inference=accelerated');
+      location.assign('../?dev=1&perf=1&lab=1&inference=accelerated&interpolate=1');
     }
   }catch(error){
     if(session===owner)$('status').textContent=String(error);
@@ -226,6 +256,9 @@ $('record').onclick=async()=>{
   catch{$('copy').hidden=false;$('copy').value=json;$('copy').select();}
 };
 
+if(state.focused&&state.gamePending&&new URLSearchParams(location.search).has('resume')&&!launchGameplay(state)){
+  state.gamePending=false;state.finished=true;saveLab(state);
+}
 if(state.report?.runs.length)$('report').textContent=JSON.stringify(state.report,null,2);
 $('upload').onclick=()=>{
   const token=$('grant').value.trim();

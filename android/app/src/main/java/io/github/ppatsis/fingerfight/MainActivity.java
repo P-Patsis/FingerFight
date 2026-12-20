@@ -7,6 +7,7 @@ import android.webkit.WebView;
 import android.util.Log;
 import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.Plugin;
 import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
@@ -29,6 +30,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PushStatus.class);
         registerPlugin(InviteShare.class);
         registerPlugin(InstallSetup.class);
+        try {
+            registerPlugin(Class.forName(getPackageName().replaceFirst("[.](staging|debug)$", "") + ".NativeTracking")
+                .asSubclass(Plugin.class));
+        } catch (ClassNotFoundException ignored) { /* Enabled only in native tracking staging builds. */ }
         super.onCreate(savedInstanceState);
         if (getBridge() == null) pageReady = true;
         else getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);

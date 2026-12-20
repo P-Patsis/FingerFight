@@ -90,6 +90,7 @@ globalThis.addEventListener?.('unhandledrejection', ev => showFatal(ev.reason));
 const perfQuery=new URLSearchParams(location.search);
 const performanceDebug=(STAGING||DEVELOPMENT_TOOLS)&&perfQuery.get('dev')==='1';
 const labGameplay=STAGING&&perfQuery.get('lab')==='1'&&labState().gamePending===true;
+const focusedGameplay=labGameplay&&perfQuery.get('gameplay')==='1';
 const trackingMode=STAGING?({worker:'accelerated'}[perfQuery.get('inference')]??perfQuery.get('inference')??'auto'):'auto';
 const inferenceWidth=perfQuery.has('width')?Number(perfQuery.get('width')):undefined;
 const normalizeSettings=value=>{
@@ -5763,6 +5764,10 @@ function observeCamera(camera,source='match'){
     camera.trackerOptions=camera.compatibilityProfile;
     camera.preferredDelegate=camera.compatibilityProfile.delegate;
   }
+  if(focusedGameplay&&globalThis.Capacitor?.isPluginAvailable?.('NativeTracking')&&['GPU','CPU'].includes(perfQuery.get('native'))){
+    camera.trackerOptions={...camera.trackerOptions,native:true,worker:true,width:320};
+    camera.preferredDelegate=perfQuery.get('native');
+  }
   configureCameraDiagnostics(camera,source);
   camera.capturePairedFrame=()=>inGame&&!labGameplay&&round?.phase==='guess'&&cam===camera&&
     (matchKind==='computer'&&style.mode.startsWith('photo-')||matchKind==='private'&&privacy.allowed('allowShare'));
@@ -5934,7 +5939,9 @@ function runtimeDiagnostics(){
 function configureCameraDiagnostics(camera,source){
   if(!camera)return;
   if(performanceDebug){
-    camera.interpolatePreview=trackingMode==='accelerated';
+    camera.interpolatePreview=trackingMode==='accelerated'&&perfQuery.get('interpolate')==='1';
+    camera.previewSize=source==='match'&&perfQuery.get('preview')==='320'?320:0;
+    camera.longestInferenceEdge=perfQuery.get('edge')==='longest';
     camera.preferredDelegate=perfQuery.get('delegate')==='cpu'?'CPU':camera.preferredDelegate;
     camera.useAnimationFrame=perfQuery.get('scheduler')==='raf';
     camera.unsmoothedPreview=perfQuery.get('smoothing')==='off';
@@ -6087,7 +6094,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.3.05-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
+    const report=JSON.stringify({application:'0.3.06-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
       firstPaintMs:performance.getEntriesByName?.('first-contentful-paint')[0]?.startTime},
       recognition:recognitionFrames,rendering:renderingTrace,audio:audioDiagnostics()},null,2);
     try{
@@ -7361,15 +7368,26 @@ if(labGameplay){
     await $('computerBtn').onclick();
     settings=normalizeSettings({...settings,gameMode:mode});
     void $('startBtn').onclick();
-    const deadline=performance.now()+35000;
+    const deadline=performance.now()+(focusedGameplay?21000:35000);
     while(performance.now()<deadline&&currentScreen!=='over'&&!document.hidden)await wait(500);
     const frames=renderingTrace.frames.map(frame=>frame.ms);
     const samples=renderingTrace.camera,first=samples[0],last=samples.at(-1);
     const span=last?.selectedMono-first?.selectedMono;
+    const active=samples.filter(frame=>frame.phase==='guess');
+    const acquisitionIntervals=active.slice(1).flatMap((frame,index)=>{
+      const previous=active[index],dt=frame.selectedMono-previous.selectedMono;
+      return frame.round===previous.round&&dt>0?[dt]:[];
+    });
     const delegate=last?.delegate??cam?.delegate??null,execution=last?.execution??null;
     const timings=matchDiagnostics.filter(event=>event.event==='camera-pipeline');
     const metrics={
       fps:span>0?(samples.length-1)*1000/span:undefined,
+      activeFps:acquisitionIntervals.length?acquisitionIntervals.length*1000/acquisitionIntervals.reduce((sum,ms)=>sum+ms,0):undefined,
+      activeInferenceP50:median(active.map(frame=>frame.inferenceMs)),
+      activeInferenceP95:median(active.map(frame=>frame.inferenceMs),.95),
+      selectionAgeP95:median(active.map(frame=>frame.deliveryMono-frame.selectedMono),.95),
+      bitmapP95:median(active.map(frame=>frame.bitmapMs),.95),
+      transferP95:median(active.map(frame=>frame.roundTripMs),.95),
       inferenceP50:median(samples.map(frame=>frame.inferenceMs)),
       inferenceP95:median(samples.map(frame=>frame.inferenceMs),.95),
       inferenceP99:median(samples.map(frame=>frame.inferenceMs),.99),
@@ -7391,20 +7409,23 @@ if(labGameplay){
       audioEvents:audioDiagnostics().filter(event=>event.at>=audioStarted).length,
       results:Number(currentScreen==='over'),gameplayMs:performance.now()-started,frames:frames.length,
     };
+    const camRequested=cam?.trackerOptions?.native?'native':'worker';
+    const requestedDelegate=camRequested==='native'?perfQuery.get('native'):'GPU';
     resetAll();
     Object.assign(metrics,HandCam.resources());
     delete metrics.inferenceLoops;delete metrics.canvasLoops;
-    state.report.runs.push({code:mode==='rps'?'GAME-R':'GAME-F',requested:'worker',actual:execution,delegate:'GPU',actualDelegate:delegate,
-      status:!samples.length?'failed':execution!=='worker'||delegate!=='GPU'?'fallback':'ok',
+    state.report.runs.push({code:focusedGameplay&&['GAME-REF','GAME-REPEAT','GAME-256','GAME-192','GAME-30','GAME-NOPUP','GAME-MIN','GAME-STATIC','GAME-NATIVE-GPU','GAME-NATIVE-CPU'].includes(perfQuery.get('case'))?perfQuery.get('case'):mode==='rps'?'GAME-R':'GAME-F',requested:camRequested,actual:execution,delegate:requestedDelegate,actualDelegate:delegate,
+      status:!samples.length?'failed':execution!==camRequested||delegate!==requestedDelegate?'fallback':'ok',
       metrics:Object.fromEntries(Object.entries(metrics).filter(([,value])=>Number.isFinite(value)&&value>=0))});
     saveLab(state);
   };
   setTimeout(async()=>{
     try{
-      await run('finger');
+      await run(focusedGameplay?'rps':'finger');
     }finally{
-      state.gamePending=false;state.finished=true;saveLab(state);
-      location.replace('tracking-preview/index.html');
+      const continueComparison=focusedGameplay&&!document.hidden;
+      state.gamePending=continueComparison;state.finished=!continueComparison;saveLab(state);
+      location.replace('tracking-preview/index.html'+(continueComparison?'?resume=1':''));
     }
   },1000);
 }

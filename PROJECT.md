@@ -228,3 +228,7 @@ Staging has local compatibility selection, two-hand tracking and explicit privat
 ## 0.3.05 performance recovery
 
 0.3.04 failed physical acceptance. Staging returns to the original synchronous GPU path with one hand and exposes explicit worker and Lite experiments. See [HANDOFF.md](HANDOFF.md) for the failure evidence and device comparison.
+
+## 0.3.06 gameplay performance
+
+Physical 0.3.05 results confirmed GPU execution on both devices. The A71 worker dropped from 11.8 FPS in isolation to 3.95 FPS in the gameplay run. The staging comparison now separates acquisition cadence, puppets, decorative scenery and 30 FPS sparring, with a cold reference and a repeated reference. See [HANDOFF.md](HANDOFF.md) for the measurements and physical acceptance steps.

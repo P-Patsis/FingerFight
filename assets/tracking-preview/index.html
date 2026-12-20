@@ -19,6 +19,10 @@ textarea{display:block;width:98%;height:12rem}
 <label>Staging upload code <input id="grant" type="password" autocomplete="off" spellcheck="false"></label>
 <p>Starting with a code authorizes upload of one numerical report. You can run offline or leave the code blank to store results locally.</p>
 <button id="upload" type="button">Upload saved report</button>
+<label>Programme <select id="programme">
+  <option value="game">Gameplay comparison</option>
+  <option value="full">Tracking benchmark followed by gameplay</option>
+</select></label>
 <button id="camera" type="button">Start Performance Lab</button>
 <p id="status" role="status">Camera off</p>
 <div class="preview"><video id="video" playsinline muted></video><canvas id="overlay"></canvas></div>
