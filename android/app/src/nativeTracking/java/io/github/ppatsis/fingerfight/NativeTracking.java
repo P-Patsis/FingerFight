@@ -1,9 +1,18 @@
 package io.github.ppatsis.fingerfight;
 
+import android.app.ActivityManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Debug;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Base64;
+import android.util.Log;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -26,6 +35,32 @@ public class NativeTracking extends Plugin {
     private final AtomicBoolean busy = new AtomicBoolean();
     private HandLandmarker tracker;
     private long previousStamp = -1;
+    private boolean firstHand;
+
+    @PluginMethod
+    public void deviceState(PluginCall call) {
+        JSObject state = new JSObject();
+        ActivityManager activity = getContext().getSystemService(ActivityManager.class);
+        if (activity != null) {
+            ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+            activity.getMemoryInfo(memory);
+            state.put("availableMemoryBytes", memory.availMem);
+        }
+        Intent battery = getContext().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (battery != null) {
+            int temperature = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+            if (temperature != Integer.MIN_VALUE) state.put("batteryCelsius", temperature / 10.0);
+            state.put("pluggedIn", battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0);
+        }
+        PowerManager power = getContext().getSystemService(PowerManager.class);
+        if (power != null && Build.VERSION.SDK_INT >= 29) state.put("thermalStatus", power.getCurrentThermalStatus());
+        if (power != null && Build.VERSION.SDK_INT >= 30) {
+            float headroom = power.getThermalHeadroom(0);
+            if (Float.isFinite(headroom)) state.put("thermalHeadroom", headroom);
+        }
+        state.put("appProcessPssKiB", Debug.getPss());
+        call.resolve(state);
+    }
 
     @PluginMethod
     public void start(PluginCall call) {
@@ -42,7 +77,8 @@ public class NativeTracking extends Plugin {
                 call.resolve(new JSObject().put("delegate", delegate.name())
                     .put("modelMs", elapsed(started)));
             } catch (RuntimeException | LinkageError error) {
-                call.reject("Native tracker initialization failed: " + error.getMessage());
+                Log.e("FFNativeTracking", "initialize", error);
+                call.reject("initialize: " + error.getClass().getSimpleName() + ": " + error.getMessage());
             }
         });
     }
@@ -57,20 +93,28 @@ public class NativeTracking extends Plugin {
         }
         inference.execute(() -> {
             Bitmap bitmap = null;
+            String operation = "frame-validation";
             try {
                 if (tracker == null || stamp <= previousStamp) {
                     call.reject("Native tracker unavailable or stale frame");
                     return;
                 }
                 long started = SystemClock.elapsedRealtimeNanos();
+                operation = "jpeg-decode";
                 byte[] bytes = Base64.decode(jpeg, Base64.DEFAULT);
                 bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                 if (bitmap == null) throw new IllegalArgumentException("Could not decode frame");
                 long detecting = SystemClock.elapsedRealtimeNanos();
                 previousStamp = stamp;
+                operation = "detect-for-video";
                 try (MPImage image = new BitmapImageBuilder(bitmap).build()) {
                     var result = tracker.detectForVideo(image, stamp);
                     double inferenceMs = elapsed(detecting);
+                    if (previousStamp == stamp && !result.landmarks().isEmpty() && !firstHand) {
+                        firstHand = true;
+                        Log.i("FFNativeTracking", "first hand result " + bitmap.getWidth() + "x" + bitmap.getHeight());
+                    }
+                    operation = "result-serialize";
                     JSArray hands = new JSArray(), worldHands = new JSArray(), sides = new JSArray();
                     for (var hand : result.landmarks()) {
                         JSArray points = new JSArray();
@@ -92,7 +136,8 @@ public class NativeTracking extends Plugin {
                             .put("landmarks", hands).put("worldLandmarks", worldHands).put("handedness", sides)));
                 }
             } catch (RuntimeException | LinkageError error) {
-                call.reject("Native inference failed: " + error.getMessage());
+                Log.e("FFNativeTracking", operation, error);
+                call.reject(operation + ": " + error.getClass().getSimpleName() + ": " + error.getMessage());
             } finally {
                 if (bitmap != null) bitmap.recycle();
                 busy.set(false);
@@ -120,6 +165,7 @@ public class NativeTracking extends Plugin {
             tracker = null;
         }
         previousStamp = -1;
+        firstHand = false;
     }
 
     private static double elapsed(long started) {

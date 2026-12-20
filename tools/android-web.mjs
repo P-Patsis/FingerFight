@@ -1,7 +1,7 @@
 import {configureStagingClient} from './staging-target.mjs';
 import { disableDevelopmentTools } from './release-web.mjs';
 // Assemble only the public game shell, never the backend or repository files.
-import { execFileSync } from 'node:child_process';
+import {writeLabProvenance} from './lab-provenance.mjs';
 import { mkdir, copyFile, readFile, writeFile, cp, rm, access } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { shellFiles } from './stamp.mjs';
@@ -31,8 +31,6 @@ const staging=process.env.FF_ANDROID_STAGING==='1';
 if(staging){
   await configureStagingClient(out);
   await cp(new URL('../assets/tracking-preview/',import.meta.url),new URL('tracking-preview/',out),{recursive:true});
-  const commit=execFileSync('git',['rev-parse','--short','HEAD'],{encoding:'utf8'}).trim();
-  await writeFile(new URL('tracking-preview/build.json',out),JSON.stringify({commit,platform:'android'}));
 }
 const release=staging||process.env.FF_ANDROID_RELEASE==='1';
 if (release) await disableDevelopmentTools(out);
@@ -51,3 +49,5 @@ await writeFile(index, (await readFile(index, 'utf8')).replace('</body>', '<scri
 // Capacitor SystemBars supplies CSS custom properties for Android edge-to-edge.
 const css = new URL('css/style.css', out);
 await writeFile(css, (await readFile(css, 'utf8')).replace(/env\(safe-area-inset-(top|right|bottom|left)(?:,\s*0px)?\)/g, 'var(--safe-area-inset-$1, 0px)'));
+
+if(staging)await writeLabProvenance(out,process.env.FF_ANDROID_NATIVE_TRACKING==='1'?'android-native':'android-standard');

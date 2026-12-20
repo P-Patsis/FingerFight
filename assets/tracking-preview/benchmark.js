@@ -1,3 +1,5 @@
+import {runIsolation} from './isolation.js';
+import {sfx} from '../js/audio.js';
 import {API_URL,STAGING} from '../js/service-config.js';
 import {LAB_SCHEMA,LAB_VERSION,labState,saveLab,uploadLab} from '../js/performance-report.js';
 import {HandCam} from '../js/hands.js';
@@ -18,16 +20,6 @@ const percentiles=values=>{
 const rate=(count,duration)=>duration>0?Math.round(count/duration*10000)/10:null;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
-const configs=[
-  ['B01',false,0,'GPU'],
-  ['B04',true,320,'GPU'],
-  ['B04',true,320,'CPU'],
-  ['B05',true,256,'GPU'],
-  ['B13',true,192,'GPU'],
-  ['B03',true,0,'GPU'],
-  ['B14',true,256,'GPU','lite'],
-  ['B15',true,256,'CPU','lite'],
-].map(([name,worker,width,delegate,model])=>({name,worker,hands:1,width,runtime:'0.10.14',delegate,model}));
 function aggregate(run){
   const labelled=Object.values(run.agreement);
   const metrics={
@@ -39,8 +31,8 @@ function aggregate(run){
     labelled:labelled.reduce((n,p)=>n+p.total,0),rpsCorrect:labelled.reduce((n,p)=>n+p.correct,0),
     countCorrect:labelled.reduce((n,p)=>n+p.correctFingerCount,0),
   };
-  const requested=run.requested.worker?'worker':'sync';
-  const status=run.issue==='offline'?'unsupported':run.issue||!run.frameCount?'failed':
+  const requested=run.requested.native?'native':run.requested.worker?'worker':'sync';
+  const status=run.issue==='offline'?'unsupported':run.issue||!run.frameCount||run.requested.native&&!run.landmarkObservations?'failed':
     run.workerFallback||run.execution!==requested||run.actualDelegate!==(run.requested.secondary&&run.requested.secondary!==run.requested.delegate?'CPU+GPU':run.requested.delegate)?'fallback':'ok';
   return {code:run.requested.name,requested,actual:run.execution,delegate:run.requested.delegate,
     actualDelegate:run.actualDelegate,status,metrics:Object.fromEntries(Object.entries(metrics).filter(([,v])=>Number.isFinite(v)&&v>=0))};
@@ -59,13 +51,15 @@ function summarize(config,samples,intervals,events,ready,initMs,issue){
     workerFallback:camera.workerFallback??null,issue,modelReadyMs:initMs,firstInferenceAfterModelMs:ready,
     executionModes:[...new Set(samples.map(frame=>frame.execution))],
     actualDelegates:[...new Set(samples.map(frame=>frame.delegate))],
-    frameCount:samples.length,measurementSpanMs:Number.isFinite(elapsed)?elapsed:null,
+    frameCount:samples.length,landmarkObservations:samples.filter(frame=>frame.hasLandmarks).length,measurementSpanMs:Number.isFinite(elapsed)?elapsed:null,
     cameraWidth:last?.videoWidth??null,cameraHeight:last?.videoHeight??null,
     cameraFps:Number.isFinite(first?.presentedFrames)&&Number.isFinite(last?.presentedFrames)
       ?rate(last.presentedFrames-first.presentedFrames,elapsed):null,
     processedFps:rate(samples.length-1,elapsed),
     inferenceMs:percentiles(samples.map(frame=>frame.inferenceMs)),
     bitmapMs:percentiles(samples.map(frame=>frame.bitmapMs)),
+    nativeDecodeMs:percentiles(samples.map(frame=>frame.decodeMs)),
+    backendRoundTripMs:percentiles(samples.map(frame=>frame.roundTripMs)),
     transferAndDispatchMs:percentiles(samples.map(frame=>frame.roundTripMs-frame.inferenceMs)),
     resizeMs:percentiles(samples.map(frame=>frame.resizeMs)),
     observationAgeAtCanvasMs:percentiles(samples.map(frame=>frame.observationAgeAtDrawMs)),
@@ -97,7 +91,7 @@ async function measure(config,owner){
     const reading=readRps(sample,camera.video.videoWidth/camera.video.videoHeight||1);
     const offset=sample.capturedMono-startMeasure;
     const expected=offset>=0&&offset<measureMs&&offset%poseMs>=650?poses[Math.floor(offset/poseMs)]:null;
-    Object.assign(sample.pipeline,{expected,gesture:reading.value??null,count:sample.has?sample.count:null,reacquired:sample.has&&priorHand===false});
+    Object.assign(sample.pipeline,{expected,hasLandmarks:!!sample.has,gesture:reading.value??null,count:sample.has?sample.count:null,reacquired:sample.has&&priorHand===false});
     priorHand=sample.has;
   };
   camera.onTiming=entry=>{
@@ -145,22 +139,9 @@ async function measure(config,owner){
 
 let state=labState();
 const mobileGameplay=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-const gameplayCases=[
-  ['GAME-REF','&interpolate=1'],
-  ...(mobileGameplay?[
-    ['GAME-NOPUP','&isolate=puppet'],
-    ['GAME-STATIC','&interpolate=1&isolate=sparring,scenery,titles'],
-    ['GAME-30','&presentation=30&preview=320&edge=longest'],
-    ['GAME-REPEAT','&interpolate=1'],
-  ]:[
-    ['GAME-256','&width=256'],
-    ['GAME-192','&width=192'],
-  ]),
+const gameplayCases=mobileGameplay?[['GAME-REF','']]:[
+  ['GAME-REF',''],['GAME-256','&width=256'],['GAME-192','&width=192'],['GAME-ORIGINAL','&inference=original'],
 ];
-if(globalThis.Capacitor?.isPluginAvailable?.('NativeTracking'))gameplayCases.push(
-  ['GAME-NATIVE-GPU','&presentation=30&preview=320&native=GPU'],
-  ['GAME-NATIVE-CPU','&presentation=30&preview=320&native=CPU'],
-);
 function launchGameplay(state){
   const next=gameplayCases.find(([code])=>!state.report.runs.some(run=>run.code===code));
   if(!next)return false;
@@ -168,7 +149,7 @@ function launchGameplay(state){
   state.gamePending=true;
   saveLab(state);
   $('status').textContent='Starting '+code+'. Keep using Rock, Paper and Scissors.';
-  location.assign('../?dev=1&perf=1&lab=1&inference=accelerated&gameplay=1&case='+code+options);
+  location.assign('../?dev=1&perf=1&lab=1&gameplay=1&case='+code+(options.includes('inference=')?options:'&inference=accelerated'+options));
   return true;
 }
 
@@ -184,46 +165,60 @@ async function start(){
   if(busy||!STAGING)return;
   busy=true;
   const owner=session={};
+  const unlock=sfx.unlock(true);
   const token=$('grant').value.trim();
   if(token&&!/^[a-f0-9]{48}$/.test(token)){
     $('status').textContent='Enter the 48-character upload code or leave it blank for local storage.';
     busy=false;session=null;return;
   }
-  const {commit,platform}=await fetch('./build.json').then(response=>response.json()).catch(()=>({commit:'0000000'}));
+  const provenance=await fetch('./build.json').then(response=>response.json()).catch(()=>null);
+  if(provenance?.version!==LAB_VERSION||!provenance?.assetRevision){
+    $('status').textContent='Versioned build metadata is unavailable. Reload the Performance Lab.';
+    session=null;busy=false;return;
+  }
+  const {commit,platform,variant,assetRevision}=provenance;
   if(session!==owner){busy=false;$('camera').disabled=false;return;}
   state={token:token||null,report:{schema:LAB_SCHEMA,id:crypto.randomUUID(),version:LAB_VERSION,source:commit,
-    platform:platform==='android'?'android':'desktop',cameraMs:null,runs:[]}};
+    platform:platform==='android'?'android':'desktop',variant,assetRevision,cameraMs:null,runs:[]}};
   runs=[];streamReadyMs=null;
   $('report').textContent='Preparing camera…';
   $('camera').textContent='Stop benchmark';
   try{
-    state.focused=$('programme').value==='game';
-    if(state.focused&&launchGameplay(state))return;
-    saveLab(state);
-    const started=performance.now();
-    const error=await camera.startCamera();
-    streamReadyMs=performance.now()-started;
-    if(session!==owner)return;
-    if(error)throw Error(error);
-    state.report.cameraMs=streamReadyMs;
-    const mobile=platform==='android'||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-    const passes=mobile?[...configs,
-      {name:'B07',worker:true,hands:1,width:320,runtime:'0.10.14',delegate:'GPU',secondary:'GPU'},
-      {name:'B08',worker:true,hands:1,width:320,runtime:'0.10.14',delegate:'GPU',secondary:'CPU'},
-    ]:configs;
-    for(const config of passes){
-      const report=config.model==='lite'&&!navigator.onLine
-        ?{requested:config,actualDelegate:null,execution:null,issue:'offline',agreement:{},frameCount:0}
-        :await measure(config,owner);
-      if(session!==owner)break;
-      if(report){runs.push(report);state.trackingDiagnostics=runs;state.report.runs.push(aggregate(report));saveLab(state);}
-      $('report').textContent=JSON.stringify(state.report,null,2);
+    state.focused=true;
+    const active=()=>session===owner&&!document.hidden;
+    if($('programme').value==='controlled'){
+      state.isolation=await runIsolation({camera,status:$('status'),active,unlock,
+        environment:{provenance,dpr:window.devicePixelRatio,viewport:[innerWidth,innerHeight],
+          reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches},
+        update:partial=>{state.isolation=partial;saveLab(state);},
+      });
+      state.report.cameraMs=state.isolation.cameraAndModelMs??null;
+      for(const stage of state.isolation.stages.filter(item=>item.kind==='measure')){
+        const metrics={fps:stage.fps,observations:stage.observations,durationMs:stage.durationMs,busyFrames:stage.busy,
+          inferenceP50:stage.timing.inferenceMs.p50,inferenceP95:stage.timing.inferenceMs.p95,
+          inferenceP99:stage.timing.inferenceMs.p99,rafP95:stage.timing.rafMs.p95,
+          selectionAgeP95:stage.timing.selectedToConsumeMs.p95,labelled:stage.labelled,rpsCorrect:stage.agreement};
+        state.report.runs.push({code:'ISO-'+stage.code,requested:'worker',actual:'worker',delegate:'GPU',
+          actualDelegate:state.isolation.actualDelegate??null,status:stage.observations?'ok':'failed',
+          metrics:Object.fromEntries(Object.entries(metrics).filter(([,value])=>Number.isFinite(value)))});
+      }
+      saveLab(state);
+      if(active()&&variant==='android-native'){
+        const nativePlugin=globalThis.Capacitor?.Plugins?.NativeTracking;
+        if(!nativePlugin)state.nativeFailure='Capacitor NativeTracking was not registered';
+        else{
+          const cameraError=await camera.startCamera();
+          if(cameraError)state.nativeFailure=cameraError;
+          else for(const delegate of ['GPU','CPU']){
+            if(!active())break;
+            const name='GAME-NATIVE-'+delegate;
+            const report=await measure({name,native:true,worker:true,width:320,delegate},owner);
+            if(report){runs.push(report);state.trackingDiagnostics=runs;state.report.runs.push(aggregate(report));saveLab(state);}
+          }
+        }
+      }
     }
-    if(session===owner){
-      state.gamePending=true;saveLab(state);
-      $('status').textContent='Starting local match. Follow the in-game gesture prompts.';
-      location.assign('../?dev=1&perf=1&lab=1&inference=accelerated&interpolate=1');
-    }
+    if(active())launchGameplay(state);
   }catch(error){
     if(session===owner)$('status').textContent=String(error);
   }finally{
@@ -251,7 +246,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&session){
 }});
 window.addEventListener('pagehide',()=>{if(session)stop();});
 $('record').onclick=async()=>{
-  const json=JSON.stringify({report:state.report??null,trackingDiagnostics:state.trackingDiagnostics??[]},null,2);
+  const json=JSON.stringify({report:state.report??null,isolation:state.isolation??null,nativeFailure:state.nativeFailure??null,trackingDiagnostics:state.trackingDiagnostics??[]},null,2);
   try{await navigator.clipboard.writeText(json);$('record').textContent='Copied';}
   catch{$('copy').hidden=false;$('copy').value=json;$('copy').select();}
 };

@@ -39,10 +39,17 @@ export class HandInference {
       if(this.closed)return null;
       const pairedFrame=captureFrame?.(frame);
       const bitmapMs=performance.now()-start,posted=performance.now();
-      const pending=this.request({frame,stamp},[frame],5000);
+      const pending=this.request({frame,stamp,profile:this.profile},[frame],5000);
       frame=null;
       const response=await pending;
-      return {...response,pairedFrame,bitmapMs,roundTripMs:performance.now()-posted};
+      const received=performance.now(), clock=response.workerClock;
+      const originDelta=clock?clock.origin-performance.timeOrigin:0;
+      return {...response,pairedFrame,bitmapMs,roundTripMs:received-posted,...(clock?{
+        dispatchMs:clock.received+originDelta-posted,
+        prepareMs:clock.infer-clock.received,
+        responsePackMs:clock.posting-clock.done,
+        responseMs:received-(clock.posting+originDelta),
+      }:{})};
     }finally{
       frame?.close();
       this.creating=false;
@@ -113,10 +120,19 @@ export class StaggeredHandInference {
 // from native inference before considering a native-owned camera.
 export class NativeHandInference {
   constructor(){
-    this.plugin=globalThis.Capacitor.registerPlugin('NativeTracking');
+    const capacitor=globalThis.Capacitor;
+    this.plugin=capacitor.Plugins?.NativeTracking??capacitor.registerPlugin?.('NativeTracking');
+    if(!this.plugin)throw Error('NativeTracking plugin registration unavailable');
     this.canvas=document.createElement('canvas');
   }
-  load({delegate}){return this.plugin.start({delegate});}
+  load({delegate}){return this.request('start',{delegate});}
+  async request(operation,value){
+    let timer;
+    try{return await Promise.race([this.plugin[operation](value),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error('Native '+operation+' timed out')),6000);
+    })]);}catch(error){throw Object.assign(Error(error?.message??String(error)),{operation:'native-'+operation});}
+    finally{clearTimeout(timer);}
+  }
   async detect(video,stamp,width=320){
     if(this.busy||this.closed)return null;
     this.busy=true;
@@ -128,7 +144,7 @@ export class NativeHandInference {
       this.canvas.getContext('2d').drawImage(video,0,0,w,h);
       const jpeg=this.canvas.toDataURL('image/jpeg',.86).split(',')[1];
       const sent=performance.now(), frameStamp=Math.floor(stamp);
-      const response=await this.plugin.detect({jpeg,stamp:frameStamp});
+      const response=await this.request('detect',{jpeg,stamp:frameStamp});
       if(this.closed||response.stamp!==frameStamp)return null;
       return {...response,bitmapMs:sent-started,roundTripMs:performance.now()-sent};
     }finally{this.busy=false;}

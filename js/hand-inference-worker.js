@@ -30,7 +30,7 @@ async function detectLite(frame){
   }finally{tensor.dispose();}
 }
 self.onmessage=async ({data})=>{
-  const {id,config,frame,stamp}=data;
+  const {id,config,frame,stamp,profile}=data;
   const start=performance.now();
   let operation=config?'runtime-import':'detect';
   try{
@@ -52,9 +52,12 @@ self.onmessage=async ({data})=>{
       self.postMessage({id,delegate,initializeMs:performance.now()-start});
       return;
     }
+    const infer=performance.now();
     const result=lite?await detectLite(frame):tracker.detectForVideo(frame,stamp);
+    const done=performance.now();
     const {landmarks,worldLandmarks,handedness}=result;
-    self.postMessage({id,result:{landmarks,worldLandmarks,handedness:result.handednesses??handedness},inferenceMs:performance.now()-start});
+    self.postMessage({id,result:{landmarks,worldLandmarks,handedness:result.handednesses??handedness},inferenceMs:done-infer,
+      ...(profile?{workerClock:{origin:performance.timeOrigin,received:start,infer,done,posting:performance.now()}}:{})});
   }catch(error){
     self.postMessage({id,error:error?.name??'Error',message:String(error?.message??error).slice(0,300),
       operation,delegate,elapsedMs:performance.now()-start});

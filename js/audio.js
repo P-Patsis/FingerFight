@@ -117,7 +117,7 @@ function loadVoice(key,context){
   if(voiceCache.has(key))return Promise.resolve(voiceCache.get(key));
   if(!voiceLoads.has(key)){
     const loading=(async()=>{
-      const response=await fetch('assets/audio/announcer/'+key+'.wav',{signal:AbortSignal.timeout(4000)});
+      const response=await fetch(new URL('../assets/audio/announcer/'+key+'.wav',import.meta.url).href,{signal:AbortSignal.timeout(4000)});
       if(!response.ok)throw Error('Recording unavailable');
       const buffer=await context.decodeAudioData(await response.arrayBuffer());
       if(voiceCache.size>=16)voiceCache.delete(voiceCache.keys().next().value);
@@ -239,7 +239,7 @@ function loadAnnouncementEffect(style,tone,context){
   let entry=announcementBuffers.get(key);
   if(entry?.context===context)return entry;
   if(announcementBuffers.size>=18)announcementBuffers.delete(announcementBuffers.keys().next().value);
-  entry={context,pending:fetch('assets/audio/announcements/'+key+'.ogg',{signal:AbortSignal.timeout(4000)})
+  entry={context,pending:fetch(new URL('../assets/audio/announcements/'+key+'.ogg',import.meta.url).href,{signal:AbortSignal.timeout(4000)})
     .then(response=>{if(!response.ok)throw Error('Announcement effect unavailable');return response.arrayBuffer();})
     .then(bytes=>context.decodeAudioData(bytes))};
   announcementBuffers.set(key,entry);
@@ -448,7 +448,7 @@ async function fetchBuffer(index) {
     const url = index===LIGHTNING?'assets/audio/lightning.ogg':TRACKS[index];
     if (!url) missing = true;
     else {
-      const r = await fetch(url);
+      const r = await fetch(new URL('../'+url,import.meta.url).href);
       if (r.ok) {buf = await ctx.decodeAudioData(await r.arrayBuffer());audioTrace('music',index,'decoded');}
       else {failedAt.set(index, Date.now());audioTrace('music',index,'asset-failed');}
     }

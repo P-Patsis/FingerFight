@@ -1,3 +1,4 @@
+import {writeLabProvenance} from './lab-provenance.mjs';
 import {execFileSync} from 'node:child_process';
 import {configureStagingClient} from './staging-target.mjs';
 import {ARENA_AUDIO,PLAYABLE_ARENAS} from '../js/arena-catalog.js';
@@ -32,11 +33,11 @@ if(staging){
   await writeFile(new URL('arena.html',studio),arena);
   await writeFile(new URL('arena.js',studio),isolated+'\n'+await readFile(new URL('assets/animation-preview/adapter.js',root),'utf8'));
   const commit=execFileSync('git',['rev-parse','--short','HEAD'],{cwd:root,encoding:'utf8'}).trim();
-  await writeFile(new URL('tracking-preview/build.json',output),JSON.stringify({commit}));
   await writeFile(new URL('build.json',studio),JSON.stringify({version:app.match(/\d+\.\d+\.\d+-prototype/)?.[0]||'staging',commit}));
 
 }
 const sw=await readFile(new URL('sw.js',output),'utf8');
 await writeFile(new URL('sw.js',output),sw.replace(/const VERSION = '[^']*';/,
   "const VERSION = '"+versionFor(output)+"';"));
+if(staging)await writeLabProvenance(output,'web');
 console.log('Built '+output.pathname+' with developer entry points disabled.');

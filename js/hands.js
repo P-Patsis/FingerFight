@@ -94,6 +94,7 @@ export class HandCam {
         if(!this.trackerOptions.native&&(typeof globalThis.createImageBitmap!=='function'||typeof globalThis.OffscreenCanvas!=='function'))
           throw Error('Transferable bitmaps or OffscreenCanvas unavailable');
         this.inference=this.trackerOptions.native?new NativeHandInference():this.trackerOptions.secondary?new StaggeredHandInference(this.trackerOptions.secondary):new HandInference();
+        this.inference.profile=!!this.onAcquisition;
         const ready=await this.inference.load({module:base+'/vision_bundle.mjs',wasm:base+'/wasm',model,hands,delegate,
           backend:this.trackerOptions.model});
         this.delegate=ready.delegate;
@@ -262,7 +263,9 @@ export class HandCam {
         lastFrame=performance.now();
         if(!receivedFrame)this.diagnose('first-frame',null,lastFrame-lastInference);
         receivedFrame=true;
-        if(this.inference?.busy)return false;
+        const busy=!!this.inference?.busy;
+        this.onAcquisition?.({busy,mediaTime,presentedFrames:metadata?.presentedFrames});
+        if(busy)return false;
         const capturedAt = Date.now();
         const capturedMono = performance.now();
         const t0 = performance.now();
@@ -303,8 +306,9 @@ export class HandCam {
           const now = performance.now();
           this.frameTimes.push(now); if (this.frameTimes.length > 20) this.frameTimes.shift();
           if (this.frameTimes.length > 1) this.fps = (this.frameTimes.length - 1) * 1000 / (now - this.frameTimes[0]);
+          const classifyStart=trace?performance.now():0;
           const s = { capturedAt, capturedMono, inferenceMs, inferenceEndedMono:t1, modelHands, at: now, has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
-          if(trace){Object.assign(trace,workerTiming,{inferenceMs,inferenceEndMono:t1,landmarksReadyMono:now,classifiedMono:performance.now()});}
+          if(trace){Object.assign(trace,workerTiming,{inferenceMs,inferenceEndMono:t1,landmarksReadyMono:now,classifiedMono:performance.now(),classificationMs:performance.now()-classifyStart});}
           if (this.overlay.skin === 'painting') {
             const dt = this.lastPaint ? (now - this.lastPaint) / 1000 : 0;
             this.lastPaint = now;
@@ -330,6 +334,7 @@ export class HandCam {
             if(!this.running||this.runId!==runId)return;
           }
           const paintObservation=()=>{
+          if(this.inferenceOnly){if(trace)this.onTiming?.(trace,s);return;}
           const layered=this.matchPreview&&this.layeredMatchPreview&&!this.overlay.cloak;
           const cost=this.timing.detect+this.timing.draw;
           const spacing=cost>40?65:cost>22?48:0;
@@ -358,6 +363,7 @@ export class HandCam {
             }
             this.lastOverlayPaint=now;this.lastOverlayHands=hands.length;
           }
+          if(trace)trace.clearResizeMs=performance.now()-drawStart;
           if(paint&&!this.skipOverlay){
             if(this.basicPreview)drawSkeleton(this.ctx,hands,this.canvas.width,this.canvas.height,3);
             else if(asynchronous&&this.interpolatePreview&&layered&&this.overlay.puppet){
@@ -386,6 +392,7 @@ export class HandCam {
           };
           if(asynchronous){
             lastInference=t1;inferred=true;
+            if(this.inferenceOnly){paintObservation();return;}
             this.pendingObservationPaint=paintObservation;
             if(this.observationPaintFrame===undefined){
               this.observationPaintFrame=requestAnimationFrame(()=>{
@@ -407,8 +414,8 @@ export class HandCam {
                this.onFrame!==deliver||this.observationScope?.()!==scope)return;
             if(capturedMono<=lastDelivered)return;
             lastDelivered=capturedMono;
-            const {result,inferenceMs,bitmapMs,roundTripMs}=response;
-            accept(result,inferenceMs,performance.now(),{execution:this.trackerOptions?.native?'native':'worker',bitmapMs,roundTripMs},response.pairedFrame);
+            const {result,inferenceMs,bitmapMs,roundTripMs,dispatchMs,prepareMs,responsePackMs,responseMs,decodeMs}=response;
+            accept(result,inferenceMs,performance.now(),{execution:this.trackerOptions?.native?'native':'worker',bitmapMs,roundTripMs,dispatchMs,prepareMs,responsePackMs,responseMs,decodeMs},response.pairedFrame);
           },error=>{
             if(this.inference!==client||!this.running||this.runId!==runId)return;
             this.workerFallback=error?.message??'Worker inference failed';
@@ -603,15 +610,20 @@ export class HandCam {
           nails.push(d.visibleNails(frames?.map((frame,j)=>!!frame&&frame.z<(d.nailFrames[j]===2?-.07:-.16))));
           return d;
         });
+        if(trace)trace.puppetPoseMs=performance.now()-trace.puppetStartMono-trace.clearResizeMs;
+        const effectsStart=trace?performance.now():0;
         this.lastPts=pts;
         if (this.particles.active) this.particles.update(dt, pts);
         if (this.overlay.cloak) this.cloak.draw(this.ctx, w, h);
         this.particles.drawBackdrop(this.ctx);
+        const rasterStart=trace?performance.now():0;
         this.#drawStyled(this.ctx,pts,rec,this.hd.map(d=>d.back),this.hd,this.overlay.cloak,nails,normals);
+        const rasterEnd=trace?performance.now():0;
         if (rec.skin.id === 'comic') { this.comic.update(pts, count, dt, w, h); this.comic.draw(this.ctx, w, h, { mirrorGlyphs: this.facing === 'user' }); }
         if (this.particles.active) {                       // effects ride the same frame: no second loop, capped, off under reduced motion
           this.particles.draw(this.ctx);
         }
+        if(trace){trace.puppetSubmitMs=rasterEnd-rasterStart;trace.effectsMs=performance.now()-effectsStart-trace.puppetSubmitMs;}
         return this.hd.map(d=>({points:d.pose,height:h,side:d.poseSide}));
       }
       catch (e) {                            // a puppet that cannot be drawn must not take the camera down: show the skeleton and say why, once
