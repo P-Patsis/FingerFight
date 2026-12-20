@@ -51,6 +51,11 @@ public class NativeTracking extends Plugin {
             int temperature = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
             if (temperature != Integer.MIN_VALUE) state.put("batteryCelsius", temperature / 10.0);
             state.put("pluggedIn", battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0);
+            int status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN);
+            if (status != BatteryManager.BATTERY_STATUS_UNKNOWN) {
+                state.put("batteryStatus", status);
+                state.put("charging", status == BatteryManager.BATTERY_STATUS_CHARGING);
+            }
         }
         PowerManager power = getContext().getSystemService(PowerManager.class);
         if (power != null && Build.VERSION.SDK_INT >= 29) state.put("thermalStatus", power.getCurrentThermalStatus());
