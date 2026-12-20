@@ -7354,6 +7354,11 @@ if(STAGING){
 }
 if(labGameplay){
   const state=labState();
+  const selectedCase=perfQuery.get('case');
+  const gameCases=['GAME-REF','GAME-REPEAT','GAME-256','GAME-192','GAME-30','GAME-NOPUP','GAME-STATIC','GAME-NATIVE-GPU','GAME-NATIVE-CPU'];
+  const code=focusedGameplay&&gameCases.includes(selectedCase)?selectedCase:'GAME-F';
+  const requested=code.startsWith('GAME-NATIVE-')?'native':'worker';
+  const requestedDelegate=code==='GAME-NATIVE-CPU'?'CPU':'GPU';
   const median=(values,percentile=.5)=>{
     const items=values.filter(value=>Number.isFinite(value)&&value>=0).sort((a,b)=>a-b);
     return items[Math.floor((items.length-1)*percentile)];
@@ -7409,19 +7414,24 @@ if(labGameplay){
       audioEvents:audioDiagnostics().filter(event=>event.at>=audioStarted).length,
       results:Number(currentScreen==='over'),gameplayMs:performance.now()-started,frames:frames.length,
     };
-    const camRequested=cam?.trackerOptions?.native?'native':'worker';
-    const requestedDelegate=camRequested==='native'?perfQuery.get('native'):'GPU';
+    const tracker=cam;
     resetAll();
+    tracker?.invalidateTracker?.();
     Object.assign(metrics,HandCam.resources());
     delete metrics.inferenceLoops;delete metrics.canvasLoops;
-    state.report.runs.push({code:focusedGameplay&&['GAME-REF','GAME-REPEAT','GAME-256','GAME-192','GAME-30','GAME-NOPUP','GAME-MIN','GAME-STATIC','GAME-NATIVE-GPU','GAME-NATIVE-CPU'].includes(perfQuery.get('case'))?perfQuery.get('case'):mode==='rps'?'GAME-R':'GAME-F',requested:camRequested,actual:execution,delegate:requestedDelegate,actualDelegate:delegate,
-      status:!samples.length?'failed':execution!==camRequested||delegate!==requestedDelegate?'fallback':'ok',
+    state.report.runs.push({code,requested,actual:execution,delegate:requestedDelegate,actualDelegate:delegate,
+      status:!samples.length?'failed':execution!==requested||delegate!==requestedDelegate?'fallback':'ok',
       metrics:Object.fromEntries(Object.entries(metrics).filter(([,value])=>Number.isFinite(value)&&value>=0))});
     saveLab(state);
   };
   setTimeout(async()=>{
     try{
       await run(focusedGameplay?'rps':'finger');
+    }catch(error){
+      console.warn('[FingerFight gameplay comparison]',error?.name);
+      cam?.invalidateTracker?.();
+      state.report.runs.push({code,requested,actual:null,delegate:requestedDelegate,actualDelegate:null,
+        status:'failed',metrics:{}});
     }finally{
       const continueComparison=focusedGameplay&&!document.hidden;
       state.gamePending=continueComparison;state.finished=!continueComparison;saveLab(state);
