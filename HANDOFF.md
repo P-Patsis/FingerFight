@@ -964,3 +964,5 @@ The Android bridge uses the system clipboard, a read-only temporary file URI for
 Staging web source is `c97c956`. The signed Android native hotfix at `/sdcard/Download/FingerFight-0.3.07a-staging-native.apk` uses source `eacc541`, application ID `io.github.ppatsis.fingerfight.staging`, and version code 117. Its certificate matches the version-code-116 native APK. All 294 web assets and both native plugins were verified. APK SHA-256 `7ed4c7923e36d27db94898d20414997f9dbd8ddfaffaaef70c464e15a0b99aff`.
 
 Browser checks at 360, 390 and 412 CSS pixels covered vertical wheel scrolling, a long unbroken JSON value, sticky export controls above the game preview, and complete export payloads through a mocked Android bridge. Clipboard failure and file-picker cancellation were checked in a fixture. The headless browser did not pan from synthetic touch input and no ADB device was attached. Physical A71 swipe, installation and system export confirmation remain open. Staging smoke passed.
+
+The complete application suite passed 581/581 on rerun. The first run had one timing-sensitive native sign-in fixture failure, which passed in isolation and on the full rerun.
