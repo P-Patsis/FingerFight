@@ -83,6 +83,8 @@ async function measure(config,owner){
   camera.delegate=null;
   camera.trackerOptions={...config,strictDelegate:true};
   camera.preferredDelegate=config.delegate;
+  camera.inferenceOnly=true;
+  camera.canvas.hidden=true;
   camera.onDiagnostic=event=>{if(events.length<40)events.push(event);};
   camera.onFailure=reason=>{issue=reason;};
   camera.onFrame=sample=>{
@@ -132,6 +134,8 @@ async function measure(config,owner){
   }finally{
     if(raf!==undefined)cancelAnimationFrame(raf);
     camera.pause();
+    camera.inferenceOnly=false;
+    camera.canvas.hidden=false;
   }
   if(active())return summarize(config,samples,intervals,events,
     firstFrame===undefined?null:firstFrame-modelReady,initMs??null,issue??null);
@@ -209,10 +213,13 @@ async function start(){
         else{
           const cameraError=await camera.startCamera();
           if(cameraError)state.nativeFailure=cameraError;
-          else for(const delegate of ['GPU','CPU']){
+          else for(const config of [
+            {name:'B04',worker:true,width:320,delegate:'GPU'},
+            {name:'GAME-NATIVE-GPU',native:true,worker:true,width:320,delegate:'GPU'},
+            {name:'GAME-NATIVE-CPU',native:true,worker:true,width:320,delegate:'CPU'},
+          ]){
             if(!active())break;
-            const name='GAME-NATIVE-'+delegate;
-            const report=await measure({name,native:true,worker:true,width:320,delegate},owner);
+            const report=await measure(config,owner);
             if(report){runs.push(report);state.trackingDiagnostics=runs;state.report.runs.push(aggregate(report));saveLab(state);}
           }
         }
