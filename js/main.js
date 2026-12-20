@@ -7392,7 +7392,7 @@ if(labGameplay){
       activeInferenceP95:median(active.map(frame=>frame.inferenceMs),.95),
       selectionAgeP95:median(active.map(frame=>frame.deliveryMono-frame.selectedMono),.95),
       bitmapP95:median(active.map(frame=>frame.bitmapMs),.95),
-      transferP95:median(active.map(frame=>frame.roundTripMs),.95),
+      workerRoundTripP95:median(active.map(frame=>frame.roundTripMs),.95),
       inferenceP50:median(samples.map(frame=>frame.inferenceMs)),
       inferenceP95:median(samples.map(frame=>frame.inferenceMs),.95),
       inferenceP99:median(samples.map(frame=>frame.inferenceMs),.99),

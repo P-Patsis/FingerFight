@@ -24,7 +24,9 @@ function aggregate(run){
   const labelled=Object.values(run.agreement);
   const metrics={
     fps:run.processedFps,inferenceP50:run.inferenceMs?.median,inferenceP95:run.inferenceMs?.p95,
-    inferenceP99:run.inferenceMs?.p99,bitmapP95:run.bitmapMs?.p95,transferP95:run.transferAndDispatchMs?.p95,
+    inferenceP99:run.inferenceMs?.p99,bitmapP95:run.bitmapMs?.p95,
+    [run.requested.native?'bridgeRoundTripP95':'workerRoundTripP95']:run.backendRoundTripMs?.p95,
+    workerResidualP95:run.requested.native?undefined:run.workerRoundTripResidualMs?.p95,
     ageP95:run.observationAgeAtCanvasMs?.p95,rafP50:run.uiFrameIntervalMs?.median,rafP95:run.uiFrameIntervalMs?.p95,
     rafP99:run.uiFrameIntervalMs?.p99,modelMs:run.modelReadyMs,firstInferenceMs:run.firstInferenceAfterModelMs,
     observations:run.frameCount,reacquisitions:run.handReacquisitions,
@@ -60,7 +62,7 @@ function summarize(config,samples,intervals,events,ready,initMs,issue){
     bitmapMs:percentiles(samples.map(frame=>frame.bitmapMs)),
     nativeDecodeMs:percentiles(samples.map(frame=>frame.decodeMs)),
     backendRoundTripMs:percentiles(samples.map(frame=>frame.roundTripMs)),
-    transferAndDispatchMs:percentiles(samples.map(frame=>frame.roundTripMs-frame.inferenceMs)),
+    workerRoundTripResidualMs:percentiles(samples.map(frame=>frame.roundTripMs-frame.inferenceMs)),
     resizeMs:percentiles(samples.map(frame=>frame.resizeMs)),
     observationAgeAtCanvasMs:percentiles(samples.map(frame=>frame.observationAgeAtDrawMs)),
     selectedToRecognitionMs:percentiles(samples.map(frame=>frame.deliveryCompleteMono-frame.selectedMono)),
