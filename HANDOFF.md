@@ -947,3 +947,20 @@ Staging serves `1cdeb078e2dae8cec77b2fd5c2dc74845bc89367` with web asset revisio
 Both signatures match the previous staging certificate. All 292 exported web assets matched each APK. The native DEX and ARM64 JNI library were present only in the native variant. The automated native comparison runs the WebView GPU reference and both native delegates with visible video and puppet drawing disabled. Native timing uses `bridgeRoundTripP95`. Web Worker timing uses `workerRoundTripP95` and the optional non-inference residual has its own key.
 
 581 application, 73 backend and 34 supplied animation tests passed. Staging smoke and local WebRTC RPS preparation reconnect and rematch passed. A simulated continuous run verified one stream and worker through all 13 stages and teardown. A headless browser fixture drove the same schedule with substituted observations and the actual presentation modules. A bridge fixture verified monotonic timestamps, downscaled dimensions, results, rejection details and cleanup. No ADB device was attached, so native landmark inference and P0 acceptance still need the A71 and desktop runs.
+
+## 0.3.07a report-recovery hotfix
+
+The 0.3.07 lab loaded the game's root overflow lock and selection restrictions. Overriding body height left the document root clipped, and unbroken JSON was able to exceed the mobile viewport. The lab now gives its document scroll and width rules priority, confines the non-interactive game preview behind the UI, allows wrapping and selection, and keeps Copy Report, Share Report and Save JSON at the top while scrolling. A stage is saved as soon as it ends, including its device-state and audio annotations. Tracking and benchmark conditions are unchanged.
+
+Recover the existing A71 report without rerunning:
+
+1. Open `FingerFight-0.3.07a-staging-native.apk` from Downloads and choose Update. Keep the current Finger Fight Staging installation and its app data.
+2. Open Finger Fight Staging on the phone and tap Performance Lab. Leave the benchmark stopped. The saved report should be visible immediately. The WebView origin and `ff-performance-lab-v1` storage key are the same as in 0.3.07.
+3. Tap **Save JSON** and choose **Downloads** in Android's file picker, or use **Share Report** to send the JSON as an attachment. **Copy Report** puts the same JSON on the clipboard. The expected filename is `FingerFight-report-c98215cf-a78d-4366-9042-6d438d0bfaf4.json` if that report is still the latest checkpoint. Its original 0.3.07 provenance is preserved.
+4. If the native action is unavailable, use the selectable JSON fallback. The staging website can recover reports saved in that browser profile. Android APK reports are stored inside the APK's WebView on the original device.
+
+The Android bridge uses the system clipboard, a read-only temporary file URI for Android's share sheet, and the system document picker for saving. Report exports exclude the upload authorization token.
+
+Staging web source is `c97c956`. The signed Android native hotfix at `/sdcard/Download/FingerFight-0.3.07a-staging-native.apk` uses source `eacc541`, application ID `io.github.ppatsis.fingerfight.staging`, and version code 117. Its certificate matches the version-code-116 native APK. All 294 web assets and both native plugins were verified. APK SHA-256 `7ed4c7923e36d27db94898d20414997f9dbd8ddfaffaaef70c464e15a0b99aff`.
+
+Browser checks at 360, 390 and 412 CSS pixels covered vertical wheel scrolling, a long unbroken JSON value, sticky export controls above the game preview, and complete export payloads through a mocked Android bridge. Clipboard failure and file-picker cancellation were checked in a fixture. The headless browser did not pan from synthetic touch input and no ADB device was attached. Physical A71 swipe, installation and system export confirmation remain open. Staging smoke passed.
