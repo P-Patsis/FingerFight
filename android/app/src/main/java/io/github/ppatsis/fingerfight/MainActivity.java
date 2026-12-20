@@ -29,6 +29,7 @@ public class MainActivity extends BridgeActivity {
         });
         registerPlugin(PushStatus.class);
         registerPlugin(InviteShare.class);
+        if (getPackageName().endsWith(".staging")) registerPlugin(LabReport.class);
         registerPlugin(InstallSetup.class);
         try {
             registerPlugin(Class.forName(getPackageName().replaceFirst("[.](staging|debug)$", "") + ".NativeTracking")

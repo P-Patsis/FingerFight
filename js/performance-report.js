@@ -1,7 +1,7 @@
 // The upload schema contains only finite aggregates and fixed enums.
 export const LAB_SCHEMA=2;
 export const LAB_STORAGE='ff-performance-lab-v1';
-export const LAB_VERSION='0.3.07';
+export const LAB_VERSION='0.3.07a';
 const metricNames=new Set(('fps activeFps activeInferenceP50 activeInferenceP95 selectionAgeP95 inferenceP50 inferenceP95 inferenceP99 bitmapP95 transferP95 workerRoundTripP95 workerResidualP95 bridgeRoundTripP95 ageP95 rafP50 rafP95 rafP99 modelMs cameraMs firstInferenceMs stalls50 stalls100 stalls250 stalls500 observations rpsCorrect countCorrect labelled reacquisitions longTasks longTaskMs puppetP95 sparringP95 rounds accepted menuMs gameplayMs frames streams workers trackers firstPaintMs announcements announcementP95 audioEvents results durationMs busyFrames').split(' '));
 const codes=new Set(['B01','B02','B03','B04','B05','B06','B07','B08','B12','B13','B14','B15','GAME-F','GAME-R','GAME-REF','GAME-REPEAT','GAME-256','GAME-192','GAME-30','GAME-NOPUP','GAME-MIN','GAME-STATIC','GAME-NATIVE-GPU','GAME-NATIVE-CPU','GAME-ORIGINAL','ISO-A','ISO-B','ISO-C','ISO-D','ISO-E','ISO-F','ISO-A2','ISO-A3']);
 const status=new Set(['ok','fallback','failed','unsupported']);
@@ -14,7 +14,7 @@ export function validateLabReport(report){
     shape(report,[...keys,'assetRevision','variant'])&&/^[0-9a-f]{64}$/.test(report.assetRevision)&&
     (report.platform==='desktop'?report.variant==='web':['android-standard','android-native'].includes(report.variant)))&&
     /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(report.id)&&
-    /^\d\.\d\.\d{2}$/.test(report.version)&&(legacy?/^[0-9a-f]{7,40}$/:/^[0-9a-f]{40}$/).test(report.source)&&
+    /^\d\.\d\.\d{2}[a-z]?$/.test(report.version)&&(legacy?/^[0-9a-f]{7,40}$/:/^[0-9a-f]{40}$/).test(report.source)&&
     ['android','desktop'].includes(report.platform)&&(report.cameraMs===null||
     Number.isFinite(report.cameraMs)&&report.cameraMs>=0&&report.cameraMs<=600000)&&
     Array.isArray(report.runs)&&report.runs.length>0&&report.runs.length<=(legacy?14:20)&&report.runs.every(run=>

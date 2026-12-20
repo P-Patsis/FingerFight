@@ -195,6 +195,7 @@ export async function runIsolation({camera,status,active,update,environment,unlo
       completed.push(code);
       result.stages.at(-1).deviceBefore=deviceBefore;
       result.stages.at(-1).audioEvents=audioDiagnostics().filter(event=>event.at>=started).length;
+      update(result);
     }
     result.completed=completed;
     const measured=result.stages.filter(item=>item.kind==='measure');

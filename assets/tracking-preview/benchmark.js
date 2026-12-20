@@ -1,3 +1,4 @@
+import {bindReportExport} from './report-export.js';
 import {runIsolation} from './isolation.js';
 import {sfx} from '../js/audio.js';
 import {API_URL,STAGING} from '../js/service-config.js';
@@ -144,6 +145,10 @@ async function measure(config,owner){
 }
 
 let state=labState();
+const refreshExports=bindReportExport(()=>{
+  const saved=labState();
+  return saved.report ? saved : state;
+});
 const mobileGameplay=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 const gameplayCases=mobileGameplay?[['GAME-REF','']]:[
   ['GAME-REF',''],['GAME-256','&width=256'],['GAME-192','&width=192'],['GAME-ORIGINAL','&inference=original'],
@@ -189,6 +194,7 @@ async function start(){
   runs=[];streamReadyMs=null;
   $('report').textContent='Preparing camera…';
   $('camera').textContent='Stop benchmark';
+  document.body.classList.add('lab-running');
   try{
     state.focused=true;
     const active=()=>session===owner&&!document.hidden;
@@ -196,7 +202,7 @@ async function start(){
       state.isolation=await runIsolation({camera,status:$('status'),active,unlock,
         environment:{provenance,dpr:window.devicePixelRatio,viewport:[innerWidth,innerHeight],
           reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches},
-        update:partial=>{state.isolation=partial;saveLab(state);},
+        update:partial=>{state.isolation=partial;saveLab(state);refreshExports();},
       });
       state.report.cameraMs=state.isolation.cameraAndModelMs??null;
       for(const stage of state.isolation.stages.filter(item=>item.kind==='measure')){
@@ -222,7 +228,7 @@ async function start(){
           ]){
             if(!active())break;
             const report=await measure(config,owner);
-            if(report){runs.push(report);state.trackingDiagnostics=runs;state.report.runs.push(aggregate(report));saveLab(state);}
+            if(report){runs.push(report);state.trackingDiagnostics=runs;state.report.runs.push(aggregate(report));saveLab(state);refreshExports();}
           }
         }
       }
@@ -242,6 +248,7 @@ async function start(){
 function stop(){
   session=null;
   camera.release();
+  document.body.classList.remove('lab-running');
   $('camera').textContent='Start guided benchmark';
   $('camera').disabled=busy;
 }
@@ -254,16 +261,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&session){
   $('status').textContent='Stopped when the tab became hidden.';stop();
 }});
 window.addEventListener('pagehide',()=>{if(session)stop();});
-$('record').onclick=async()=>{
-  const json=JSON.stringify({report:state.report??null,isolation:state.isolation??null,nativeFailure:state.nativeFailure??null,trackingDiagnostics:state.trackingDiagnostics??[]},null,2);
-  try{await navigator.clipboard.writeText(json);$('record').textContent='Copied';}
-  catch{$('copy').hidden=false;$('copy').value=json;$('copy').select();}
-};
-
 if(state.focused&&state.gamePending&&new URLSearchParams(location.search).has('resume')&&!launchGameplay(state)){
   state.gamePending=false;state.finished=true;saveLab(state);
 }
-if(state.report?.runs.length)$('report').textContent=JSON.stringify(state.report,null,2);
+if(state.report?.runs.length||state.isolation?.stages?.length){
+  $('report').textContent=JSON.stringify(state.report??state.isolation,null,2);
+  $('status').textContent='Saved report ready to export.';
+}
 $('upload').onclick=()=>{
   const token=$('grant').value.trim();
   if(state.report?.runs.length&&!state.uploaded&&(/^[a-f0-9]{48}$/.test(token)||state.token)){

@@ -1,0 +1,90 @@
+@import url("../css/style.css") layer(game);
+@import url("../js/announcements/announcements.css") layer(game);
+
+html, body {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+  touch-action: auto;
+  user-select: auto;
+}
+body {
+  margin: 0;
+  font: 1rem system-ui;
+  background: #171324;
+  color: #f9ecdf;
+}
+.lab-content, .report-tools {
+  width: min(100%, 55rem);
+  min-width: 0;
+  margin-inline: auto;
+  padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+}
+.lab-content {
+  position: relative;
+  z-index: 1;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+.report-tools {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .35rem;
+  padding-block: max(.55rem, env(safe-area-inset-top)) .55rem;
+  background: #171324;
+}
+.report-tools button, .lab-content :is(button, select, input) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  font: inherit;
+  padding: .45rem;
+  color: inherit;
+  background: #302743;
+  border: 1px solid #a590ad;
+  border-radius: .35rem;
+  white-space: normal;
+}
+.report-tools button { font-size: .9rem; }
+.report-tools button:disabled { opacity: .55; }
+.lab-content label { display: block; margin-block: .7rem; }
+.lab-content :is(input, select) { display: block; width: 100%; }
+.lab-content pre {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  background: #231d32;
+  padding: 1rem;
+}
+.lab-content textarea {
+  display: block;
+  width: 100%;
+  min-height: 12rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.preview {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 2;
+  width: min(30vw, 10rem);
+  aspect-ratio: 4/3;
+  background: #000;
+  pointer-events: none;
+}
+.preview > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.preview.undrawn-preview { opacity: 0; }
+body:not(.lab-running) .preview { visibility: hidden; }
+.mirror { transform: scaleX(-1); }
+#isolationScene { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+#isolationScene * { pointer-events: none !important; }
+#isolationScene:not(.isolation-full) #scenery * { animation-play-state: paused !important; }
+body:has(#isolationScene:not([hidden])) :is(.lab-content h1, #grant, #programme, #upload, #report, #copy) { visibility: hidden; }
+#status, #exportStatus { color: white; background: #171324; }
+[hidden] { display: none !important; }
