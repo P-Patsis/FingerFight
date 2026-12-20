@@ -9,7 +9,7 @@ const b = installBrowser('?sim=1', '#room=ABCD-EFGH-JKLM-NPQR');
 const $ = id => b.byId.get(id);
 await import('../js/main.js');
 
-const SETTINGS = { seconds: 3, hits: 1, maxFingers: 10, background: 2 };
+const SETTINGS = { seconds: 3, hits: 1, maxFingers: 5, background: 2 };
 const simButton = (sel, value) => $('bottomContent').querySelectorAll(sel).find(x => Object.values(x.dataset)[0] === value);
 const picture = (over = {}) => ({ view: 'puppet', skin: 'cartoon', hands: [{ thumb: false, index: true, middle: true, ring: true, pinky: true }], lm: null, ar: 1.333, photo: '', ...over });
 
@@ -82,6 +82,10 @@ test('a welcome of the wrong kind is ignored', async () => {
 });
 
 test('game 1: a valid legacy private submission scores with a puppet and discards its photograph', async () => {
+  hostConn.send({ t: 'start', settings: { ...SETTINGS, maxFingers: 10 } });
+  await until(() => $('camStatus').textContent.includes('five or fewer'), 'unsupported legacy start rejected');
+  assert.equal(b.visible()[0], 'lobby');
+  $('startBtn').onclick();
   $('openRules').onclick();
   assert.equal($('rulesOverlay').hidden,false);
   hostConn.send({ t: 'start', settings: SETTINGS });
@@ -119,7 +123,7 @@ test('game 2 preserves the hand picture when the gesture filter is off and the s
   $('rudeBtn').onclick();
   assert.equal($('rudeBtn').textContent,'Off');
   $('startBtn').onclick();
-  hostConn.send({ t: 'start', settings: {...SETTINGS,maxFingers:5} });
+  hostConn.send({ t: 'start', settings: SETTINGS });
   hostConn.send({ t: 'round', n: 1 });
   await until(() => simButton('[data-count]', '5'), 'controls again');
   simButton('[data-count]', '5').onclick();

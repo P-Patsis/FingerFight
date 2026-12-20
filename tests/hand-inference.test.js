@@ -34,3 +34,15 @@ test('worker client transfers ownership and ignores unrelated replies', async()=
  try{assert.equal((await client.detect({},123)).inferenceMs,10);}
  finally{client.close();globalThis.createImageBitmap=previous;}
 });
+
+test('worker inference errors retain operation, delegate and timing',async()=>{
+ const worker={terminate(){},postMessage({id}){
+   this.onmessage({data:{id,error:'RuntimeError',message:'GL context lost',operation:'detect',delegate:'GPU',elapsedMs:22}});
+ }};
+ const client=new HandInference(worker);
+ try{
+   await assert.rejects(client.load({}),error=>
+     error.name==='RuntimeError'&&error.message==='GL context lost'&&error.operation==='detect'&&
+     error.delegate==='GPU'&&error.elapsedMs===22);
+ }finally{client.close();}
+});
