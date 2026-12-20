@@ -10,7 +10,7 @@ class AudioContext{
 }
 globalThis.window={AudioContext};globalThis.localStorage={getItem:()=>null,setItem(){}};
 const {sfx,music,TRACKS}=await import('../js/audio.js');
-const files=async url=>new Response(readFileSync(new URL('../'+url,import.meta.url)));
+const files=async url=>new Response(readFileSync(new URL(url,new URL('../',import.meta.url))));
 sfx.unlock();
 test('each bundled music selection decodes and starts a looping source independently of click sounds',async()=>{
  globalThis.fetch=files;for(let i=0;i<TRACKS.length;i++){await music.setArena(i);assert.equal(started.at(-1).loop,true);assert.ok(started.at(-1).buffer.decoded);}
