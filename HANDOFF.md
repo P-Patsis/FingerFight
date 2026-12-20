@@ -936,3 +936,14 @@ Open Performance Lab and start Controlled isolation and live gameplay. Keep the 
 - Native runs preserve one request in flight and require a genuine landmark observation to count as successful. Copy the consolidated report for failure stages, initialization, native detect time, JPEG decode, local bridge round trip and label agreement. When available, capture `adb logcat -d -s FFNativeTracking AndroidRuntime Capacitor` immediately after a failed pass. Native registration, frame adaptation and actual delegate performance still need handset evidence. A CameraX alternative would require one native camera owner, a bounded keep-latest image analysis surface, explicit orientation and mirroring checks, and paired reveal consent preservation before replacing WebView ownership.
 
 Use the original synchronous GPU recovery at `/?dev=1&perf=1&inference=original` or the retained verified 0.3.06 standard APK. The old A71 result does not establish desktop acceptance. Staging only, with TURN and random matchmaking policy unchanged.
+
+### Verified delivery
+
+Staging serves `1cdeb078e2dae8cec77b2fd5c2dc74845bc89367` with web asset revision `a352dbd58a1faf51caedb0b5d0d6c388da19e12e17d92b963c6c26156d258cc8`. Both version-code-116 Android builds use `05dac106a8d71c31565d637d4365aa02546b8732`, which adds native battery charging status after the web source. Both Android builds have the same web asset revision `d5592e35a20a4077c7fc58690677678b46c67faa53a102ebe52b3bd54fda9f6b` and distinct variant identifiers.
+
+- `/sdcard/Download/FingerFight-0.3.07-staging.apk` SHA-256 `eecae9ab83c7e2b548260ef5853ba14ec673fefffe3b0f438e1273e319a8f94f`.
+- `/sdcard/Download/FingerFight-0.3.07-staging-native.apk` SHA-256 `02fe374508aa030fe6c240e147ce7df631289910c0a81c9fa74ec13ccd8d227e`.
+
+Both signatures match the previous staging certificate. All 292 exported web assets matched each APK. The native DEX and ARM64 JNI library were present only in the native variant. The automated native comparison runs the WebView GPU reference and both native delegates with visible video and puppet drawing disabled. Native timing uses `bridgeRoundTripP95`. Web Worker timing uses `workerRoundTripP95` and the optional non-inference residual has its own key.
+
+581 application, 73 backend and 34 supplied animation tests passed. Staging smoke and local WebRTC RPS preparation reconnect and rematch passed. A simulated continuous run verified one stream and worker through all 13 stages and teardown. A headless browser fixture drove the same schedule with substituted observations and the actual presentation modules. A bridge fixture verified monotonic timestamps, downscaled dimensions, results, rejection details and cleanup. No ADB device was attached, so native landmark inference and P0 acceptance still need the A71 and desktop runs.
