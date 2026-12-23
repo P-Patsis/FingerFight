@@ -1,11 +1,12 @@
 export function exportableLab(state) {
-  return state.report?.runs?.length || state.isolation?.stages?.length || state.trackingDiagnostics?.length;
+  return state.report?.runs?.length || state.isolation?.stages?.length || state.trackingDiagnostics?.length || state.acquisition?.length || state.cameraX?.length;
 }
 
 export function reportPayload(state) {
   return JSON.stringify({
     report: state.report ?? null, isolation: state.isolation ?? null,
     nativeFailure: state.nativeFailure ?? null, trackingDiagnostics: state.trackingDiagnostics ?? [],
+    ...(state.acquisition?{acquisition:state.acquisition}:{}), ...(state.cameraX?{cameraX:state.cameraX}:{}),
   }, null, 2);
 }
 

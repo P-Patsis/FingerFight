@@ -5940,6 +5940,11 @@ function configureCameraDiagnostics(camera,source){
   if(!camera)return;
   if(performanceDebug){
     camera.interpolatePreview=trackingMode==='accelerated'&&perfQuery.get('interpolate')==='1';
+    const recovery=perfQuery.get('recovery')==='1';
+    camera.fitPreviewBacking=source==='match'&&recovery;
+    camera.frameCounterDedup=recovery;
+    if(recovery&&camera.trackerOptions?.worker&&!camera.trackerOptions.native)
+      camera.trackerOptions={...camera.trackerOptions,warmup:true};
     camera.previewSize=source==='match'&&perfQuery.get('preview')==='320'?320:0;
     camera.longestInferenceEdge=perfQuery.get('edge')==='longest';
     camera.preferredDelegate=perfQuery.get('delegate')==='cpu'?'CPU':camera.preferredDelegate;
@@ -6094,7 +6099,7 @@ function matchTrace(event,error,details){
 runtimeTrace=matchTrace;
 for(const id of ['copyMatchDiagnostics','copyResultsDiagnostics','copyProfileDiagnostics']){
   $(id).onclick=async()=>{
-    const report=JSON.stringify({application:'0.3.07a',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
+    const report=JSON.stringify({application:'0.3.08-prototype',runtime:runtimeDiagnostics(),isolate:[...perfModes],protocol:PROTOCOL,staging:STAGING,events:matchDiagnostics,startup:{moduleMs:startupModuleMs,menuMs:firstMenuReadyMs,
       firstPaintMs:performance.getEntriesByName?.('first-contentful-paint')[0]?.startTime},
       recognition:recognitionFrames,rendering:renderingTrace,audio:audioDiagnostics()},null,2);
     try{
@@ -7355,7 +7360,7 @@ if(STAGING){
 if(labGameplay){
   const state=labState();
   const selectedCase=perfQuery.get('case');
-  const gameCases=['GAME-REF','GAME-REPEAT','GAME-256','GAME-192','GAME-30','GAME-NOPUP','GAME-STATIC','GAME-NATIVE-GPU','GAME-NATIVE-CPU','GAME-ORIGINAL'];
+  const gameCases=['GAME-RECOVERY','GAME-REF','GAME-REPEAT','GAME-256','GAME-192','GAME-30','GAME-NOPUP','GAME-STATIC','GAME-NATIVE-GPU','GAME-NATIVE-CPU','GAME-ORIGINAL'];
   const code=focusedGameplay&&gameCases.includes(selectedCase)?selectedCase:'GAME-F';
   const requested=code==='GAME-ORIGINAL'?'sync':code.startsWith('GAME-NATIVE-')?'native':'worker';
   const requestedDelegate=code==='GAME-NATIVE-CPU'?'CPU':'GPU';

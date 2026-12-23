@@ -19,7 +19,7 @@ export class HandInference {
     worker.onmessageerror=()=>this.close(Error('Inference worker response could not be read'));
   }
 
-  async load(config){return this.request({config},[],config.backend==='lite'?10000:6000);}
+  async load(config){return this.request({config},[],config.backend==='lite'?10000:config.warmup?8000:6000);}
 
   get busy(){return !!(this.creating||this.pending);}
 
@@ -130,7 +130,7 @@ export class NativeHandInference {
     let timer;
     try{return await Promise.race([this.plugin[operation](value),new Promise((_,reject)=>{
       timer=setTimeout(()=>reject(Error('Native '+operation+' timed out')),6000);
-    })]);}catch(error){throw Object.assign(Error(error?.message??String(error)),{operation:'native-'+operation});}
+    })]);}catch(error){throw Object.assign(Error(error?.message??String(error)),{operation:error?.code??'native-'+operation});}
     finally{clearTimeout(timer);}
   }
   async detect(video,stamp,width=320){

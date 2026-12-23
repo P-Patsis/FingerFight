@@ -91,19 +91,26 @@ public class NativeTracking extends Plugin {
     @PluginMethod
     public void detect(PluginCall call) {
         String jpeg = call.getString("jpeg", "");
-        Long stamp = call.getLong("stamp");
-        if (stamp == null || jpeg.isEmpty() || jpeg.length() > 200000 || !busy.compareAndSet(false, true)) {
-            call.reject("Invalid or busy native frame slot");
+        Object value = call.getData().opt("stamp");
+        if (!(value instanceof Number)) {
+            call.reject("Expected a numeric frame timestamp", "FRAME_TIMESTAMP_TYPE");
             return;
         }
+        double number = ((Number) value).doubleValue();
+        if (!Double.isFinite(number) || number < 0 || number > 9007199254740991d || number != Math.floor(number)) {
+            call.reject("Expected a non-negative integer frame timestamp", "FRAME_TIMESTAMP_RANGE");
+            return;
+        }
+        long stamp = (long) number;
+        if (jpeg.isEmpty()) { call.reject("Missing JPEG frame", "FRAME_EMPTY"); return; }
+        if (jpeg.length() > 200000) { call.reject("JPEG frame exceeds limit", "FRAME_SIZE"); return; }
+        if (!busy.compareAndSet(false, true)) { call.reject("Native frame slot occupied", "FRAME_BUSY"); return; }
         inference.execute(() -> {
             Bitmap bitmap = null;
             String operation = "frame-validation";
             try {
-                if (tracker == null || stamp <= previousStamp) {
-                    call.reject("Native tracker unavailable or stale frame");
-                    return;
-                }
+                if (tracker == null) { call.reject("Tracker unavailable", "TRACKER_UNAVAILABLE"); return; }
+                if (stamp <= previousStamp) { call.reject("Frame timestamp did not advance", "FRAME_STALE"); return; }
                 long started = SystemClock.elapsedRealtimeNanos();
                 operation = "jpeg-decode";
                 byte[] bytes = Base64.decode(jpeg, Base64.DEFAULT);
@@ -120,29 +127,12 @@ public class NativeTracking extends Plugin {
                         Log.i("FFNativeTracking", "first hand result " + bitmap.getWidth() + "x" + bitmap.getHeight());
                     }
                     operation = "result-serialize";
-                    JSArray hands = new JSArray(), worldHands = new JSArray(), sides = new JSArray();
-                    for (var hand : result.landmarks()) {
-                        JSArray points = new JSArray();
-                        for (var point : hand) points.put(new JSObject().put("x", point.x()).put("y", point.y()).put("z", point.z()));
-                        hands.put(points);
-                    }
-                    for (var hand : result.worldLandmarks()) {
-                        JSArray points = new JSArray();
-                        for (var point : hand) points.put(new JSObject().put("x", point.x()).put("y", point.y()).put("z", point.z()));
-                        worldHands.put(points);
-                    }
-                    for (var side : result.handedness()) {
-                        JSArray labels = new JSArray();
-                        for (var category : side) labels.put(new JSObject().put("categoryName", category.categoryName()).put("score", category.score()));
-                        sides.put(labels);
-                    }
                     call.resolve(new JSObject().put("stamp", stamp).put("inferenceMs", inferenceMs)
-                        .put("decodeMs", (detecting - started) / 1e6).put("result", new JSObject()
-                            .put("landmarks", hands).put("worldLandmarks", worldHands).put("handedness", sides)));
+                        .put("decodeMs", (detecting - started) / 1e6).put("result", serialize(result)));
                 }
             } catch (RuntimeException | LinkageError error) {
                 Log.e("FFNativeTracking", operation, error);
-                call.reject(operation + ": " + error.getClass().getSimpleName() + ": " + error.getMessage());
+                call.reject(operation + ": " + error.getClass().getSimpleName() + ": " + error.getMessage(), operation);
             } finally {
                 if (bitmap != null) bitmap.recycle();
                 busy.set(false);
@@ -171,6 +161,26 @@ public class NativeTracking extends Plugin {
         }
         previousStamp = -1;
         firstHand = false;
+    }
+
+    static JSObject serialize(com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult result) {
+        JSArray hands = new JSArray(), worldHands = new JSArray(), sides = new JSArray();
+        for (var hand : result.landmarks()) {
+            JSArray points = new JSArray();
+            for (var point : hand) points.put(new JSObject().put("x", point.x()).put("y", point.y()).put("z", point.z()));
+            hands.put(points);
+        }
+        for (var hand : result.worldLandmarks()) {
+            JSArray points = new JSArray();
+            for (var point : hand) points.put(new JSObject().put("x", point.x()).put("y", point.y()).put("z", point.z()));
+            worldHands.put(points);
+        }
+        for (var side : result.handedness()) {
+            JSArray labels = new JSArray();
+            for (var category : side) labels.put(new JSObject().put("categoryName", category.categoryName()).put("score", category.score()));
+            sides.put(labels);
+        }
+        return new JSObject().put("landmarks", hands).put("worldLandmarks", worldHands).put("handedness", sides);
     }
 
     private static double elapsed(long started) {

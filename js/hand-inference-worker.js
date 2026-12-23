@@ -49,7 +49,13 @@ self.onmessage=async ({data})=>{
           numHands:1,canvas:new OffscreenCanvas(1,1),
         });
       }
-      self.postMessage({id,delegate,initializeMs:performance.now()-start});
+      const initialized=performance.now();
+      if(config.warmup&&tracker) {
+        operation='synthetic-warmup';
+        tracker.detectForVideo(new OffscreenCanvas(256,192),0);
+      }
+      self.postMessage({id,delegate,initializeMs:initialized-start,
+        ...(config.warmup?{warmupMs:performance.now()-initialized}:{})});
       return;
     }
     const infer=performance.now();

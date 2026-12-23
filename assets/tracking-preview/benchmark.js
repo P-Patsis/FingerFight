@@ -1,3 +1,4 @@
+import {sampleAcquisition,sampleCameraX} from './acquisition.js';
 import {bindReportExport} from './report-export.js';
 import {runIsolation} from './isolation.js';
 import {sfx} from '../js/audio.js';
@@ -47,7 +48,10 @@ function summarize(config,samples,intervals,events,ready,initMs,issue){
     const scored=samples.filter(frame=>frame.expected===pose);
     const count={rock:0,paper:5,scissors:2}[pose];
     return [pose,{correct:scored.filter(frame=>frame.gesture===pose).length,
-      correctFingerCount:scored.filter(frame=>frame.count===count).length,total:scored.length}];
+      correctFingerCount:scored.filter(frame=>frame.count===count).length,
+      thumbExtended:scored.filter(frame=>frame.thumbExtended===true).length,
+      countHistogram:Object.fromEntries(Array.from({length:6},(_,n)=>[n,scored.filter(frame=>frame.count===n).length])),
+      total:scored.length}];
   }));
   return {
     requested:config,actualDelegate:last?.delegate??camera.delegate,execution:last?.execution??null,
@@ -96,7 +100,7 @@ async function measure(config,owner){
     const reading=readRps(sample,camera.video.videoWidth/camera.video.videoHeight||1);
     const offset=sample.capturedMono-startMeasure;
     const expected=offset>=0&&offset<measureMs&&offset%poseMs>=650?poses[Math.floor(offset/poseMs)]:null;
-    Object.assign(sample.pipeline,{expected,hasLandmarks:!!sample.has,gesture:reading.value??null,count:sample.has?sample.count:null,reacquired:sample.has&&priorHand===false});
+    Object.assign(sample.pipeline,{expected,hasLandmarks:!!sample.has,thumbExtended:reading.fingers?.thumb??null,gesture:reading.value??null,count:sample.has?sample.count:null,reacquired:sample.has&&priorHand===false});
     priorHand=sample.has;
   };
   camera.onTiming=entry=>{
@@ -154,7 +158,8 @@ const gameplayCases=mobileGameplay?[['GAME-REF','']]:[
   ['GAME-REF',''],['GAME-256','&width=256'],['GAME-192','&width=192'],['GAME-ORIGINAL','&inference=original'],
 ];
 function launchGameplay(state){
-  const next=gameplayCases.find(([code])=>!state.report.runs.some(run=>run.code===code));
+  const cases=state.recovery?[['GAME-RECOVERY','&recovery=1&width=256&edge=longest&presentation=30']]:gameplayCases;
+  const next=cases.find(([code])=>!state.report.runs.some(run=>run.code===code));
   if(!next)return false;
   const [code,options]=next;
   state.gamePending=true;
@@ -197,7 +202,41 @@ async function start(){
   document.body.classList.add('lab-running');
   try{
     state.focused=true;
+    state.recovery=$('programme').value==='recovery';
     const active=()=>session===owner&&!document.hidden;
+    if(state.recovery){
+      state.acquisition=[];
+      const save=()=>{saveLab(state);refreshExports();};
+      $('status').textContent='Camera acquisition only. Hold your hand in good light.';
+      const cameraError=await camera.startCamera();
+      if(cameraError){state.acquisition.push({issue:cameraError});save();}
+      else {
+        for(const mode of ['video','raf']){
+          if(!active())break;
+          state.acquisition.push(await sampleAcquisition(camera.video,mode,active));
+          save();
+        }
+        if(variant==='android-native'){
+          if(!globalThis.Capacitor?.Plugins?.NativeTracking)state.nativeFailure='NativeTracking not registered';
+          else for(const delegate of ['GPU','CPU']){
+            if(!active())break;
+            const report=await measure({name:'GAME-NATIVE-'+delegate,native:true,worker:true,width:320,delegate},owner);
+            if(report){runs.push(report);state.trackingDiagnostics=runs;state.report.runs.push(aggregate(report));save();}
+          }
+        }
+      }
+      camera.release();
+      camera.invalidateTracker();
+      const direct=globalThis.Capacitor?.Plugins?.CameraXTracking;
+      if(direct&&active()){
+        state.cameraX=[];
+        for(const delegate of ['off','GPU','CPU']){
+          if(!active())break;
+          $('status').textContent='CameraX '+delegate+' · show one hand';
+          state.cameraX.push(await sampleCameraX(direct,delegate,active));save();
+        }
+      }
+    }
     if($('programme').value==='controlled'){
       state.isolation=await runIsolation({camera,status:$('status'),active,unlock,
         environment:{provenance,dpr:window.devicePixelRatio,viewport:[innerWidth,innerHeight],

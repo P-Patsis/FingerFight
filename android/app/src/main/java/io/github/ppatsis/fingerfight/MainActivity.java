@@ -35,6 +35,10 @@ public class MainActivity extends BridgeActivity {
             registerPlugin(Class.forName(getPackageName().replaceFirst("[.](staging|debug)$", "") + ".NativeTracking")
                 .asSubclass(Plugin.class));
         } catch (ClassNotFoundException ignored) { /* Enabled only in native tracking staging builds. */ }
+        try {
+            registerPlugin(Class.forName(MainActivity.class.getPackage().getName() + ".CameraXTracking")
+                .asSubclass(Plugin.class));
+        } catch (ClassNotFoundException ignored) { /* CameraX feasibility build only. */ }
         super.onCreate(savedInstanceState);
         if (getBridge() == null) pageReady = true;
         else getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);

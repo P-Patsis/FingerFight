@@ -44,6 +44,12 @@ function drawSkeleton(ctx, hands, w, h, lineWidth, color = '#22d3ee', skelStyle 
   for (const lm of hands) drawBones(ctx, lm.map(p => ({ x: p.x * w, y: p.y * h })), color, lineWidth, skelStyle);
 }
 
+export function displayedBackingScale(width,height,box,dpr=1){
+  if(!box?.width||!box.height)return 1;
+  return Math.min(1,Math.min(box.width/width,box.height/height)*Math.min(dpr,1.5),
+    320/Math.max(width,height));
+}
+
 const cameraStreams=new Set(),cameraTrackers=new Set(),cameraLoops=new Set();
 
 export class HandCam {
@@ -96,8 +102,9 @@ export class HandCam {
         this.inference=this.trackerOptions.native?new NativeHandInference():this.trackerOptions.secondary?new StaggeredHandInference(this.trackerOptions.secondary):new HandInference();
         this.inference.profile=!!this.onAcquisition;
         const ready=await this.inference.load({module:base+'/vision_bundle.mjs',wasm:base+'/wasm',model,hands,delegate,
-          backend:this.trackerOptions.model});
+          backend:this.trackerOptions.model,warmup:this.trackerOptions.warmup});
         this.delegate=ready.delegate;
+        if(Number.isFinite(ready.warmupMs))this.diagnose('worker-warmup',null,ready.warmupMs);
         cameraTrackers.add(this);
         this.diagnose('tracker-ready',null,performance.now()-started);
         return;
@@ -248,16 +255,22 @@ export class HandCam {
     this.samples = [];
     let lastFrame=performance.now(),lastInference=lastFrame;
     let lastDelivered=-Infinity,activeHand,pendingHand;
-    let receivedFrame=false, inferred=false,streamGeneration=this.gen,lastPresentedFrames;
+    let receivedFrame=false, inferred=false,streamGeneration=this.gen,lastPresentedFrames,lastDecodedFrame;
     const v=this.video;
     const videoCallbacks=!this.useAnimationFrame&&typeof v.requestVideoFrameCallback==='function'&&typeof v.cancelVideoFrameCallback==='function';
     const step = (callbackMono,metadata) => {
       if(streamGeneration!==this.gen){
         streamGeneration=this.gen;
         this.lastTime=-1;
-        lastPresentedFrames=undefined;activeHand=pendingHand=null;
+        lastPresentedFrames=lastDecodedFrame=undefined;activeHand=pendingHand=null;
       }
       const mediaTime=metadata?.mediaTime??v.currentTime;
+      if(this.frameCounterDedup){
+        const quality=v.getVideoPlaybackQuality?.();
+        const decoded=quality?.totalVideoFrames>0?quality.totalVideoFrames-quality.droppedVideoFrames:null;
+        if(decoded!==null&&!metadata&&decoded===lastDecodedFrame)return false;
+        if(decoded!==null)lastDecodedFrame=decoded;
+      }
       if (v.readyState >= 2 && v.videoWidth>0 && v.videoHeight>0 && mediaTime !== this.lastTime) {
         this.lastTime = mediaTime;
         lastFrame=performance.now();
@@ -344,7 +357,8 @@ export class HandCam {
           let previewRendered=layered;
           const drawStart=performance.now();
           if(paint&&(!this.skipOverlay||!layered)){
-            const scale=layered&&this.previewSize?Math.min(1,this.previewSize/Math.max(v.videoWidth,v.videoHeight)):1;
+            const scale=layered&&this.previewBox?displayedBackingScale(v.videoWidth,v.videoHeight,this.previewBox,globalThis.devicePixelRatio):
+              layered&&this.previewSize?Math.min(1,this.previewSize/Math.max(v.videoWidth,v.videoHeight)):1;
             const width=Math.max(1,Math.round(v.videoWidth*scale)),height=Math.max(1,Math.round(v.videoHeight*scale));
             if(this.canvas.width!==width||this.canvas.height!==height){
               this.canvas.width=width;this.canvas.height=height;
@@ -663,6 +677,12 @@ export class HandCam {
     this.#cancelPreviewMotion();this.previewPose=null;
     this.matchPreview=enabled;
     this.layeredMatchPreview=layered;
+    this.previewObserver?.disconnect();
+    this.previewObserver=null;this.previewBox=null;
+    if(enabled&&this.fitPreviewBacking&&typeof ResizeObserver==='function'){
+      this.previewObserver=new ResizeObserver(([entry])=>{this.previewBox=entry.contentRect;});
+      this.previewObserver.observe(this.canvas);
+    }
     this.lastOverlayPaint=undefined;this.lastOverlayHands=undefined;
     if(!enabled)this.canvas.classList?.remove?.('camera-composited');
   }
