@@ -2,7 +2,6 @@ package io.github.ppatsis.fingerfight;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
 import android.os.SystemClock;
 import android.util.Log;
 import android.util.Size;
@@ -16,7 +15,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.google.mediapipe.framework.image.BitmapImageBuilder;
+import com.google.mediapipe.framework.image.ByteBufferImageBuilder;
 import com.google.mediapipe.framework.image.MPImage;
 import com.google.mediapipe.tasks.core.BaseOptions;
 import com.google.mediapipe.tasks.core.Delegate;
@@ -33,7 +32,6 @@ public class CameraXTracking extends Plugin {
     private ProcessCameraProvider provider;
     private ImageAnalysis analysis;
     private HandLandmarker tracker;
-    private Bitmap bitmap;
     private ByteBuffer packed;
     private volatile JSObject latest;
     private volatile int generation;
@@ -105,10 +103,6 @@ public class CameraXTracking extends Plugin {
             JSObject packet=new JSObject().put("sequence", ++sequence).put("sensorMs", stamp/1e6)
                 .put("gapMs", gapMs).put("width",width).put("height",height).put("rotation",rotation);
             if (tracker != null) {
-                if (bitmap == null || bitmap.getWidth()!=width || bitmap.getHeight()!=height) {
-                    if (bitmap != null) bitmap.recycle();
-                    bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
-                }
                 ImageProxy.PlaneProxy plane=image.getPlanes()[0];
                 ByteBuffer source=plane.getBuffer();
                 if (plane.getRowStride()!=width*4) {
@@ -122,9 +116,8 @@ public class CameraXTracking extends Plugin {
                     }
                     packed.flip(); source=packed;
                 }
-                bitmap.copyPixelsFromBuffer(source);
                 ImageProcessingOptions options=ImageProcessingOptions.builder().setRotationDegrees(rotation).build();
-                try (MPImage input=new BitmapImageBuilder(bitmap).build()) {
+                try (MPImage input=new ByteBufferImageBuilder(source.slice(),width,height,MPImage.IMAGE_FORMAT_RGBA).build()) {
                     long inferenceStart=SystemClock.elapsedRealtimeNanos();
                     var result=tracker.detectForVideo(input, options, stamp/1_000_000);
                     packet.put("inferenceMs",(SystemClock.elapsedRealtimeNanos()-inferenceStart)/1e6)
@@ -176,7 +169,6 @@ public class CameraXTracking extends Plugin {
 
     private void closeTracker() {
         if (tracker!=null) { tracker.close(); tracker=null; }
-        if (bitmap!=null) { bitmap.recycle(); bitmap=null; }
         packed=null;
     }
 
