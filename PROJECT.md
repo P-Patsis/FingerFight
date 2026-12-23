@@ -236,3 +236,7 @@ Physical 0.3.05 results confirmed GPU execution on both devices. The A71 worker 
 ## 0.3.07 controlled performance isolation
 
 The A71 failed 0.3.06 acceptance. The reference repeat improved enough that the old alternating-match report cannot identify the dominant rendering bottleneck. The continuous lab keeps one one-hand MediaPipe GPU worker and camera alive across forward and reverse rendering passes. The P0 physical gate remains open. See [HANDOFF.md](HANDOFF.md) for protocol and metric definitions.
+
+## 0.3.08 targeted performance recovery
+
+The A71 controlled run identifies repeatable inference cost increases when sparring and puppet rendering are added. The short staging programme tests delivered camera cadence, the repaired native bridge, optional CameraX capture, and an opt-in WebView gameplay configuration without repeating the isolation suite. The physical performance gate remains open. See [HANDOFF.md](HANDOFF.md).

@@ -748,3 +748,7 @@ Camera readiness uses a recent successful inference from the active decoded stre
 
 - 0.3.07 uses a single one-hand MediaPipe GPU worker for controlled isolation. Suspend Lite and staggered runs in the guided benchmark. Keep synchronous GPU recovery and opt-in native feasibility. Select a permanent backend only after equivalent physical comparisons.
 - Report v2 separates the build commit, packaged web asset digest, platform and APK variant. The staged collector accepts older report v1 aggregates. Detailed controlled timings, native errors and device state stay in the locally copyable report.
+
+- 0.3.08 keeps the existing desktop GPU path and uses an opt-in staging gameplay candidate with capped puppet backing, elapsed-time sparring cadence, and a synthetic worker warm-up. The short programme is the default lab choice. The long isolation programme remains developer-accessible.
+- Preserve actual thumb counting for Finger Fight and the existing thumb-independent RPS classifier. Report the thumb and numerical count distribution independently in the short labelled passes. Do not infer accuracy from the initial A/B agreement.
+- Keep the native JPEG bridge for comparison and the CameraX latest-frame pipeline as an experimental APK option. Neither is the default gameplay camera. Genuine hand observations on hardware are required before considering direct native gameplay.
