@@ -45,9 +45,9 @@ function drawSkeleton(ctx, hands, w, h, lineWidth, color = '#22d3ee', skelStyle 
 }
 
 export function displayedBackingScale(width,height,box,dpr=1){
-  if(!box?.width||!box.height)return 1;
-  return Math.min(1,Math.min(box.width/width,box.height/height)*Math.min(dpr,1.5),
-    320/Math.max(width,height));
+  const ceiling=Math.min(1,320/Math.max(width,height));
+  if(!box?.width||!box.height)return ceiling;
+  return Math.min(ceiling,Math.min(box.width/width,box.height/height)*Math.min(dpr,1.5));
 }
 
 const cameraStreams=new Set(),cameraTrackers=new Set(),cameraLoops=new Set();
@@ -357,7 +357,7 @@ export class HandCam {
           let previewRendered=layered;
           const drawStart=performance.now();
           if(paint&&(!this.skipOverlay||!layered)){
-            const scale=layered&&this.previewBox?displayedBackingScale(v.videoWidth,v.videoHeight,this.previewBox,globalThis.devicePixelRatio):
+            const scale=layered&&this.fitPreviewBacking?displayedBackingScale(v.videoWidth,v.videoHeight,this.previewBox,globalThis.devicePixelRatio):
               layered&&this.previewSize?Math.min(1,this.previewSize/Math.max(v.videoWidth,v.videoHeight)):1;
             const width=Math.max(1,Math.round(v.videoWidth*scale)),height=Math.max(1,Math.round(v.videoHeight*scale));
             if(this.canvas.width!==width||this.canvas.height!==height){

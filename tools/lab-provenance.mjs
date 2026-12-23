@@ -18,5 +18,6 @@ export async function writeLabProvenance(root,variant){
   await writeFile(new URL('tracking-preview/build.json',root),JSON.stringify({
     version:LAB_VERSION,commit,assetRevision:digest.digest('hex'),
     platform:variant==='web'?'browser':'android',variant,
+    ...(process.env.FF_ANDROID_CAMERAX==='1'&&variant==='android-native'?{cameraX:true}:{}),
   }));
 }

@@ -161,3 +161,12 @@ test('RPS keeps an established hand when an incidental hand appears',async()=>{
  const ambiguous={hands:[[{x:.25,y:.5}],[{x:.26,y:.5}]]};
  assert.equal(selectTrackedRpsHand(ambiguous,state),ambiguous);
 });
+
+test('scissors ignores legitimate thumb extension while Finger Fight counts it',async()=>{
+  const {countHand}=await import('../js/gestures.js');
+  for(const thumb of [false,true]){
+    const hand=makeHand({index:true,middle:true,thumb});
+    assert.equal(classifyRps({has:true,hands:[hand]}),'scissors');
+    assert.equal(countHand(hand),thumb?3:2);
+  }
+});

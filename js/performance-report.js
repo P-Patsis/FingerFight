@@ -2,7 +2,7 @@
 export const LAB_SCHEMA=2;
 export const LAB_STORAGE='ff-performance-lab-v1';
 export const LAB_VERSION='0.3.08';
-const metricNames=new Set(('fps activeFps activeInferenceP50 activeInferenceP95 selectionAgeP95 inferenceP50 inferenceP95 inferenceP99 bitmapP95 transferP95 workerRoundTripP95 workerResidualP95 bridgeRoundTripP95 ageP95 rafP50 rafP95 rafP99 modelMs cameraMs firstInferenceMs stalls50 stalls100 stalls250 stalls500 observations rpsCorrect countCorrect labelled reacquisitions longTasks longTaskMs puppetP95 sparringP95 rounds accepted menuMs gameplayMs frames streams workers trackers firstPaintMs announcements announcementP95 audioEvents results durationMs busyFrames').split(' '));
+const metricNames=new Set(('fps activeFps activeInferenceP50 activeInferenceP95 selectionAgeP95 inferenceP50 inferenceP95 inferenceP99 bitmapP95 transferP95 workerRoundTripP95 workerResidualP95 bridgeRoundTripP95 ageP95 rafP50 rafP95 rafP99 modelMs cameraMs firstInferenceMs stalls50 stalls100 stalls250 stalls500 observations rpsCorrect countCorrect labelled reacquisitions longTasks longTaskMs puppetP95 sparringP95 rounds accepted menuMs gameplayMs frames streams workers trackers firstPaintMs announcements announcementP95 audioEvents results durationMs busyFrames cameraFrames frameGaps warmupMs').split(' '));
 const codes=new Set(['B01','B02','B03','B04','B05','B06','B07','B08','B12','B13','B14','B15','GAME-F','GAME-R','GAME-RECOVERY','GAME-REF','GAME-REPEAT','GAME-256','GAME-192','GAME-30','GAME-NOPUP','GAME-MIN','GAME-STATIC','GAME-NATIVE-GPU','GAME-NATIVE-CPU','GAME-ORIGINAL','ISO-A','ISO-B','ISO-C','ISO-D','ISO-E','ISO-F','ISO-A2','ISO-A3']);
 const status=new Set(['ok','fallback','failed','unsupported']);
 export function validateLabReport(report){

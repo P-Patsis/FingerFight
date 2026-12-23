@@ -60,3 +60,32 @@ test('long-edge mode bounds portrait frames without altering the legacy width pr
    assert.deepEqual(sizes.map(({resizeWidth,resizeHeight})=>[resizeWidth,resizeHeight]),[[320,427],[240,320]]);
  }finally{client.close();globalThis.createImageBitmap=original;}
 });
+
+test('sized puppet backing preserves aspect and caps even before the first resize callback',async()=>{
+  const {displayedBackingScale}=await import('../js/hands.js');
+  assert.equal(displayedBackingScale(480,640,null,3),.5);
+  assert.equal(displayedBackingScale(480,640,{width:90,height:120},3),.28125);
+  assert.equal(displayedBackingScale(640,480,{width:120,height:100},1),.1875);
+});
+
+test('native adapter sends integral timestamps as JSON numbers and preserves rejection codes',async()=>{
+  const {NativeHandInference}=await import('../js/hand-inference.js');
+  const previous={document:globalThis.document,Capacitor:globalThis.Capacitor};
+  const video={videoWidth:320,videoHeight:240};
+  let stopped=0;
+  globalThis.document={createElement:()=>({getContext:()=>({drawImage(){}}),toDataURL:()=> 'data:image/jpeg;base64,AAA'})};
+  const plugin={async detect(request){
+    const frame=JSON.parse(JSON.stringify(request));
+    assert.equal(frame.stamp,123);
+    return {stamp:frame.stamp,result:{landmarks:[[{}]]}};
+  },async stop(){stopped++;}};
+  globalThis.Capacitor={Plugins:{NativeTracking:plugin}};
+  const inference=new NativeHandInference();
+  try{
+    assert.equal((await inference.detect(video,123.4)).result.landmarks.length,1);
+    plugin.detect=async()=>{throw Object.assign(Error('occupied'),{code:'FRAME_BUSY'});};
+    await assert.rejects(inference.detect(video,124),{operation:'FRAME_BUSY'});
+    assert.equal(inference.busy,false);
+  }finally{inference.close();Object.assign(globalThis,previous);}
+  assert.equal(stopped,1);
+});

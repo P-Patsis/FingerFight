@@ -5943,6 +5943,20 @@ function configureCameraDiagnostics(camera,source){
     const recovery=perfQuery.get('recovery')==='1';
     camera.fitPreviewBacking=source==='match'&&recovery;
     camera.frameCounterDedup=recovery;
+    if(recovery&&labGameplay&&!camera.onAcquisition){
+      camera.acquisitionCounts={cameraFrames:0,busyFrames:0,frameGaps:0};
+      let previous;
+      camera.onAcquisition=({busy,presentedFrames})=>{
+        const counts=camera.acquisitionCounts;
+        if(round?.phase==='guess'){
+          counts.cameraFrames++;
+          counts.busyFrames+=Number(busy);
+          if(Number.isFinite(previous)&&Number.isFinite(presentedFrames))
+            counts.frameGaps+=Math.max(0,presentedFrames-previous-1);
+        }
+        previous=presentedFrames;
+      };
+    }
     if(recovery&&camera.trackerOptions?.worker&&!camera.trackerOptions.native)
       camera.trackerOptions={...camera.trackerOptions,warmup:true};
     camera.previewSize=source==='match'&&perfQuery.get('preview')==='320'?320:0;
@@ -7405,6 +7419,8 @@ if(labGameplay){
       rafP50:median(frames),rafP95:median(frames,.95),rafP99:median(frames,.99),
       stalls50:frames.filter(ms=>ms>50).length,stalls100:frames.filter(ms=>ms>100).length,
       stalls250:frames.filter(ms=>ms>250).length,stalls500:frames.filter(ms=>ms>500).length,
+      ...cam?.acquisitionCounts,
+      warmupMs:timings.find(entry=>entry.stage==='worker-warmup')?.elapsedMs,
       cameraMs:timings.find(entry=>entry.stage==='acquire')?.elapsedMs,
       modelMs:timings.find(entry=>entry.stage==='tracker-ready')?.elapsedMs,
       firstInferenceMs:timings.find(entry=>entry.stage==='first-inference')?.elapsedMs,

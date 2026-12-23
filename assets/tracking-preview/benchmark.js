@@ -196,6 +196,7 @@ async function start(){
   if(session!==owner){busy=false;$('camera').disabled=false;return;}
   state={token:token||null,report:{schema:LAB_SCHEMA,id:crypto.randomUUID(),version:LAB_VERSION,source:commit,
     platform:platform==='android'?'android':'desktop',variant,assetRevision,cameraMs:null,runs:[]}};
+  if(provenance.cameraX)state.cameraXBuild=true;
   runs=[];streamReadyMs=null;
   $('report').textContent='Preparing camera…';
   $('camera').textContent='Stop benchmark';
@@ -228,6 +229,7 @@ async function start(){
       camera.release();
       camera.invalidateTracker();
       const direct=globalThis.Capacitor?.Plugins?.CameraXTracking;
+      if(state.cameraXBuild&&!direct)state.cameraX=[{issue:'CameraXTracking not registered'}];
       if(direct&&active()){
         state.cameraX=[];
         for(const delegate of ['off','GPU','CPU']){

@@ -47,6 +47,7 @@ public class CameraXTracking extends Plugin {
             if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                 call.reject("Camera permission required", "CAMERA_PERMISSION"); return;
             }
+            latest = null;
             opening = true;
             int ticket = ++generation;
             String mode = call.getString("delegate", "off");
