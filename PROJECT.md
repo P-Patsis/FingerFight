@@ -240,3 +240,7 @@ The A71 failed 0.3.06 acceptance. The reference repeat improved enough that the 
 ## 0.3.08 targeted performance recovery
 
 The A71 controlled run identifies repeatable inference cost increases when sparring and puppet rendering are added. The short staging programme tests delivered camera cadence, the repaired native bridge, optional CameraX capture, and an opt-in WebView gameplay configuration without repeating the isolation suite. The physical performance gate remains open. See [HANDOFF.md](HANDOFF.md).
+
+## 0.3.09 native CameraX gameplay
+
+CameraX GPU and CameraX CPU are opt-in Android tracking options for CPU Finger Fight, CPU RPS and Gesture Practice. WebView recovery remains available and the desktop selection is unchanged. Native Preview and ImageAnalysis share one camera session. Analysis prefers 640 × 480 with supported fallback; 480 × 360 and 320 × 240 are developer comparison presets. Diagnostics record the resolution actually delivered. The analyzer keeps only the latest frame, passes landmarks and timing through the shared recognizer and leaves scoring and presentation clocks independent. Physical gameplay acceptance remains open.
