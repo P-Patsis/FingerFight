@@ -331,6 +331,17 @@ public class CameraXTracking extends Plugin {
     }
 
     @PluginMethod
+    public void discardModel(PluginCall call) {
+        worker.execute(() -> {
+            try { closeTracker(); call.resolve(); }
+            catch(RuntimeException error){
+                Log.e("FFCameraXTracking","dispose",error);
+                call.reject("Could not dispose CameraX model","CAMERAX_DISPOSE",error);
+            }
+        });
+    }
+
+    @PluginMethod
     public void stop(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             stopCamera();

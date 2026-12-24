@@ -7351,6 +7351,7 @@ $('gesturePractice').onclick=async()=>{
   camera.onFailure=()=>fail('Hand tracking stopped. Retry to resume recognition.');
   camera.onLost=()=>fail('Camera stopped. Retry to resume recognition.');
   async function openCamera(switching=false){
+    if(camera.cameraXRecovery)observeCamera(camera,'practice');
     invalidate();
     practiceObservation('Camera starting…');
     const id=attempt;

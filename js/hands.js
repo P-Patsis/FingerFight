@@ -50,7 +50,12 @@ export function displayedBackingScale(width,height,box,dpr=1){
   return Math.min(ceiling,Math.min(box.width/width,box.height/height)*Math.min(dpr,1.5));
 }
 
-let closingNativeCamera=Promise.resolve();
+let closingNativeCamera=null;
+function retireNative(task){
+  const pending=Promise.resolve(closingNativeCamera).then(task);
+  closingNativeCamera=pending;
+  void pending.finally(()=>{if(closingNativeCamera===pending)closingNativeCamera=null;});
+}
 const cameraStreams=new Set(),cameraTrackers=new Set(),cameraLoops=new Set();
 
 export class HandCam {
@@ -85,7 +90,10 @@ export class HandCam {
 
   configureCameraX(delegate,width=640){
     if((this.cameraXMode??null)===delegate)return;
+    const previous=this.cameraX;
     this.release();
+    if(previous&&!delegate&&previous.discardModel)
+      retireNative(()=>previous.discardModel().catch(error=>this.diagnose('camerax-dispose',error)));
     this.invalidateTracker();
     this.cameraXMode=delegate;
     this.cameraXWidth=width;
@@ -98,8 +106,9 @@ export class HandCam {
   get frameReady(){return this.frameWidth>0&&this.frameHeight>0&&(this.cameraX||this.video.readyState>=2);}
 
   async #startCameraX(playback){
-    await closingNativeCamera;
     const ticket=++this.gen, plugin=this.cameraX;
+    if(closingNativeCamera)await closingNativeCamera;
+    if(ticket!==this.gen)return 'cancelled';
     const start=performance.now();
     try{
       await plugin.permission();
@@ -295,9 +304,10 @@ export class HandCam {
   async startCamera({playback=true}={}) {
     this.stopCamera();
     if(this.cameraX)return this.#startCameraX(playback);
-    await closingNativeCamera;
-    if (!navigator.mediaDevices?.getUserMedia) return 'The camera needs a secure page (https, or localhost).';
     const gen = ++this.gen;
+    if(closingNativeCamera)await closingNativeCamera;
+    if(gen!==this.gen)return 'cancelled';
+    if (!navigator.mediaDevices?.getUserMedia) return 'The camera needs a secure page (https, or localhost).';
     let stream;
     const requested=performance.now();
     try {
@@ -889,7 +899,7 @@ export class HandCam {
       const plugin=this.cameraX;
       this.#clearNativePreview();
       this.nativeRunning=this.nativeOpening=false;
-      closingNativeCamera=closingNativeCamera.then(()=>plugin.stop()).catch(error=>this.diagnose('camerax-stop',error));
+      retireNative(()=>plugin.stop().catch(error=>this.diagnose('camerax-stop',error)));
     }
     this.gen++;                                  // cancels a camera start that is still pending
     try { this.stream?.getTracks().forEach(t => t.stop()); } catch { /* ignore */ }
