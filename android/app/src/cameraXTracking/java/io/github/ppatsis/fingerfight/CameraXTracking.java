@@ -58,6 +58,7 @@ public class CameraXTracking extends Plugin {
     private volatile boolean sensorRealtime;
     private volatile boolean front;
     private volatile boolean sampling;
+    private volatile int samplingEpoch;
     private long modelStamp = -1;
     private ByteBuffer packed;
     private volatile JSObject latest;
@@ -174,6 +175,7 @@ public class CameraXTracking extends Plugin {
 
     private void consume(ImageProxy image, int ticket) {
         try {
+            int sampleEpoch=samplingEpoch;
             if (ticket != generation || !sampling) return;
             long stamp = image.getImageInfo().getTimestamp();
             if (stamp <= previousNs) return;
@@ -210,7 +212,7 @@ public class CameraXTracking extends Plugin {
                     if (!result.landmarks().isEmpty()) hands++;
                 }
             }
-            if (ticket==generation) publish(packet.put("handObservations",hands).put("completedMs",SystemClock.elapsedRealtimeNanos()/1e6));
+            if (ticket==generation&&sampling&&sampleEpoch==samplingEpoch) publish(packet.put("handObservations",hands).put("completedMs",SystemClock.elapsedRealtimeNanos()/1e6));
         } catch (RuntimeException | LinkageError error) {
             Log.e("FFCameraXTracking","analyze",error);
             if (ticket==generation) {
@@ -241,9 +243,11 @@ public class CameraXTracking extends Plugin {
 
     @PluginMethod
     public void sampling(PluginCall call) {
-        sampling=Boolean.TRUE.equals(call.getBoolean("active",false));
-        if(!sampling)synchronized(observation){
-            if(pending!=null){pending.resolve();pending=null;}
+        synchronized(observation){
+            samplingEpoch++;
+            latest=null;
+            sampling=Boolean.TRUE.equals(call.getBoolean("active",false));
+            if(!sampling&&pending!=null){pending.resolve();pending=null;}
         }
         call.resolve();
     }

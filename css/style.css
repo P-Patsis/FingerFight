@@ -3008,7 +3008,5 @@ html.camerax-preview #stage {clip-path:var(--camerax-cutout)}
 #game #camBox.camerax-visible,
 #game #bottomContent:has(#camBox.camerax-visible),
 .gesture-practice-preview.camerax-visible {background:transparent}
-#game #bottomContent:has(#camBox.camerax-visible)::before,
-#game #bottomContent:has(#camBox.camerax-visible)::after {visibility:hidden}
 #camBox.camerax-visible video,.gesture-practice-preview.camerax-visible video {visibility:hidden}
 .gesture-practice:has(.camerax-visible),.gesture-practice:has(.camerax-visible)::backdrop {background:transparent}

@@ -279,7 +279,7 @@ export class HandCam {
       ['NotAllowedError','NotReadableError','NotFoundError','AbortError'].includes(error?.name)?error.name:
       error?'other':'none';
     this.onDiagnostic?.({stage,code,delegate:error?.delegate||this.delegate||'none',elapsedMs,
-      ...(error?{operation:error.operation??stage,exception:error.name??'Error',message:String(error.message??error).slice(0,300)}:{}),
+      ...(error?{operation:error.operation??error.code??stage,exception:error.name??'Error',message:String(error.message??error).slice(0,300)}:{}),
       width:this.frameWidth||0,height:this.frameHeight||0,readyState:this.frameReady?2:this.video.readyState||0});
   }
 
@@ -660,7 +660,7 @@ export class HandCam {
             if(this.nativeRead===pending)this.nativeRead=null;
             if(this.runId!==runId||!this.running||!this.nativeRunning)return;
             if(packet?.error)throw Object.assign(Error(packet.message),{operation:packet.error});
-            if(!packet?.sequence){fail('camerax-stream-ended');return;}
+            if(!packet?.sequence)continue;
             if(packet.sequence<=this.nativeSequence)continue;
             this.nativeSequence=packet.sequence;
             step(performance.now(),null,packet);
