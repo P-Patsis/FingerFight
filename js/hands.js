@@ -50,6 +50,7 @@ export function displayedBackingScale(width,height,box,dpr=1){
   return Math.min(ceiling,Math.min(box.width/width,box.height/height)*Math.min(dpr,1.5));
 }
 
+let closingNativeCamera=Promise.resolve();
 const cameraStreams=new Set(),cameraTrackers=new Set(),cameraLoops=new Set();
 
 export class HandCam {
@@ -82,7 +83,119 @@ export class HandCam {
     this.onDiagnostic=null; this.onFailure=null;
   }
 
+  configureCameraX(delegate,width=640){
+    if(this.cameraXMode===delegate)return;
+    this.release();
+    this.invalidateTracker();
+    this.cameraXMode=delegate;
+    this.cameraXWidth=width;
+    this.cameraX=delegate?globalThis.Capacitor?.Plugins?.CameraXTracking:null;
+  }
+
+  get frameWidth(){return this.cameraX?this.nativeSize?.width??0:this.video.videoWidth;}
+  get frameHeight(){return this.cameraX?this.nativeSize?.height??0:this.video.videoHeight;}
+  get aspect(){return this.frameWidth/this.frameHeight||1;}
+  get frameReady(){return this.frameWidth>0&&this.frameHeight>0&&(this.cameraX||this.video.readyState>=2);}
+
+  async #startCameraX(playback){
+    await closingNativeCamera;
+    const ticket=++this.gen, plugin=this.cameraX;
+    const start=performance.now();
+    try{
+      await plugin.permission();
+      if(ticket!==this.gen)return 'cancelled';
+      if(!playback)return null;
+      const before=performance.now();
+      const {nativeNow}=await plugin.clock();
+      this.nativeClockOffset=(before+performance.now())/2-nativeNow;
+      if(ticket!==this.gen)return 'cancelled';
+      this.nativeOpening=true;
+      await plugin.start({delegate:this.cameraXMode,width:this.cameraXWidth,front:this.facing==='user',gameplay:true});
+      if(ticket!==this.gen)return 'cancelled';
+      this.nativeOpening=false;
+      this.nativeRunning=true;
+      this.nativeSequence=0;this.nativeSize=null;
+      this.canvas.classList.toggle('mirror',this.facing==='user');
+      cameraStreams.add(this);
+      this.diagnose('acquire',null,performance.now()-start);
+      return null;
+    }catch(error){
+      if(ticket!==this.gen)return 'cancelled';
+      this.diagnose('camerax-open',error,performance.now()-start);
+      this.stopCamera();
+      return error?.message||'CameraX unavailable. Select WebView recovery to continue.';
+    }
+  }
+
+  #clearNativePreview(){
+    this.nativeViewportObserver?.disconnect();
+    this.nativeViewportObserver=null;
+    if(this.nativeViewportUpdate){
+      globalThis.removeEventListener?.('scroll',this.nativeViewportUpdate,true);
+      globalThis.removeEventListener?.('resize',this.nativeViewportUpdate);
+      this.nativeViewportUpdate=null;
+    }
+    this.nativePreviewHost?.classList.remove('camerax-visible');
+    this.nativePreviewHost=null;
+    document.documentElement.classList.remove('camerax-preview');
+    if(this.cameraX)void this.cameraX.viewport({visible:false}).catch(()=>{});
+  }
+
+  #showNativePreview(){
+    this.#clearNativePreview();
+    if(!this.cameraX||this.hideLocalVideo||!this.nativePhotoMode)return;
+    const host=this.canvas.parentElement;
+    if(!host)return;
+    this.nativePreviewHost=host;
+    let last='';
+    const update=()=>{
+      const generation=this.gen;
+      const rect=host.getBoundingClientRect();
+      const v=globalThis.visualViewport;
+      const x=rect.left-(v?.offsetLeft??0),y=rect.top-(v?.offsetTop??0);
+      const viewportWidth=v?.width??innerWidth;
+      const visible=this.running&&this.cameraOn&&!document.hidden&&rect.width>0&&rect.height>0;
+      const key=[x,y,rect.width,rect.height,viewportWidth,visible].map(Number).join(',');
+      if(key===last)return;
+      last=key;
+      void this.cameraX.viewport({x,y,width:rect.width,height:rect.height,viewportWidth,visible}).then(result=>{
+        if(!this.running||generation!==this.gen||this.nativeViewportUpdate!==update||last!==key)return;
+        host.classList.toggle('camerax-visible',!!result.visible);
+        const root=document.documentElement;
+        root.classList.toggle('camerax-preview',!!result.visible);
+        root.style.setProperty('--camerax-cutout',`polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,${rect.left}px ${rect.top}px,${rect.right}px ${rect.top}px,${rect.right}px ${rect.bottom}px,${rect.left}px ${rect.bottom}px,${rect.left}px ${rect.top}px)`);
+      }).catch(error=>this.diagnose('camerax-preview',error));
+    };
+    this.nativeViewportUpdate=update;
+    if(typeof ResizeObserver==='function'){
+      this.nativeViewportObserver=new ResizeObserver(update);
+      this.nativeViewportObserver.observe(host);
+    }
+    globalThis.addEventListener('scroll',update,true);
+    globalThis.addEventListener('resize',update);
+    requestAnimationFrame(()=>{if(this.nativeViewportUpdate===update)update();});
+  }
+
+  async captureNativePhoto(sample){
+    if(!this.cameraX||!this.nativePreviewHost?.classList.contains('camerax-visible')||
+      !sample?.has||performance.now()-sample.capturedMono>200)return null;
+    const {jpeg}=await this.cameraX.snapshot();
+    if(!jpeg)return null;
+    const image=new Image();
+    image.src='data:image/jpeg;base64,'+jpeg;
+    await image.decode();
+    const canvas=document.createElement('canvas'),width=image.naturalWidth,height=image.naturalHeight;
+    const aspect=this.aspect;
+    const sw=Math.min(width,height*aspect),sh=Math.min(height,width/aspect);
+    canvas.width=Math.max(1,Math.round(sw));canvas.height=Math.max(1,Math.round(sh));
+    const ctx=canvas.getContext('2d');
+    if(this.facing==='user'){ctx.translate(canvas.width,0);ctx.scale(-1,1);}
+    ctx.drawImage(image,(width-sw)/2,(height-sh)/2,sw,sh,0,0,canvas.width,canvas.height);
+    return canvas;
+  }
+
   async load() {
+    if(this.cameraX&&this.nativePrepared)return;
     if(this.pendingCpu)await this.pendingCpu;
     if(this.landmarker||this.inference&&!this.inference.closed&&!this.loading)return;
     if(!this.loading)this.loading=this.#load().finally(()=>{this.loading=null;});
@@ -90,6 +203,15 @@ export class HandCam {
   }
   async #load() {
     const started=performance.now();
+    if(this.cameraX){
+      try{
+        await this.cameraX.prepare({delegate:this.cameraXMode});
+        this.nativePrepared=true;this.delegate=this.cameraXMode;
+        cameraTrackers.add(this);
+        this.diagnose('tracker-ready',null,performance.now()-started);
+      }catch(error){this.diagnose('camerax-model',error,performance.now()-started);throw error;}
+      return;
+    }
     const base=this.trackerOptions?.runtime==='0.10.32'
       ? 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32' : MP;
     const model=MODEL;
@@ -145,6 +267,7 @@ export class HandCam {
   }
 
   invalidateTracker() {
+    this.nativePrepared=false;
     try { this.landmarker?.close?.(); } catch { /* A broken WASM runtime may also fail on close. */ }
     this.landmarker=null;
     this.inference?.close();this.inference=null;
@@ -163,6 +286,8 @@ export class HandCam {
   /** @returns {Promise<string|null>} an error message, or null when the camera is running */
   async startCamera({playback=true}={}) {
     this.stopCamera();
+    if(this.cameraX)return this.#startCameraX(playback);
+    await closingNativeCamera;
     if (!navigator.mediaDevices?.getUserMedia) return 'The camera needs a secure page (https, or localhost).';
     const gen = ++this.gen;
     let stream;
@@ -214,6 +339,10 @@ export class HandCam {
    * @returns {Promise<string|null>} an error message to show, or null on success
    */
   async flip() {
+    if(this.cameraX){
+      this.facing=this.facing==='user'?'environment':'user';
+      return this.startCamera();
+    }
     if (this.flipping) return null;
     if (!this.stream) return 'The camera is off.';
     this.flipping = true;
@@ -247,7 +376,7 @@ export class HandCam {
   }
 
   run({startupMs=8000}={}) {
-    if (this.running || !this.landmarker&&!this.inference) return;
+    if (this.running || !this.landmarker&&!this.inference&&!this.nativePrepared) return;
     this.running = true;
     cameraLoops.add(this);
     const runId=this.runId=(this.runId||0)+1;
@@ -257,21 +386,26 @@ export class HandCam {
     let lastDelivered=-Infinity,activeHand,pendingHand;
     let receivedFrame=false, inferred=false,streamGeneration=this.gen,lastPresentedFrames,lastDecodedFrame;
     const v=this.video;
-    const videoCallbacks=!this.useAnimationFrame&&typeof v.requestVideoFrameCallback==='function'&&typeof v.cancelVideoFrameCallback==='function';
-    const step = (callbackMono,metadata) => {
+    const videoCallbacks=!this.cameraX&&!this.useAnimationFrame&&typeof v.requestVideoFrameCallback==='function'&&typeof v.cancelVideoFrameCallback==='function';
+    const step = (callbackMono,metadata,packet) => {
       if(streamGeneration!==this.gen){
         streamGeneration=this.gen;
         this.lastTime=-1;
         lastPresentedFrames=lastDecodedFrame=undefined;activeHand=pendingHand=null;
       }
-      const mediaTime=metadata?.mediaTime??v.currentTime;
+      if(packet){
+        const rotated=packet.rotation%180!==0;
+        this.nativeSize={width:rotated?packet.height:packet.width,height:rotated?packet.width:packet.height};
+      }
+      if(this.cameraX&&!packet)return false;
+      const mediaTime=packet?.sequence??metadata?.mediaTime??v.currentTime;
       if(this.frameCounterDedup){
         const quality=v.getVideoPlaybackQuality?.();
         const decoded=quality?.totalVideoFrames>0?quality.totalVideoFrames-quality.droppedVideoFrames:null;
         if(decoded!==null&&!metadata&&decoded===lastDecodedFrame)return false;
         if(decoded!==null)lastDecodedFrame=decoded;
       }
-      if (v.readyState >= 2 && v.videoWidth>0 && v.videoHeight>0 && mediaTime !== this.lastTime) {
+      if (this.frameReady && mediaTime !== this.lastTime) {
         this.lastTime = mediaTime;
         lastFrame=performance.now();
         if(!receivedFrame)this.diagnose('first-frame',null,lastFrame-lastInference);
@@ -279,17 +413,17 @@ export class HandCam {
         const busy=!!this.inference?.busy;
         this.onAcquisition?.({busy,mediaTime,presentedFrames:metadata?.presentedFrames});
         if(busy)return false;
-        const capturedAt = Date.now();
-        const capturedMono = performance.now();
+        const capturedMono=packet?Math.min(callbackMono,packet.captureMs+this.nativeClockOffset):performance.now();
+        const capturedAt=packet?Date.now()-(performance.now()-capturedMono):Date.now();
         const t0 = performance.now();
         const trace=this.onTiming?{
-          scheduler:metadata?'video':videoCallbacks?'watchdog':'raf',delegate:this.delegate,
+          scheduler:packet?'camerax':metadata?'video':videoCallbacks?'watchdog':'raf',delegate:this.delegate,
           mediaTime,videoTime:v.currentTime,callbackMono,selectedMono:capturedMono,inferenceStartMono:t0,
-          captureMono:metadata?.captureTime??null,videoSubmitMono:metadata?.presentationTime??null,
+          captureMono:packet?(packet.sensorRealtime?capturedMono:null):metadata?.captureTime??null,videoSubmitMono:metadata?.presentationTime??null,
           videoExpectedDisplayMono:metadata?.expectedDisplayTime??null,
           presentedFrames:metadata?.presentedFrames??null,
           skippedVideoFrames:metadata&&lastPresentedFrames!==undefined?Math.max(0,metadata.presentedFrames-lastPresentedFrames-1):null,
-          videoWidth:v.videoWidth,videoHeight:v.videoHeight,
+          videoWidth:this.frameWidth,videoHeight:this.frameHeight,
         }:null;
         if(Number.isFinite(metadata?.presentedFrames))lastPresentedFrames=metadata.presentedFrames;
         const accept=(res,inferenceMs,t1,workerTiming,pairedFrame)=>{
@@ -315,7 +449,7 @@ export class HandCam {
               pendingHand=observation;hands=[];scores=[];worlds=[];
             }else{activeHand=observation;pendingHand=null;}
           }
-          const aspect = v.videoWidth / v.videoHeight;
+          const aspect = this.aspect;
           const now = performance.now();
           this.frameTimes.push(now); if (this.frameTimes.length > 20) this.frameTimes.shift();
           if (this.frameTimes.length > 1) this.fps = (this.frameTimes.length - 1) * 1000 / (now - this.frameTimes[0]);
@@ -348,7 +482,7 @@ export class HandCam {
           }
           const paintObservation=()=>{
           if(this.inferenceOnly){if(trace)this.onTiming?.(trace,s);return;}
-          const layered=this.matchPreview&&this.layeredMatchPreview&&!this.overlay.cloak;
+          const layered=!!this.cameraX||this.matchPreview&&this.layeredMatchPreview&&!this.overlay.cloak;
           const cost=this.timing.detect+this.timing.draw;
           const spacing=cost>40?65:cost>22?48:0;
           const changed=this.lastOverlayHands!==hands.length;
@@ -357,9 +491,9 @@ export class HandCam {
           let previewRendered=layered;
           const drawStart=performance.now();
           if(paint&&(!this.skipOverlay||!layered)){
-            const scale=layered&&this.fitPreviewBacking?displayedBackingScale(v.videoWidth,v.videoHeight,this.previewBox,globalThis.devicePixelRatio):
-              layered&&this.previewSize?Math.min(1,this.previewSize/Math.max(v.videoWidth,v.videoHeight)):1;
-            const width=Math.max(1,Math.round(v.videoWidth*scale)),height=Math.max(1,Math.round(v.videoHeight*scale));
+            const scale=layered&&this.fitPreviewBacking?displayedBackingScale(this.frameWidth,this.frameHeight,this.previewBox,globalThis.devicePixelRatio):
+              layered&&this.previewSize?Math.min(1,this.previewSize/Math.max(this.frameWidth,this.frameHeight)):1;
+            const width=Math.max(1,Math.round(this.frameWidth*scale)),height=Math.max(1,Math.round(this.frameHeight*scale));
             if(this.canvas.width!==width||this.canvas.height!==height){
               this.canvas.width=width;this.canvas.height=height;
               this.hd=[];
@@ -419,6 +553,11 @@ export class HandCam {
             }
           }else paintObservation();
         };
+        if(packet){
+          accept(packet.result,packet.inferenceMs,packet.completedMs+this.nativeClockOffset,
+            {execution:'camerax',prepareMs:packet.prepareMs,sensorRealtime:packet.sensorRealtime});
+          return true;
+        }
         if(this.inference){
           const frameGeneration=this.gen,client=this.inference,deliver=this.onFrame;
           const scope=this.observationScope?.();
@@ -467,6 +606,7 @@ export class HandCam {
       this.pause();
       if(stage==='frame-stall')this.stopCamera();
       else if(!this.pendingCpu)this.invalidateTracker();
+      if(this.cameraX)this.stopCamera();
       if(this.onFailure)this.onFailure(stage);
       else this.onError?.('Hand tracking stopped. Retry the camera.');
     };
@@ -486,7 +626,8 @@ export class HandCam {
           this.frameCallback=v.requestVideoFrameCallback(next);
           // A paused or stalled video may never deliver its callback.
           this.frameTimer=setTimeout(()=>next(performance.now()),350);
-        }else this.animationCallback=requestAnimationFrame(next);
+        }else if(this.cameraX)this.frameTimer=setTimeout(()=>next(performance.now()),250);
+        else this.animationCallback=requestAnimationFrame(next);
       };
       if(this.pendingCpu||bad)this.frameTimer=setTimeout(arm,this.backoffMs);
       else arm();
@@ -508,18 +649,43 @@ export class HandCam {
       }
       schedule();
     };
+    if(this.cameraX){
+      this.#showNativePreview();
+      const pull=async()=>{
+        while(this.running&&this.runId===runId&&this.nativeRunning){
+          try{
+            const pending=this.nativeRead??=this.cameraX.next({after:this.nativeSequence});
+            const packet=await pending;
+            if(this.nativeRead===pending)this.nativeRead=null;
+            if(this.runId!==runId||!this.running||!this.nativeRunning)return;
+            if(packet?.error)throw Object.assign(Error(packet.message),{operation:packet.error});
+            if(!packet?.sequence){fail('camerax-stream-ended');return;}
+            if(packet.sequence<=this.nativeSequence)continue;
+            this.nativeSequence=packet.sequence;
+            step(performance.now(),null,packet);
+          }catch(error){
+            this.nativeRead=null;
+            if(this.runId===runId&&this.running)fail('camerax-frame',error);
+            return;
+          }
+        }
+      };
+      void this.cameraX.sampling({active:true}).then(()=>{if(this.runId===runId&&this.running)void pull();}).catch(error=>{if(this.runId===runId&&this.running)fail('camerax-resume',error);});
+    }
     if(videoCallbacks)schedule();else loop();
   }
 
   /** The picture drawn over MY camera view follows what my opponent sees: puppet views get the puppet, the others the skeleton. */
   setOverlay(view, skin, stack, baseColor = null, skel = null, skelStyle = null, useCameraCloak = true) {
     const v = viewOf(view);
+    this.nativePhotoMode=v.startsWith('photo-');
+    if(this.cameraX&&this.running)this.#showNativePreview();
     this.skel = cleanColor(skel); this.skelStyle = cleanSkelStyle(skelStyle) || 'classic';
     if (this.overlay.skin !== skinIdOf(skin)) { this.cloak.clear(); this.comic.clear(); }
     if (this.overlay.skin !== skinIdOf(skin)) { this.paintFist = new PaintingFist(); this.lastPaint = 0; }
     const rec = resolveLoadout(skin, stack, baseColor);
     this.overlay = { puppet: v.endsWith('puppet') && !this.puppetBroken, skin: skinIdOf(skin), rec, stack, baseColor };
-    const localCloak = useCameraCloak && v.endsWith('puppet') && CLOAK_SKINS.includes(rec.skin.id);
+    const localCloak = !this.cameraX&&useCameraCloak && v.endsWith('puppet') && CLOAK_SKINS.includes(rec.skin.id);
     this.overlay.cloak = localCloak;
     this.particles.setEmitters(v.endsWith('puppet') ? (localCloak ? rec.emitters.slice(rec.skin.particles.length) : rec.emitters) : []);
     if (!localCloak) this.cloak.clear();
@@ -688,6 +854,10 @@ export class HandCam {
   }
 
   pause() {
+    if(this.cameraX){
+      this.#clearNativePreview();
+      void this.cameraX.sampling({active:false}).catch(error=>this.diagnose('camerax-pause',error));
+    }
     if(this.observationPaintFrame!==undefined)globalThis.cancelAnimationFrame?.(this.observationPaintFrame);
     this.observationPaintFrame=undefined;this.pendingObservationPaint=null;
     this.#cancelPreviewMotion();this.previewPose=null;
@@ -706,6 +876,12 @@ export class HandCam {
 
   /** Switches the camera OFF (tracks stopped, so the phone's camera light goes out), not just the analysis. */
   stopCamera() {
+    if(this.cameraX&&(this.nativeRunning||this.nativeOpening)){
+      const plugin=this.cameraX;
+      this.#clearNativePreview();
+      this.nativeRunning=this.nativeOpening=false;
+      closingNativeCamera=closingNativeCamera.then(()=>plugin.stop()).catch(error=>this.diagnose('camerax-stop',error));
+    }
     this.gen++;                                  // cancels a camera start that is still pending
     try { this.stream?.getTracks().forEach(t => t.stop()); } catch { /* ignore */ }
     this.stream = null;
@@ -728,7 +904,7 @@ export class HandCam {
     this.invalidateTracker();
   }
 
-  get cameraOn() { return !!this.stream && this.stream.getTracks().some(t => t.readyState === 'live'); }
+  get cameraOn() { return this.cameraX?!!this.nativeRunning:!!this.stream && this.stream.getTracks().some(t => t.readyState === 'live'); }
 
   /**
    * The answer for this round: the count, any gesture, and how to show the hand. [style] = {mode, skin} where mode is
@@ -747,7 +923,7 @@ export class HandCam {
       : seen.length<2||seen.filter(s=>s.count===winningCount).length<2;
     const count = noHand ? 0 : winningCount;
     const v = this.video;
-    const ar = v.videoWidth && v.videoHeight ? Math.min(3, Math.max(0.3, v.videoWidth / v.videoHeight)) : 1.333;
+    const ar = this.frameWidth && this.frameHeight ? Math.min(3, Math.max(0.3, this.aspect)) : 1.333;
     // the frame whose finger count matches the answer, so the picture agrees with the number
     const best = noHand ? null : ([...seen].reverse().find(s => s.count === count) || seen[seen.length - 1]);
     const hands = best ? best.hands.slice(0, 2) : [];
@@ -798,8 +974,8 @@ export class HandCam {
 
   #photo(hands, states, mode, ar, skinId, stack, baseColor, skel = null, backs = [], skelStyle = null, nails = null, points = null, normals = null, withNumbers=true, paired=null) {
     const v = this.video;
-    if (!v.videoWidth) return '';
-    const w = PHOTO_WIDTH, h = Math.round((w * v.videoHeight) / v.videoWidth);
+    if (!this.frameWidth) return '';
+    const w = PHOTO_WIDTH, h = Math.round(w / this.aspect);
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     const ctx = c.getContext('2d');

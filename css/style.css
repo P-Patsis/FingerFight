@@ -3000,3 +3000,15 @@ body.perf-off-scenery:has(#game:not([hidden])) #scenery > :not(.painted-frame) {
 .perf-minimal #game :is(.fighter.idle,.fighter.idle *) {animation:none;}
 
 #game #camBox.local-puppet-only video {opacity:0;}
+
+/* A native PreviewView sits below the WebView. Only the live camera viewport
+   opens a hole through the arena background; the DOM puppet and controls stay above it. */
+html.camerax-preview,html.camerax-preview body {background:transparent}
+html.camerax-preview #stage {clip-path:var(--camerax-cutout)}
+#game #camBox.camerax-visible,
+#game #bottomContent:has(#camBox.camerax-visible),
+.gesture-practice-preview.camerax-visible {background:transparent}
+#game #bottomContent:has(#camBox.camerax-visible)::before,
+#game #bottomContent:has(#camBox.camerax-visible)::after {visibility:hidden}
+#camBox.camerax-visible video,.gesture-practice-preview.camerax-visible video {visibility:hidden}
+.gesture-practice:has(.camerax-visible),.gesture-practice:has(.camerax-visible)::backdrop {background:transparent}
