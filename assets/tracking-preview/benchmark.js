@@ -237,6 +237,7 @@ async function start(){
           $('status').textContent='CameraX '+delegate+' · show one hand';
           state.cameraX.push(await sampleCameraX(direct,delegate,active));save();
         }
+        if(direct.discardModel)await direct.discardModel().catch(()=>{});
       }
     }
     if($('programme').value==='controlled'){

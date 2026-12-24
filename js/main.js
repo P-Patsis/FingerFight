@@ -6146,7 +6146,7 @@ function archiveNativeValidation(){
     captureToConsumptionMs:quantiles(latencies),analyzerToConsumptionMs:quantiles(analyzerLatencies)};
   nativeValidation=null;
   const rows=[...savedNativeValidation(),summary].slice(-3);
-  try{localStorage.setItem(nativeValidationKey,JSON.stringify(rows));}catch{}
+  try{localStorage.setItem(nativeValidationKey,JSON.stringify(rows));return true;}catch{return false;}
 }
 for(const id of ['nativeGesturesChecked','nativeGesturesCorrect'])$(id).onchange=()=>{
   if($('nativeValidationLabels').hidden)return;
@@ -7082,9 +7082,9 @@ function knockout() {
     matchTrace('knockout-presentation-completed');
     inGame = false;
     const won = winner === me;
-    archiveNativeValidation();
+    const archivedNative=archiveNativeValidation();
     $('copyNativeValidation').hidden=!savedNativeValidation().length;
-    $('nativeValidationLabels').hidden=!cameraXChoice||!trackingMode.startsWith('camerax-')||matchKind!=='computer';
+    $('nativeValidationLabels').hidden=!archivedNative;
     $('nativeGesturesChecked').value=$('nativeGesturesCorrect').value='';
     $('overTitle').textContent = won ? 'YOU WIN!' : 'YOU LOSE';
     const hits=(side)=>settings.hits-game.health[other(side)];
