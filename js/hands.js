@@ -104,6 +104,7 @@ export class HandCam {
     try{
       await plugin.permission();
       if(ticket!==this.gen)return 'cancelled';
+      this.diagnose('camerax-permission',null,performance.now()-start);
       if(!playback)return null;
       const before=performance.now();
       const {nativeNow}=await plugin.clock();
@@ -122,8 +123,9 @@ export class HandCam {
     }catch(error){
       if(ticket!==this.gen)return 'cancelled';
       this.diagnose('camerax-open',error,performance.now()-start);
+      if(error?.code!=='CAMERA_PERMISSION')this.cameraXRecovery=true;
       this.stopCamera();
-      return error?.message||'CameraX unavailable. Select WebView recovery to continue.';
+      return this.cameraXRecovery?'CameraX unavailable. Retry to use WebView recovery.':error?.message||'Camera permission denied.';
     }
   }
 
@@ -163,6 +165,12 @@ export class HandCam {
         host.classList.toggle('camerax-visible',!!result.visible);
         const root=document.documentElement;
         root.classList.toggle('camerax-preview',!!result.visible);
+        const dialog=host.closest('dialog');
+        if(dialog){
+          const box=dialog.getBoundingClientRect(),left=rect.left-box.left,right=rect.right-box.left;
+          const top=rect.top-box.top+dialog.scrollTop,bottom=rect.bottom-box.top+dialog.scrollTop;
+          dialog.style.setProperty('--camerax-dialog-cutout',`polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,${left}px ${top}px,${right}px ${top}px,${right}px ${bottom}px,${left}px ${bottom}px,${left}px ${top}px)`);
+        }
         root.style.setProperty('--camerax-cutout',`polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,${rect.left}px ${rect.top}px,${rect.right}px ${rect.top}px,${rect.right}px ${rect.bottom}px,${rect.left}px ${rect.bottom}px,${rect.left}px ${rect.top}px)`);
       }).catch(error=>this.diagnose('camerax-preview',error));
     };
@@ -209,7 +217,7 @@ export class HandCam {
         this.nativePrepared=true;this.delegate=this.cameraXMode;
         cameraTrackers.add(this);
         this.diagnose('tracker-ready',null,performance.now()-started);
-      }catch(error){this.diagnose('camerax-model',error,performance.now()-started);throw error;}
+      }catch(error){this.cameraXRecovery=true;this.diagnose('camerax-model',error,performance.now()-started);throw error;}
       return;
     }
     const base=this.trackerOptions?.runtime==='0.10.32'
@@ -607,7 +615,7 @@ export class HandCam {
       this.pause();
       if(stage==='frame-stall')this.stopCamera();
       else if(!this.pendingCpu)this.invalidateTracker();
-      if(this.cameraX)this.stopCamera();
+      if(this.cameraX){this.cameraXRecovery=true;this.stopCamera();}
       if(this.onFailure)this.onFailure(stage);
       else this.onError?.('Hand tracking stopped. Retry the camera.');
     };

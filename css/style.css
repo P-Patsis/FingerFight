@@ -3009,4 +3009,9 @@ html.camerax-preview #stage {clip-path:var(--camerax-cutout)}
 #game #bottomContent:has(#camBox.camerax-visible),
 .gesture-practice-preview.camerax-visible {background:transparent}
 #camBox.camerax-visible video,.gesture-practice-preview.camerax-visible video {visibility:hidden}
-.gesture-practice:has(.camerax-visible),.gesture-practice:has(.camerax-visible)::backdrop {background:transparent}
+.gesture-practice:has(.camerax-visible) {background:transparent}
+.gesture-practice:has(.camerax-visible)::backdrop {clip-path:var(--camerax-cutout)}
+.gesture-practice:has(.camerax-visible)::before {
+  content:"";position:absolute;inset:0;z-index:-1;background:#231b26;border-radius:inherit;
+  clip-path:var(--camerax-dialog-cutout);
+}

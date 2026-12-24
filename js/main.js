@@ -1,3 +1,4 @@
+import {CLOAK_SKINS} from './cloak.js';
 import {selectTrackedRpsHand} from './lightning-round.js';
 import {clearTrackingProfile,trackingProfile} from './tracking-compat.js';
 import {labState,saveLab,uploadLab} from './performance-report.js';
@@ -5773,7 +5774,9 @@ function observeCamera(camera,source='match'){
     camera.trackerOptions={...camera.trackerOptions,native:true,worker:true,width:320};
     camera.preferredDelegate=perfQuery.get('native');
   }
-  const nativeMode=cameraXChoice&&['camerax-gpu','camerax-cpu'].includes(trackingMode)&&
+  const view=effectiveStyle();
+  const webCameraEffect=view.mode.startsWith('photo-')&&CLOAK_SKINS.includes(view.skin);
+  const nativeMode=cameraXChoice&&!camera.cameraXRecovery&&!webCameraEffect&&['camerax-gpu','camerax-cpu'].includes(trackingMode)&&
     (matchKind==='computer'||source==='practice')&&!tryOn.on;
   camera.configureCameraX(nativeMode?trackingMode.slice(8).toUpperCase():null,
     [320,480,640].includes(inferenceWidth)?inferenceWidth:640);
@@ -6193,7 +6196,7 @@ function matchTrace(event,error,details){
     if(allowed.includes(details?.[key]))entry[key]=details[key];
   }
   if(nativeValidation){
-    if(event==='camera-first-usable-sample'||event==='camera-pipeline'&&['tracker-ready','first-frame','first-inference','acquire'].includes(details?.stage)){
+    if(event==='camera-first-usable-sample'||event==='camera-pipeline'&&['tracker-ready','first-frame','first-inference','acquire','camerax-permission'].includes(details?.stage)){
       if(nativeValidation.readiness.length<40)
         nativeValidation.readiness.push({round:entry.round,stage:details?.stage??event,ms:details?.elapsedMs});
     }
