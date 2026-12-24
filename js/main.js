@@ -6145,8 +6145,17 @@ function archiveNativeValidation(){
   const rows=[...savedNativeValidation(),summary].slice(-3);
   try{localStorage.setItem(nativeValidationKey,JSON.stringify(rows));}catch{}
 }
+for(const id of ['nativeGesturesChecked','nativeGesturesCorrect'])$(id).onchange=()=>{
+  if($('nativeValidationLabels').hidden)return;
+  const checked=Number($('nativeGesturesChecked').value),correct=Number($('nativeGesturesCorrect').value);
+  const reports=savedNativeValidation(),last=reports.at(-1);
+  if(!last)return;
+  last.observedAccuracy=$('nativeGesturesCorrect').value!==''&&Number.isInteger(checked)&&Number.isInteger(correct)&&
+    checked>0&&checked<=999&&correct>=0&&correct<=checked?{checked,correct,method:'player checked display against held gesture'}:null;
+  try{localStorage.setItem(nativeValidationKey,JSON.stringify(reports));}catch{}
+};
 $('copyNativeValidation').onclick=async()=>{
-  const output=JSON.stringify({version:'0.3.09',matchReports:savedNativeValidation(),accuracyGroundTruth:null},null,2);
+  const output=JSON.stringify({version:'0.3.09',matchReports:savedNativeValidation()},null,2);
   const native=globalThis.Capacitor?.Plugins?.LabReport;
   try{
     if(native)await native.save({json:output,filename:'FingerFight-report.json'});
@@ -7072,6 +7081,8 @@ function knockout() {
     const won = winner === me;
     archiveNativeValidation();
     $('copyNativeValidation').hidden=!savedNativeValidation().length;
+    $('nativeValidationLabels').hidden=!cameraXChoice||!trackingMode.startsWith('camerax-')||matchKind!=='computer';
+    $('nativeGesturesChecked').value=$('nativeGesturesCorrect').value='';
     $('overTitle').textContent = won ? 'YOU WIN!' : 'YOU LOSE';
     const hits=(side)=>settings.hits-game.health[other(side)];
     $('overText').textContent = game.forfeit
@@ -7455,6 +7466,7 @@ globalThis.addEventListener?.('focus',()=>activeCombatAnimation?.refreshAudio())
 $('performanceLab').hidden=!STAGING;
 $('trackingOptions').hidden=!STAGING;
 if(cameraXChoice){
+  $('trackingMode').querySelector('[value="accelerated"]').textContent='WebView GPU recovery';
   for(const [value,label] of [['camerax-gpu','CameraX GPU'],['camerax-cpu','CameraX CPU']])
     $('trackingMode').prepend(Object.assign(document.createElement('option'),{value,textContent:label}));
   if(trackingMode.startsWith('camerax-'))void cameraXChoice.prepare({delegate:trackingMode.slice(8).toUpperCase()})
@@ -7464,7 +7476,14 @@ $('trackingMode').value=trackingMode;
 $('trackingMode').onchange=()=>{
   const url=new URL(location.href);
   url.searchParams.set('dev','1');url.searchParams.set('perf','1');
-  url.searchParams.set('inference',$('trackingMode').value);
+  const selected=$('trackingMode').value;
+  url.searchParams.set('inference',selected);
+  if(cameraXChoice&&selected==='accelerated'){
+    url.searchParams.set('recovery','1');url.searchParams.set('width','256');
+    url.searchParams.set('edge','longest');url.searchParams.set('presentation','30');
+  }else if(cameraXChoice&&selected.startsWith('camerax-')&&url.searchParams.get('recovery')==='1'){
+    for(const key of ['recovery','width','edge','presentation'])url.searchParams.delete(key);
+  }
   location.assign(url.href);
 };
 $('trackingReset').onclick=()=>{

@@ -433,7 +433,7 @@
         <button id="overCustomise" class="btn small ghost" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12V6a1 1 0 0 1 2 0v5h1V3a1 1 0 0 1 2 0v8h1V2a1 1 0 0 1 2 0v9h1V5a1 1 0 0 1 2 0v9l2-2 2 1-4 7-2 2H9l-6-7 1-2z"/></svg>Customise puppet</button>
       </div>
     </div>
-    <details class="results-tools"><summary>Diagnostics</summary><button id="copyNativeValidation" class="btn small ghost" type="button" hidden>Save CameraX summary</button><button id="copyResultsDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button></details>
+    <details class="results-tools"><summary>Diagnostics</summary><div id="nativeValidationLabels" hidden><label>Gestures checked <input id="nativeGesturesChecked" type="number" min="0" max="999" inputmode="numeric"></label><label>Gestures recognized correctly <input id="nativeGesturesCorrect" type="number" min="0" max="999" inputmode="numeric"></label></div><button id="copyNativeValidation" class="btn small ghost" type="button" hidden>Save CameraX summary</button><button id="copyResultsDiagnostics" class="btn small ghost" type="button">Copy diagnostics</button></details>
     <p id="overFriendMsg" class="msg" role="status"></p>
     <p id="overMsg" class="msg"></p>
   </section>
