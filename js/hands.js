@@ -759,7 +759,7 @@ export class HandCam {
       });
     };
     this.previewMotionFrame=requestAnimationFrame(paint);
-    this.previewPose={points:blend(this.cameraX?.65:.45),count:sample.count,gesture:sample.gesture,side};
+    this.previewPose={points:blend(this.cameraX ? .65 : .45),count:sample.count,gesture:sample.gesture,side};
     return draw(this.previewPose.points,trace);
   }
 

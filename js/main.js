@@ -7473,6 +7473,15 @@ if(cameraXChoice){
   $('trackingMode').querySelector('[value="accelerated"]').textContent='WebView GPU recovery';
   for(const [value,label] of [['camerax-gpu','CameraX GPU'],['camerax-cpu','CameraX CPU']])
     $('trackingMode').prepend(Object.assign(document.createElement('option'),{value,textContent:label}));
+  if(trackingMode.startsWith('camerax-')){
+    $('cameraXSizeOption').hidden=false;
+    $('cameraXSize').value=[320,480,640].includes(inferenceWidth)?String(inferenceWidth):'640';
+    $('cameraXSize').onchange=()=>{
+      const url=new URL(location.href);
+      url.searchParams.set('width',$('cameraXSize').value);
+      location.assign(url.href);
+    };
+  }
   if(trackingMode.startsWith('camerax-'))void cameraXChoice.prepare({delegate:trackingMode.slice(8).toUpperCase()})
     .catch(error=>matchTrace('camerax-preload',error));
 }
