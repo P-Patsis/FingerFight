@@ -84,7 +84,7 @@ export class HandCam {
   }
 
   configureCameraX(delegate,width=640){
-    if(this.cameraXMode===delegate)return;
+    if((this.cameraXMode??null)===delegate)return;
     this.release();
     this.invalidateTracker();
     this.cameraXMode=delegate;
@@ -280,7 +280,7 @@ export class HandCam {
       error?'other':'none';
     this.onDiagnostic?.({stage,code,delegate:error?.delegate||this.delegate||'none',elapsedMs,
       ...(error?{operation:error.operation??stage,exception:error.name??'Error',message:String(error.message??error).slice(0,300)}:{}),
-      width:this.video.videoWidth||0,height:this.video.videoHeight||0,readyState:this.video.readyState||0});
+      width:this.frameWidth||0,height:this.frameHeight||0,readyState:this.frameReady?2:this.video.readyState||0});
   }
 
   /** @returns {Promise<string|null>} an error message, or null when the camera is running */
@@ -478,6 +478,7 @@ export class HandCam {
             if(trace)trace.deliveryMono=performance.now();
             this.onFrame?.(s);
             if(trace)trace.deliveryCompleteMono=performance.now();
+            if(packet)this.onNativeObservation?.(s,packet);
             if(!this.running||this.runId!==runId)return;
           }
           const paintObservation=()=>{
@@ -713,7 +714,7 @@ export class HandCam {
     const canBlend=sample.hands.length===1&&from?.points.length===target.length&&
       from.side===side&&from.count===sample.count&&from.gesture===sample.gesture&&
       Math.hypot(previousWrist.x-wrist.x,previousWrist.y-wrist.y)<.12&&
-      this.timing.draw<12&&typeof globalThis.requestAnimationFrame==='function';
+      this.timing.draw<(this.cameraX?8:12)&&typeof globalThis.requestAnimationFrame==='function';
     if(!canBlend)return draw(null,trace);
     const runId=this.runId, generation=this.gen, started=performance.now();
     const blend=amount=>target.map((point,index)=>{
@@ -728,7 +729,7 @@ export class HandCam {
     const paint=stamp=>{
       this.previewMotionFrame=undefined;
       if(!this.running||this.runId!==runId||this.gen!==generation||globalThis.document?.hidden)return;
-      const amount=Math.min(1,.45+Math.max(0,stamp-started)/55);
+      const amount=this.cameraX?1:Math.min(1,.45+Math.max(0,stamp-started)/55);
       this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
       const points=amount===1?target:blend(amount);
       this.previewPose={points,count:sample.count,gesture:sample.gesture,side};
@@ -740,7 +741,7 @@ export class HandCam {
       });
     };
     this.previewMotionFrame=requestAnimationFrame(paint);
-    this.previewPose={points:blend(.45),count:sample.count,gesture:sample.gesture,side};
+    this.previewPose={points:blend(this.cameraX?.65:.45),count:sample.count,gesture:sample.gesture,side};
     return draw(this.previewPose.points,trace);
   }
 

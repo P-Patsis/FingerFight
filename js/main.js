@@ -4352,6 +4352,10 @@ function reactToCpuOutcome(result){
 }
 
 function startGame(restored=null) {
+  nativeValidation=matchKind==='computer'&&cam?.cameraX?{
+    backend:'CameraX',delegate:cam.cameraXMode,mode:settings.gameMode,rounds:{},errors:[],readiness:[],
+    genuine:0,withHand:0,recognized:{},committed:{},latencies:[],analyzerLatencies:[],
+  }:null;
   arcadeRunStyle=cleanArcadeStyle(arcadePreference.value);
   prepareArcadeRenderer();
   preloadArcade(['round1','fight']);
@@ -4901,6 +4905,7 @@ function lockLightning(active){
       elapsedMs:totalLatencyMs/Math.max(1,metrics.frames),...reasons});
   }
   active.rps.local={value:chosen?.value??null,picture,salt:crypto.randomUUID()};
+  recordNativeCommit(chosen?.value);
   if(chosen)try{sfx.tone(740,.17,'triangle',.23,1080);}catch(error){matchTrace('lightning-lock-audio',error);}
   setMatchPhase('locked');
   $('roleLabel').replaceChildren(el('b','',active.rps.local.value?.toUpperCase()||'NO GESTURE'),el('small','',active.rps.local.value?'LOCKED':'NO INPUT'));
@@ -5972,6 +5977,20 @@ function configureCameraDiagnostics(camera,source){
   }
   if(camera.cameraX){
     camera.fitPreviewBacking=true;camera.interpolatePreview=true;
+    camera.onNativeObservation=(sample,packet)=>{
+      if(!nativeValidation||source!=='match'||round?.phase!=='guess'||round.settlingInput)return;
+      const log=nativeValidation, metrics=validationRound();
+      const now=performance.now();
+      metrics.firstTracking??=now;metrics.lastTracking=now;metrics.tracked++;
+      log.genuine++;log.withHand+=Number(sample.has);
+      log.resolution=[packet.width,packet.height];log.rotation=packet.rotation;
+      log.sensorRealtime=packet.sensorRealtime;
+      const latency=now-sample.capturedMono;
+      const values=packet.sensorRealtime?log.latencies:log.analyzerLatencies;
+      if(values.length<1800)values.push(latency);
+      const reading=round.rps?readRps(sample,camera.aspect).value:sample.has?sample.count:null;
+      const name=String(reading??'unclassified');log.recognized[name]=(log.recognized[name]??0)+1;
+    };
     camera.setMatchPreview(true,true);
   }
   camera.onVisualTiming=$('recognitionDiagnostics').checked
@@ -5995,6 +6014,10 @@ function boundedSample(buffer,value){
   buffer.push(value);
 }
 function recordSparringPaint(ms,interval){
+  if(nativeValidation&&round?.phase==='guess'&&interval!=='static'){
+    const metrics=validationRound(),now=performance.now();
+    metrics.firstAnimation??=now;metrics.lastAnimation=now;metrics.animated++;
+  }
   if(renderDiagnosticFrame)boundedSample(renderingTrace.sparring,{at:performance.now(),ms,interval,round:round?.n});
 }
 function stopRenderDiagnostics(){
@@ -6084,6 +6107,53 @@ if(performanceDebug&&(perfQuery.get('perf')==='1'||poseComparison||minimalRuntim
   queueMicrotask(()=>$('recognitionDiagnostics').onchange({target:$('recognitionDiagnostics')}));
 }
 
+let nativeValidation=null;
+const nativeValidationKey='ff-native-validation-v1';
+function validationRound(){
+  return nativeValidation.rounds[round.n]??={tracked:0,animated:0};
+}
+function recordNativeCommit(value){
+  if(!nativeValidation)return;
+  const label=String(value??'none');
+  nativeValidation.committed[label]=(nativeValidation.committed[label]??0)+1;
+}
+function savedNativeValidation(){
+  try{return JSON.parse(localStorage.getItem(nativeValidationKey))??[];}catch{return [];}
+}
+function archiveNativeValidation(){
+  if(!nativeValidation)return;
+  const {rounds,latencies,analyzerLatencies,...data}=nativeValidation;
+  const groups=Object.values(rounds);
+  const rate=(count,first,last)=>{
+    let frames=0,ms=0;
+    for(const row of groups){
+      const span=row[last]-row[first];
+      if(span>0){frames+=row[count]-1;ms+=span;}
+    }
+    return ms>0?Math.round(frames*10000/ms)/10:null;
+  };
+  const quantiles=values=>{
+    const sorted=values.filter(Number.isFinite).sort((a,b)=>a-b);
+    const p=q=>sorted.length?Math.round(sorted[Math.floor((sorted.length-1)*q)]):null;
+    return {count:sorted.length,p50:p(.5),p95:p(.95)};
+  };
+  const summary={...data,roundCount:groups.length,
+    trackingFps:rate('tracked','firstTracking','lastTracking'),
+    animationUpdatesFps:rate('animated','firstAnimation','lastAnimation'),
+    captureToConsumptionMs:quantiles(latencies),analyzerToConsumptionMs:quantiles(analyzerLatencies)};
+  nativeValidation=null;
+  const rows=[...savedNativeValidation(),summary].slice(-3);
+  try{localStorage.setItem(nativeValidationKey,JSON.stringify(rows));}catch{}
+}
+$('copyNativeValidation').onclick=async()=>{
+  const output=JSON.stringify({version:'0.3.09',matchReports:savedNativeValidation(),accuracyGroundTruth:null},null,2);
+  const native=globalThis.Capacitor?.Plugins?.LabReport;
+  try{
+    if(native)await native.save({json:output,filename:'FingerFight-report.json'});
+    else await navigator.clipboard.writeText(output);
+  }catch(error){matchTrace('native-report-export',error);}
+};
+
 const MATCH_DIAGNOSTICS_LIMIT=180;
 const matchDiagnostics=[];
 const diagnosticFields={
@@ -6112,6 +6182,14 @@ function matchTrace(event,error,details){
   if(fingerGuessCatalogue.some(entry=>entry.id===details?.animation))entry.animation=details.animation;
   for(const [key,allowed] of Object.entries(diagnosticFields)){
     if(allowed.includes(details?.[key]))entry[key]=details[key];
+  }
+  if(nativeValidation){
+    if(event==='camera-first-usable-sample'||event==='camera-pipeline'&&['tracker-ready','first-frame','first-inference','acquire'].includes(details?.stage)){
+      if(nativeValidation.readiness.length<40)
+        nativeValidation.readiness.push({round:entry.round,stage:details?.stage??event,ms:details?.elapsedMs});
+    }
+    if(event==='camera-pipeline'&&details?.exception&&nativeValidation.errors.length<20)
+      nativeValidation.errors.push({stage:details.stage,operation:details.operation,message:details.message});
   }
   if(error)entry.error=['AbortError','NotAllowedError','NotFoundError','NotReadableError','TypeError','NetworkError'].includes(error.name)?error.name:'Error';
   matchDiagnostics.push(entry);
@@ -6360,6 +6438,7 @@ function commitNormalInput(forceNoHand){
   const active=round;
   watchRoundCompletion(active);
   let snap=snapshotRoundInput(forceNoHand||round.recoveredWithoutCamera||round.cameraUnavailable);
+  recordNativeCommit(snap.noHand?null:snap.count);
   if(usesNormalSeal(round)&&!snap.noHand)snap={...snap,count:Math.min(snap.count,curMax())};
   if(!snap.noHand&&snap.count<curMin())snap={...snap,noHand:true,count:0};         // both phones snap at 0, in the style I chose (puppet/skeleton only in random matches)
   try{if(round.synced&&!document.hidden&&!forceNoHand&&!round.cameraRecovering){
@@ -6991,6 +7070,8 @@ function knockout() {
     matchTrace('knockout-presentation-completed');
     inGame = false;
     const won = winner === me;
+    archiveNativeValidation();
+    $('copyNativeValidation').hidden=!savedNativeValidation().length;
     $('overTitle').textContent = won ? 'YOU WIN!' : 'YOU LOSE';
     const hits=(side)=>settings.hits-game.health[other(side)];
     $('overText').textContent = game.forfeit
@@ -7181,7 +7262,8 @@ $('gesturePractice').onclick=async()=>{
   dialog.showModal();
   const camera=new HandCam(video,overlay);
   const selected=effectiveStyle();
-  camera.setOverlay('photo-puppet',perfQuery.get('puppet')==='basic'&&performanceDebug?'cartoon':selected.skin,performanceDebug&&perfQuery.get('puppet')==='basic'?[]:selected.stack,selected.baseColor,style.skel,style.skelStyle);
+  const practiceView=cameraXChoice&&trackingMode.startsWith('camerax-')?selected.mode:'photo-puppet';
+  camera.setOverlay(practiceView,perfQuery.get('puppet')==='basic'&&performanceDebug?'cartoon':selected.skin,performanceDebug&&perfQuery.get('puppet')==='basic'?[]:selected.stack,selected.baseColor,style.skel,style.skelStyle);
   let accepted=null,deadline=Infinity,opened=performance.now(),timer,watchdog,attempt=0,ready=false;
   const label=value=>value==null?'None':String(value).toUpperCase();
   const reset=()=>{
