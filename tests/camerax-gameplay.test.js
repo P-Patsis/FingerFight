@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {HandCam,cameraXFrame} from '../js/hands.js';
 import {makeHand} from './helpers.js';
-import {classify,countHand} from '../js/gestures.js';
+import {countHand} from '../js/gestures.js';
+import {readRps} from '../js/lightning-round.js';
 
 test('CameraX hands use the existing observation path once per native frame and release the owner',async()=>{
   const saved={document:globalThis.document,Capacitor:globalThis.Capacitor};
@@ -79,9 +80,9 @@ test('CameraX sensor landmarks map to upright live and frozen poses for every ro
       for(let i=0;i<hand.length;i++){
         for(const name of ['x','y','z'])assert.ok(Math.abs(hand[i][name]-upright[i][name])<1e-9);
       }
-      assert.equal(classify(hand,ar),classify(upright,ar));
-      assert.equal(countHand(hand,ar),countHand(upright,ar));
-      const sample={has:true,count:countHand(hand,ar),gesture:classify(hand,ar),hands:[hand],aspect:ar};
+      const sample={has:true,count:countHand(hand,ar),hands:[hand],aspect:ar};
+      assert.equal(sample.count,2);
+      assert.equal(readRps(sample,ar).value,'scissors');
       const reveal=cam.snap({mode:'puppet'},{sample});
       assert.deepEqual(reveal.lm[0],upright.map(({x,y})=>[
         Math.round((front?1-x:x)*1000),Math.round(y*1000),

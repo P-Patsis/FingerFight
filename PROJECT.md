@@ -244,3 +244,7 @@ The A71 controlled run identifies repeatable inference cost increases when sparr
 ## 0.3.09 native CameraX gameplay
 
 CameraX GPU and CameraX CPU are opt-in Android tracking options for CPU Finger Fight, CPU RPS and Gesture Practice. WebView recovery remains available and the desktop selection is unchanged. Native Preview and ImageAnalysis share one camera session. Analysis prefers 640 × 480 with supported fallback; 480 × 360 and 320 × 240 are developer comparison presets. Diagnostics record the resolution actually delivered. The analyzer keeps only the latest frame, passes landmarks and timing through the shared recognizer and leaves scoring and presentation clocks independent. Physical gameplay acceptance remains open.
+
+## 0.3.10 native gameplay performance
+
+The A71 ran both 0.3.09 modes at 8.9 tracking FPS and 19.2–20.1 animation updates per second. Median observation age was 280–284 ms and readiness improved to 1.06–2.29 seconds. CameraX remains opt-in. 0.3.10 adds analysis-only Puppet Only sessions, native timing breakdowns, corrected landmark orientation and cached rigid fighter artwork. The handset performance gate remains open.
