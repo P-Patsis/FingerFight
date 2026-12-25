@@ -767,6 +767,12 @@ export class HandCam {
       Math.hypot(previousWrist.x-wrist.x,previousWrist.y-wrist.y)<.12&&
       this.timing.draw<(this.cameraX?8:12)&&typeof globalThis.requestAnimationFrame==='function';
     if(!canBlend)return draw(null,trace);
+    if(this.cameraX){
+      // Sub-pixel transitions need only the fresh target paint.
+      const pixels=Math.max(this.canvas.width,this.canvas.height);
+      if(!target.some((point,i)=>Math.hypot(point.x-from.points[i].x,point.y-from.points[i].y)*pixels>=2))
+        return draw(null,trace);
+    }
     const runId=this.runId, generation=this.gen, started=performance.now();
     const blend=amount=>target.map((point,index)=>{
       const previous=from.points[index];
@@ -977,7 +983,7 @@ export class HandCam {
     const v = this.video;
     // the frame whose finger count matches the answer, so the picture agrees with the number
     const best = noHand ? null : ([...seen].reverse().find(s => s.count === count) || seen[seen.length - 1]);
-    const ar=Math.min(3,Math.max(.3,best?.aspect??(this.frameReady?this.aspect:1.333)));
+    const ar=Math.min(3,Math.max(.3,best?.aspect??(this.frameWidth&&this.frameHeight?this.aspect:1.333)));
     const hands = best ? best.hands.slice(0, 2) : [];
     // Classify the exact frame that will be shown, including its depth information.
     const gesture = best?.gesture || null;
