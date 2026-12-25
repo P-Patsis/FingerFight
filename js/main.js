@@ -4355,7 +4355,7 @@ function reactToCpuOutcome(result){
 function startGame(restored=null) {
   nativeValidation=matchKind==='computer'&&cam?.cameraX?{
     backend:'CameraX',delegate:cam.cameraXMode,mode:settings.gameMode,rounds:{},errors:[],readiness:[],
-    genuine:0,withHand:0,recognized:{},committed:{},latencies:[],analyzerLatencies:[],
+    genuine:0,withHand:0,recognized:{},committed:{},latencies:[],analyzerLatencies:[],stageTiming:{},obsolete:0,
   }:null;
   arcadeRunStyle=cleanArcadeStyle(arcadePreference.value);
   prepareArcadeRenderer();
@@ -5020,13 +5020,15 @@ function startRoundSparring(){
   const owner={sparring:true,cancel(){cancelAnimationFrame(raf);observer?.disconnect();mounted?.cancel();},refreshAudio(){}};
   const sequence=createSparringSequence(combatSeed(active.ticket||String(active.n),'sparring-v9'));
   const budget=createSparringBudget();
+  const mobileNative=!!cam?.cameraX;
+  let nextPaint=0;
   const epoch=Math.max(active.sparringAfter??0,
     active.rps?active.endsAt-lightningWindow(active):active.startsAt??Date.now());
   activeCombatAnimation=owner;
   const tick=stamp=>{
     if(activeCombatAnimation!==owner)return;
     if(!eligible()){cancelCombatAnimation();return;}
-    const interval=Math.max(performanceDebug&&perfQuery.get('presentation')==='30'?1000/30:0,
+    const interval=Math.max(mobileNative||performanceDebug&&perfQuery.get('presentation')==='30'?1000/30:0,
       budget.interval(stamp-(previous??stamp),0));
     const frameMs=stamp-(previous??stamp);
     previous=stamp;
@@ -5037,17 +5039,19 @@ function startRoundSparring(){
         frameMs,inferenceMs:cam?.timing?.detect,paintMs:active.lastSparringPaint,
       });
     }
-    if(now>=epoch&&active.endsAt-now>350&&(constrained?!staticPose||dirty:stamp-lastPaint>=interval||staticPose)){
+    if(now>=epoch&&active.endsAt-now>350&&(constrained?!staticPose||dirty:(mobileNative?stamp>=nextPaint-.5&&stamp-lastPaint>=Math.max(0,interval-1000/60):stamp-lastPaint>=interval)||staticPose)){
       const started=performance.now();
       try{
         if(!mounted||dirty){
           mounted?.cancel();dirty=false;
-          mounted=mountSparring(stage,$('bottomFighter'),$('topFighter'),{reduced:false});
+          mounted=mountSparring(stage,$('bottomFighter'),$('topFighter'),{reduced:false,raster:mobileNative});
         }
         const {entry,reverse,variant,stance,previousStance,elapsed}=sequence(now-epoch);
         mounted.frame(entry,constrained?0:elapsed,reverse!==(me==='guest'),{variant,stance,previousStance});
         const cost=performance.now()-started;
         active.lastSparringPaint=cost;budget.paint(cost);recordSparringPaint(cost,constrained?'static':interval);
+        nextPaint=Math.max(nextPaint+interval,stamp+interval/2);
+        if(constrained)nextPaint=0;
         lastPaint=stamp;staticPose=constrained;
       }catch(error){cancelCombatAnimation();matchTrace('sparring-presentation',error);return;}
     }
@@ -5980,14 +5984,31 @@ function configureCameraDiagnostics(camera,source){
   }
   if(camera.cameraX){
     camera.fitPreviewBacking=true;camera.interpolatePreview=true;
-    camera.onNativeObservation=(sample,packet)=>{
+    camera.onNativeObservation=(sample,packet,bridgeReceived,consumed)=>{
       if(!nativeValidation||source!=='match'||round?.phase!=='guess'||round.settlingInput)return;
       const log=nativeValidation, metrics=validationRound();
-      const now=performance.now();
+      const now=consumed;
       metrics.firstTracking??=now;metrics.lastTracking=now;metrics.tracked++;
       log.genuine++;log.withHand+=Number(sample.has);
       log.resolution=[packet.width,packet.height];log.rotation=packet.rotation;
       log.sensorRealtime=packet.sensorRealtime;
+      log.clockCalibrationRttMs=camera.nativeClockRtt;
+      log.obsolete=camera.nativeObsolete;
+      const delivery=packet.bridgeMs+camera.nativeClockOffset;
+      const stages={
+        sensorToAnalyzer:packet.sensorRealtime?packet.analyzerMs-packet.sensorMs:null,
+        analyzerToInference:packet.inferenceStartMs-packet.analyzerMs,
+        inference:packet.inferenceEndMs-packet.inferenceStartMs,
+        inferenceToPublish:packet.completedMs-packet.inferenceEndMs,
+        publishToBridge:packet.bridgeMs-packet.completedMs,
+        bridgeToJs:bridgeReceived-delivery,
+        jsToConsumption:consumed-bridgeReceived,
+      };
+      for(const [stage,duration] of Object.entries(stages)){
+        if(!Number.isFinite(duration))continue;
+        const values=log.stageTiming[stage]??=[];
+        if(values.length<1800)values.push(Math.max(0,duration));
+      }
       const latency=now-sample.capturedMono;
       const values=packet.sensorRealtime?log.latencies:log.analyzerLatencies;
       if(values.length<1800)values.push(latency);
@@ -6125,7 +6146,7 @@ function savedNativeValidation(){
 }
 function archiveNativeValidation(){
   if(!nativeValidation)return;
-  const {rounds,latencies,analyzerLatencies,...data}=nativeValidation;
+  const {rounds,latencies,analyzerLatencies,stageTiming,...data}=nativeValidation;
   const groups=Object.values(rounds);
   const rate=(count,first,last)=>{
     let frames=0,ms=0;
@@ -6143,6 +6164,7 @@ function archiveNativeValidation(){
   const summary={...data,roundCount:groups.length,
     trackingFps:rate('tracked','firstTracking','lastTracking'),
     animationUpdatesFps:rate('animated','firstAnimation','lastAnimation'),
+    stageMs:Object.fromEntries(Object.entries(stageTiming).map(([name,values])=>[name,quantiles(values)])),
     captureToConsumptionMs:quantiles(latencies),analyzerToConsumptionMs:quantiles(analyzerLatencies)};
   nativeValidation=null;
   const rows=[...savedNativeValidation(),summary].slice(-3);

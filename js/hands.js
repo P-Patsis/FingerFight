@@ -28,6 +28,35 @@ function imagePoints(hand,w,h,mirror=false){
     ...(Number.isFinite(p.z)?{z:p.z*w}:{})}));
 }
 
+// MediaPipe projects normalized landmarks back into the unrotated input image.
+export function cameraXFrame({rotation,width,height,result}){
+  const quarterTurn=rotation===90||rotation===270;
+  const frameSize={width:quarterTurn?height:width,height:quarterTurn?width:height};
+  if(!rotation)return {frameSize,result};
+  const rotate=(p,normalized)=>{
+    const origin=normalized?1:0,{x,y,z}=p;
+    const [displayX,displayY]=rotation===90?[origin-y,x]:rotation===180?[origin-x,origin-y]:[y,origin-x];
+    return {...p,x:displayX,y:displayY,...(normalized&&Number.isFinite(z)?{z:z*width/frameSize.width}:{})};
+  };
+  return {frameSize,result:{...result,
+    landmarks:result.landmarks?.map(hand=>hand.map(p=>rotate(p,true))),
+    worldLandmarks:result.worldLandmarks?.map(hand=>hand.map(p=>rotate(p,false))),
+  }};
+}
+
+async function calibrateNativeClock(plugin){
+  let best;
+  for(let i=0;i<5;i++){
+    const before=performance.now();
+    const {nativeNow}=await plugin.clock();
+    const after=performance.now(),rtt=after-before;
+    if(Number.isFinite(nativeNow)&&(!best||rtt<best.rtt))
+      best={offset:(before+after)/2-nativeNow,rtt};
+  }
+  if(!best)throw Error('CameraX clock calibration failed');
+  return best;
+}
+
 /** Most common value; ties go to the most recent. */
 function mode_(values) {
   const n = new Map();
@@ -115,12 +144,14 @@ export class HandCam {
       if(ticket!==this.gen)return 'cancelled';
       this.diagnose('camerax-permission',null,performance.now()-start);
       if(!playback)return null;
-      const before=performance.now();
-      const {nativeNow}=await plugin.clock();
-      this.nativeClockOffset=(before+performance.now())/2-nativeNow;
+      const clock=await calibrateNativeClock(plugin);
+      this.nativeClockOffset=clock.offset;
+      this.nativeClockRtt=clock.rtt;
+      this.nativeObsolete=0;
       if(ticket!==this.gen)return 'cancelled';
       this.nativeOpening=true;
-      await plugin.start({delegate:this.cameraXMode,width:this.cameraXWidth,front:this.facing==='user',gameplay:true});
+      await plugin.start({delegate:this.cameraXMode,width:this.cameraXWidth,front:this.facing==='user',gameplay:true,
+        preview:!!this.nativePhotoMode&&!this.hideLocalVideo});
       if(ticket!==this.gen)return 'cancelled';
       this.nativeOpening=false;
       this.nativeRunning=true;
@@ -411,10 +442,8 @@ export class HandCam {
         this.lastTime=-1;
         lastPresentedFrames=lastDecodedFrame=undefined;activeHand=pendingHand=null;
       }
-      if(packet){
-        const rotated=packet.rotation%180!==0;
-        this.nativeSize={width:rotated?packet.height:packet.width,height:rotated?packet.width:packet.height};
-      }
+      const nativeFrame=packet?cameraXFrame(packet):null;
+      if(nativeFrame)this.nativeSize=nativeFrame.frameSize;
       if(this.cameraX&&!packet)return false;
       const mediaTime=packet?.sequence??metadata?.mediaTime??v.currentTime;
       if(this.frameCounterDedup){
@@ -472,7 +501,7 @@ export class HandCam {
           this.frameTimes.push(now); if (this.frameTimes.length > 20) this.frameTimes.shift();
           if (this.frameTimes.length > 1) this.fps = (this.frameTimes.length - 1) * 1000 / (now - this.frameTimes[0]);
           const classifyStart=trace?performance.now():0;
-          const s = { capturedAt, capturedMono, inferenceMs, inferenceEndedMono:t1, modelHands, at: now, has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
+          const s = { aspect, capturedAt, capturedMono, inferenceMs, inferenceEndedMono:t1, modelHands, at: now, has: hands.length > 0, count: countHands(hands, aspect), gesture: classifyHands(hands, aspect), hands, scores, worlds, fps: this.fps };
           if(trace){Object.assign(trace,workerTiming,{inferenceMs,inferenceEndMono:t1,landmarksReadyMono:now,classifiedMono:performance.now(),classificationMs:performance.now()-classifyStart});}
           if (this.overlay.skin === 'painting') {
             const dt = this.lastPaint ? (now - this.lastPaint) / 1000 : 0;
@@ -496,7 +525,7 @@ export class HandCam {
             if(trace)trace.deliveryMono=performance.now();
             this.onFrame?.(s);
             if(trace)trace.deliveryCompleteMono=performance.now();
-            if(packet)this.onNativeObservation?.(s,packet);
+            if(packet)this.onNativeObservation?.(s,packet,callbackMono,performance.now());
             if(!this.running||this.runId!==runId)return;
           }
           const paintObservation=()=>{
@@ -573,7 +602,7 @@ export class HandCam {
           }else paintObservation();
         };
         if(packet){
-          accept(packet.result,packet.inferenceMs,packet.completedMs+this.nativeClockOffset,
+          accept(nativeFrame.result,packet.inferenceMs,(packet.inferenceEndMs??packet.completedMs)+this.nativeClockOffset,
             {execution:'camerax',prepareMs:packet.prepareMs,sensorRealtime:packet.sensorRealtime});
           return true;
         }
@@ -681,7 +710,11 @@ export class HandCam {
             if(!packet?.sequence)continue;
             if(packet.sequence<=this.nativeSequence)continue;
             this.nativeSequence=packet.sequence;
-            step(performance.now(),null,packet);
+            const received=performance.now();
+            const readyAge=received-(packet.completedMs+this.nativeClockOffset);
+            const selectedAge=received-(packet.captureMs+this.nativeClockOffset);
+            if(readyAge>180||selectedAge>500){this.nativeObsolete++;continue;}
+            step(received,null,packet);
           }catch(error){
             this.nativeRead=null;
             if(this.runId===runId&&this.running)fail('camerax-frame',error);
@@ -942,9 +975,9 @@ export class HandCam {
       : seen.length<2||seen.filter(s=>s.count===winningCount).length<2;
     const count = noHand ? 0 : winningCount;
     const v = this.video;
-    const ar = this.frameWidth && this.frameHeight ? Math.min(3, Math.max(0.3, this.aspect)) : 1.333;
     // the frame whose finger count matches the answer, so the picture agrees with the number
     const best = noHand ? null : ([...seen].reverse().find(s => s.count === count) || seen[seen.length - 1]);
+    const ar=Math.min(3,Math.max(.3,best?.aspect??(this.frameReady?this.aspect:1.333)));
     const hands = best ? best.hands.slice(0, 2) : [];
     // Classify the exact frame that will be shown, including its depth information.
     const gesture = best?.gesture || null;

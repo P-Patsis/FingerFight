@@ -158,7 +158,7 @@ public class CameraXTracking extends Plugin {
             sampling=!Boolean.TRUE.equals(call.getBoolean("gameplay",false));
             front=!Boolean.FALSE.equals(call.getBoolean("front",true));
             CameraSelector selector=front?CameraSelector.DEFAULT_FRONT_CAMERA:CameraSelector.DEFAULT_BACK_CAMERA;
-            if(Boolean.TRUE.equals(call.getBoolean("gameplay",false))){
+            if(Boolean.TRUE.equals(call.getBoolean("preview",false))){
                 installPreview();
                 preview=new Preview.Builder().setResolutionSelector(resolution).build();
                 preview.setSurfaceProvider(previewView.getSurfaceProvider());
@@ -186,7 +186,7 @@ public class CameraXTracking extends Plugin {
             if(sequence==0)Log.i("FFCameraXTracking","Analysis resolution "+width+"x"+height+" rotation "+rotation);
             JSObject packet=new JSObject().put("sequence", ++sequence).put("sensorMs", stamp/1e6)
                 .put("captureMs",sensorRealtime?stamp/1e6:start/1e6).put("sensorRealtime",sensorRealtime)
-                .put("gapMs", gapMs).put("width",width).put("height",height).put("rotation",rotation);
+                .put("analyzerMs",start/1e6).put("gapMs", gapMs).put("width",width).put("height",height).put("rotation",rotation);
             if (tracker != null) {
                 ImageProxy.PlaneProxy plane=image.getPlanes()[0];
                 ByteBuffer source=plane.getBuffer();
@@ -206,7 +206,9 @@ public class CameraXTracking extends Plugin {
                     long inferenceStart=SystemClock.elapsedRealtimeNanos();
                     modelStamp=Math.max(modelStamp+1,stamp/1_000_000);
                     var result=tracker.detectForVideo(input, options, modelStamp);
-                    packet.put("inferenceMs",(SystemClock.elapsedRealtimeNanos()-inferenceStart)/1e6)
+                    long inferenceEnd=SystemClock.elapsedRealtimeNanos();
+                    packet.put("inferenceStartMs",inferenceStart/1e6).put("inferenceEndMs",inferenceEnd/1e6)
+                        .put("inferenceMs",(inferenceEnd-inferenceStart)/1e6)
                         .put("prepareMs",(inferenceStart-start)/1e6)
                         .put("result",NativeTracking.serialize(result));
                     if (!result.landmarks().isEmpty()) hands++;
@@ -237,7 +239,7 @@ public class CameraXTracking extends Plugin {
     private void publish(JSObject packet) {
         synchronized(observation){
             latest=packet;
-            if(pending!=null){pending.resolve(packet);pending=null;}
+            if(pending!=null){deliver(pending,packet);pending=null;}
         }
     }
 
@@ -256,10 +258,14 @@ public class CameraXTracking extends Plugin {
     public void next(PluginCall call) {
         synchronized (observation) {
             JSObject packet=latest;
-            if(packet!=null&&(packet.has("error")||packet.optLong("sequence")>call.getInt("after",0))) call.resolve(packet);
+            if(packet!=null&&(packet.has("error")||packet.optLong("sequence")>call.getInt("after",0))) deliver(call,packet);
             else if(pending!=null) call.reject("An observation request is already waiting","CAMERAX_PENDING");
             else pending=call;
         }
+    }
+
+    private void deliver(PluginCall call,JSObject packet){
+        call.resolve(packet.put("bridgeMs",SystemClock.elapsedRealtimeNanos()/1e6));
     }
 
     private void installPreview(){
@@ -277,14 +283,13 @@ public class CameraXTracking extends Plugin {
         previewView.setVisibility(View.INVISIBLE);
         root.addView(previewView,new FrameLayout.LayoutParams(1,1));
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
-        web.setBackgroundColor(Color.TRANSPARENT);
     }
 
     @PluginMethod
     public void viewport(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             if(previewView!=null){
-                boolean visible=analysis!=null&&Boolean.TRUE.equals(call.getBoolean("visible",false));
+                boolean visible=preview!=null&&Boolean.TRUE.equals(call.getBoolean("visible",false));
                 if(visible){
                     WebView web=getBridge().getWebView();
                     double cssWidth=call.getData().optDouble("viewportWidth",0);
@@ -303,9 +308,15 @@ public class CameraXTracking extends Plugin {
                     }else visible=false;
                 }
                 previewView.setVisibility(visible?View.VISIBLE:View.INVISIBLE);
+                getBridge().getWebView().setBackgroundColor(visible?Color.TRANSPARENT:opaqueBackground());
                 call.resolve(new JSObject().put("visible",visible));
             }else call.resolve(new JSObject().put("visible",false));
         });
+    }
+
+    private int opaqueBackground(){
+        String configured=getBridge().getConfig().getBackgroundColor();
+        return configured==null?Color.WHITE:Color.parseColor(configured);
     }
 
     @PluginMethod
@@ -352,8 +363,11 @@ public class CameraXTracking extends Plugin {
     private void stopCamera() {
         generation++;
         opening=false;sampling=false;
-        synchronized(observation){if(pending!=null){pending.resolve();pending=null;}}
-        if(previewView!=null)previewView.setVisibility(View.INVISIBLE);
+        synchronized(observation){latest=null;if(pending!=null){pending.resolve();pending=null;}}
+        if(previewView!=null){
+            previewView.setVisibility(View.INVISIBLE);
+            getBridge().getWebView().setBackgroundColor(opaqueBackground());
+        }
         if(preview!=null){provider.unbind(preview);preview=null;}
         if (analysis!=null) {
             analysis.clearAnalyzer();

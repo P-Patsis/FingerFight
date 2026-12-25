@@ -47,7 +47,30 @@ function shuffleBag(seed=1){let state=seed>>>0,bag=[],last=null,round=0;const vi
 const attacks={jab:['arm-r',-105,0,-4],cross:['arm-r',-115,0,-12],hook:['arm-r',-139,0,-15],body:['arm-r',-83,4,6],upper:['arm-r',-154,-7,-11],front:['leg-r',-88,-2,-9],round:['leg-r',-134,-11,-17],low:['leg-r',-48,0,8],side:['leg-r',-83,-4,-15],sweep:['leg-r',-53,6,15],jumpPunch:['arm-r',-108,-25,-9],jumpKick:['leg-r',-112,-31,-14],feint:['arm-r',-145,0,-4]};
 const guards={parry:[-106,-139,0,0,-3,0],highGuard:[-146,-164,0,0,-5,0],bodyGuard:[-68,-99,0,0,2,0],duck:[-132,-150,10,-10,13,17],leanBack:[-145,-157,0,0,-17,0],check:[-133,-155,-55,0,-4,-8],stepBack:[-137,-151,4,-10,-6,0],hop:[-141,-158,-25,22,-5,-24],hit:[-52,22,10,-10,16,-4]};
 const NS='http://www.w3.org/2000/svg';
-function createSparring(stage,left,right,{reduced=false,onCue=()=>{}}={}){
+// Rigid artwork is shared by exchanges; keep the animated sleeve joins vector.
+const rigidSprites=new Map();
+function sparringSprite(art,namespace){
+ const markup=art.innerHTML;
+ if(!markup||/url\(|href=|class=|<use\b/i.test(markup))return null;
+ if(rigidSprites.has(markup))return rigidSprites.get(markup);
+ const bounds=art.getBBox(),x=bounds.x-3,y=bounds.y-3,w=bounds.width+6,h=bounds.height+6;
+ if(!(w>6&&h>6&&w<180&&h<180))return null;
+ const svg=`<svg xmlns="${namespace}" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">${markup}</svg>`;
+ const bitmap=new Image();
+ const pending=(async()=>{
+   bitmap.src='data:image/svg+xml,'+encodeURIComponent(svg);
+   await bitmap.decode();
+   const canvas=document.createElement('canvas');
+   canvas.width=Math.ceil(w*2);canvas.height=Math.ceil(h*2);
+   canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+   return {href:canvas.toDataURL(),x,y,w,h};
+ })().catch(()=>null);
+ if(rigidSprites.size>=32)rigidSprites.delete(rigidSprites.keys().next().value);
+ rigidSprites.set(markup,pending);
+ return pending;
+}
+
+function createSparring(stage,left,right,{reduced=false,onCue=()=>{},raster=false}={}){
  const added=[], reordered=[];const saved=new Map(); const save=n=>{if(n&&!saved.has(n))saved.set(n,[n.getAttribute('transform'),n.getAttribute('style')]);};
  const box=stage.getBoundingClientRect(),width=stage.clientWidth,height=stage.clientHeight;
  const rectPoints=({x,y,width:w,height:h})=>[[x,y],[x+w,y],[x,y+h],[x+w,y+h]];
@@ -81,6 +104,19 @@ function createSparring(stage,left,right,{reduced=false,onCue=()=>{}}={}){
    added.push([n,Array.from(n.childNodes)]);n.replaceChildren(outline,tube,upper,cuff,grip);n.removeAttribute('transform');
    armArt[key]={outline,tube,upper,cuff,grip,short:upperColor!==lowerColor};
  }
+ if(raster&&typeof Image==='function'){
+   // Replacing children leaves the original movable groups and their pivots intact.
+   for(const art of [...Object.values(armArt).map(a=>a.grip.firstElementChild),limbs['leg-l'],limbs['leg-r']]){
+     if(!art)continue;
+     const pending=sparringSprite(art,NS);
+     if(!pending)continue;
+     void pending.then(sprite=>{
+       if(!sprite||done||!art.isConnected)return;
+       added.push([art,Array.from(art.childNodes)]);
+       art.replaceChildren(el('image',{href:sprite.href,x:sprite.x,y:sprite.y,width:sprite.w,height:sprite.h}));
+     });
+   }
+ }
  const head=rig.querySelector('.head'),torso=rig.querySelector('.torso'),parent=torso?.parentNode;
  if(parent&&head){reordered.push([parent,Array.from(parent.childNodes)]);}
  const legParent=limbs['leg-l']?.parentNode||limbs['leg-r']?.parentNode;
@@ -111,7 +147,7 @@ function createSparring(stage,left,right,{reduced=false,onCue=()=>{}}={}){
  const actors=[make(left,1),make(right,-1)],center=(actors[0].base.x+actors[1].base.x)/2,unit=Math.min(...actors.map(a=>a.scale)),gap=Math.min(Math.abs(actors[1].base.x-actors[0].base.x)/unit,146);
  const shadow=document.createElement('canvas'),fx=document.createElement('canvas');for(const [cv,z] of [[shadow,1],[fx,4]]){cv.dataset.sparLayer='';Object.assign(cv.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:z});stage.append(cv);}
  const oldClass=[left.className,right.className];left.classList.add('spar-shadowless');right.classList.add('spar-shadowless');let done=false,last=-1,lastId='',lastReverse=false;
- const pixelRatio=Math.min(2,globalThis.devicePixelRatio||1);
+ const pixelRatio=Math.min(raster?1:2,globalThis.devicePixelRatio||1);
  function initCanvas(canvas){
    canvas.width=Math.round(width*pixelRatio);canvas.height=Math.round(height*pixelRatio);
    const ctx=canvas.getContext('2d');ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);return ctx;
